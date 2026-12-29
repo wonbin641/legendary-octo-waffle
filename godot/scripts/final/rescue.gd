@@ -2,7 +2,7 @@ class_name Rescue
 extends RefCounted
 ## The end of 최종장2 ((다음 버전), the owner's: "5분 버티면 비호(국군 30mm 이동식 대공포)여러대가 와서 지원해준다. 그러면서 스테이지가
 ## 끝난다", and of what they look like: "이걸보고 비호복합대공포를 최고화질3d모델로 만들어줘."). Four of them (BihoArt, each driven by a
-## BihoDrive), made with the stage and out of sight till then: half a minute before the five are over they come by the road from the
+## BihoDrive), made with the stage and out of sight till then: three quarters of a minute before the five are over they come by the road from the
 ## west, two up the back of the bluff and two up the ramp to the gate and round behind the fence, and stop on either side of the
 ## battery, outside its fence, where they are to be seen from the guns. From the fifth minute on they take what is still in the air,
 ## each what it can fire at past the battery; the sky pales; our own four jets go out over you; and it is won.

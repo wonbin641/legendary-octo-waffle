@@ -5,12 +5,19 @@ extends "res://tests/vulcan_show.gd"
 ## (--rendering-driver opengl3 for the web's renderer). --pose=turn:40,up:30,pod:20,radar:60,look:-20,rollL:1.2,rollR:1.2,kick:0.05/0,sag0:0.04 (sag0 .. sag11), sway:6/2
 ## --cam=x,y,z,x,y,z,mm (its own frame: +z the way it drives, +x its left, y up) --number=0..3 --film=<pictures> --from --to --step (its film, below)
 ## --show=normal|shade|wear|dirt|paint|random (that alone) --sun=x,y,z --time --holes --lod=<px>, --dust --worn --wet --lamps --eased as the shader names them
+## --studio: not in the yard but before a plain light wall, lit from high up at the side one sees, as in the owner's pictures (--cams=s1..s7 stand where those were taken from);
+## --soft=<n>: each picture n times with the lamp a little elsewhere (<name>_00.png ..), to be laid over one another: the soft shadow of a large lamp, without the grain the engine's own has
 
 const VIEWS := {
 	"left": [60.0, 1.95, 0.0, 0.0, 1.95, 0.0, 280], "right": [-60.0, 1.95, 0.0, 0.0, 1.95, 0.0, 280], "top": [0.0, 60.0, 0.0, 0.0, 0.0, 0.0, 270], "front": [0.0, 1.7, 26.0, 0.0, 2.0, 0.0, 175], "rear": [0.0, 2.2, -26.0, 0.0, 2.0, 0.0, 175],
 	"q1": [6.4, 2.6, 8.6, 0.0, 1.75, 0.0, 40], "q2": [-6.4, 2.4, 8.6, 0.0, 1.75, 0.0, 40], "q3": [6.4, 2.8, -8.6, 0.0, 1.75, 0.0, 40], "q4": [-6.4, 2.8, -8.6, 0.0, 1.75, 0.0, 40], "high": [6.8, 6.6, 7.4, 0.0, 1.5, 0.0, 42],
 	"nose": [3.6, 2.4, 7.0, 0.2, 1.3, 2.0, 44], "noseR": [-3.6, 2.2, 7.0, -0.2, 1.3, 2.0, 44], "deck": [2.8, 4.6, 4.6, 0.0, 1.9, 1.0, 42], "deckr": [2.6, 4.8, -5.6, 0.0, 1.9, -2.2, 42], "tail": [-1.8, 2.0, -7.4, 0.0, 1.3, -3.2, 42], "tailL": [2.8, 2.2, -7.0, 0.2, 1.3, -3.2, 42],
-	"run": [5.2, 1.0, 3.6, 1.4, 0.7, 1.2, 42], "runr": [5.2, 1.0, -3.8, 1.4, 0.7, -1.4, 42], "tower": [4.6, 4.2, 4.4, 0.0, 2.6, -0.6, 46], "towerr": [-4.4, 4.0, -5.2, 0.0, 2.7, -1.0, 46], "mast": [3.4, 4.0, 1.6, 0.0, 3.5, -2.2, 60], "man": [3.6, 1.7, 5.2, 0.0, 1.6, 0.6, 26], "far": [22.0, 9.0, 34.0, 0.0, 1.8, 0.0, 60]}
+	"run": [5.2, 1.0, 3.6, 1.4, 0.7, 1.2, 42], "runr": [5.2, 1.0, -3.8, 1.4, 0.7, -1.4, 42], "tower": [4.6, 4.2, 4.4, 0.0, 2.6, -0.6, 46], "towerr": [-4.4, 4.0, -5.2, 0.0, 2.7, -1.0, 46], "mast": [3.4, 4.0, 1.6, 0.0, 3.5, -2.2, 60], "man": [3.6, 1.7, 5.2, 0.0, 1.6, 0.6, 26], "far": [22.0, 9.0, 34.0, 0.0, 1.8, 0.0, 60],
+	"s1": [14.6, 3.5, 17.6, 0.0, 2.2, 0.0, 86], "s2": [-14.6, 3.5, 17.6, 0.0, 2.2, 0.0, 86], "s3": [11.4, 5.4, -16.4, 0.0, 2.15, 0.0, 78], "s4": [60.0, 2.2, 0.0, 0.0, 2.2, 0.0, 250], "s5": [-60.0, 2.2, 0.0, 0.0, 2.2, 0.0, 250], "s6": [-11.4, 5.4, -16.4, 0.0, 2.15, 0.0, 78], "s7": [9.4, 9.6, 14.2, 0.0, 1.7, 0.0, 80]}
+const WALL := 0.86      # how light the plain wall is
+const FLOOR := "shader_type spatial; render_mode ambient_light_disabled, specular_disabled, fog_disabled;
+uniform float wall; void fragment() { ALBEDO = vec3(wall * 0.52); EMISSION = vec3(wall * 0.48); }
+void light() { if (SPECULAR_AMOUNT > 0.0) DIFFUSE_LIGHT += vec3(ATTENUATION); }"      # (only the shadow of the one lamp is to be seen on it: elsewhere it is the wall)
 var gun: BihoArt.Rig; var sun: DirectionalLight3D
 
 func _ready() -> void:
@@ -24,7 +31,15 @@ func _ready() -> void:
 	gun = BihoArt.make(self, Transform3D.IDENTITY, int(args.get("number", "0")))
 	if Gfx.fplus: gun.near(BihoArt.NEAR[2])      # (as at 최고)
 	if args.has("time"): print("made in %.0f ms; its pictures hold %.0f MB, its meshes %.0f MB" % [(Time.get_ticks_usec() - t0) / 1000.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) - held[0]) / 1048576.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) - held[1]) / 1048576.0])
-	gun.around(Color(0.60, 0.68, 0.74), Color(0.13, 0.28, 0.56), Color(0.24, 0.23, 0.20)); gun.pose(); _go.call_deferred(Vector3.ZERO)
+	if args.has("studio"): gun.around(Color(0.70, 0.70, 0.69), Color(1.25, 1.25, 1.24), Color(0.42, 0.42, 0.41))
+	else: gun.around(Color(0.60, 0.68, 0.74), Color(0.13, 0.28, 0.56), Color(0.24, 0.23, 0.20))
+	gun.pose(); _go.call_deferred(Vector3.ZERO)
+
+func _yard() -> void:
+	super._yard(); if not args.has("studio"): return
+	var by := get_children(); var env: Environment = (by.filter(func(n: Node) -> bool: return n is WorldEnvironment)[0] as WorldEnvironment).environment; env.background_color = Color(WALL, WALL, WALL).linear_to_srgb(); env.ambient_light_color = Color(0.72, 0.72, 0.71)
+	for l: DirectionalLight3D in by.filter(func(n: Node) -> bool: return n is DirectionalLight3D): l.light_color = Color(0.22, 0.22, 0.215) if l.light_specular <= 0.0 else Color(1.0, 0.985, 0.96); if l.light_specular > 0.0: l.light_angular_distance = 0.0 if args.has("soft") else 2.0; l.light_energy = 2.0; l.shadow_normal_bias = 1.6; RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+	var seen := by.filter(func(n: Node) -> bool: return n is MeshInstance3D); seen[0].hide(); var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = FLOOR; m.set_shader_parameter("wall", WALL); seen[1].material_override = m
 
 func _pose(s: String) -> void:
 	for kv: String in s.split(",", false):
@@ -40,6 +55,10 @@ func _see(c: Array) -> void:   # (an eye and what it looks at, given in its own 
 	var d := Vector3(c[0], c[1], c[2]).distance_to(Vector3(c[3], c[4], c[5])); sun.directional_shadow_max_distance = maxf(24.0, d * 1.4)
 	var t := gun.root.transform; cam.fov = rad_to_deg(2.0 * atan(18.0 / float(c[6]))); var e := t * Vector3(c[0], c[1], c[2]); var o := t * Vector3(c[3], c[4], c[5])
 	cam.look_at_from_position(e, o, Vector3.UP if absf((o - e).normalized().y) < 0.99 else t.basis.x)
+	if args.has("studio") and not args.has("sun"): _lamp(e - o, Vector2.ZERO)
+## the studio's lamp: high at the side of it one sees (off: so far from there, a part of its height)
+func _lamp(to: Vector3, off: Vector2) -> void:
+	var h := (to * Vector3(1, 0, 1)).normalized(); h = Vector3(signf(to.x), 0, 0) if absf(h.x) > 0.3 else (Vector3.BACK if h.length() < 0.1 else h); sun.look_at_from_position(h + Vector3(0, 1.7, 0) + h.cross(Vector3.UP) * (off.x * 2.0 + 0.10) + (Vector3.UP - h * 1.7).normalized() * off.y * 2.0, Vector3.ZERO, Vector3.UP)
 
 func _go(_at: Vector3) -> void:
 	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out)
@@ -60,6 +79,10 @@ func _go(_at: Vector3) -> void:
 		for i in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		if args.has("time"): _time(c[0])
+		if args.has("soft"):      # (places spread evenly over the lamp's disc)
+			var n := int(args.soft); var p: Array = c[1]
+			for i in n: _lamp(Vector3(p[0] - p[3], 0, p[2] - p[5]), Vector2.from_angle(i * 2.39996) * sqrt((i + 0.5) / n) * 0.09); await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [out, c[0], i])
+			print("saved ", c[0], " ", n, " times"); continue
 		var f := "%s/%s.png" % [out, c[0]]; get_viewport().get_texture().get_image().save_png(f); print("saved ", f)
 	get_tree().quit()
 

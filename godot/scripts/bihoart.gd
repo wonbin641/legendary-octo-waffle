@@ -22,17 +22,17 @@ const ARM := 10; const WHEEL := 22; const SPR := 34; const IDL := 36; const ROL 
 const CAMO := 0.0; const GRIP := 1.0; const PAINT := 2.0; const METAL := 3.0; const RUBBER := 4.0; const CLOTH := 5.0; const LAMP := 6.0; const HOT := 7.0; const TREAD := 8.0; const WELD := 9.0; const DARK := 10.0; const GLASS := 11.0
 const LEAN := 16.0        # (degrees)
 const LETTERS := 12.0; const LABEL := 13.0; const NUMBER := 14.0
-const GREEN := [0.0670, 0.0830, 0.0530]; const BROWN := [0.1560, 0.0970, 0.0540]; const BLACK := [0.0340, 0.0340, 0.0360]; const SAND := [0.4100, 0.3250, 0.1780]
+const GREEN := [0.0703, 0.0830, 0.0554]; const BROWN := [0.1482, 0.0970, 0.0518]; const BLACK := [0.0347, 0.0380, 0.0406]; const SAND := [0.3700, 0.2980, 0.1770]      # (measured on the plates of the owner's side pictures, in the same light: biho_show --studio)
 const PAINTS := [BROWN, BLACK, SAND, GREEN]      # biho_camo's red, green, blue, and what is left
 const MATS := {
 	"skin": [[1.0, 1.0, 1.0], 0.60, 0.0, 0.012, 0.55, CAMO], "grip": [[0.95, 0.95, 0.95], 0.80, 0.0, 0.05, 0.5, GRIP], "grip2": [[0.90, 0.90, 0.90], 0.80, 0.0, 0.04, 0.7, TREAD], "fit": [[0.93, 0.93, 0.93], 0.55, 0.0, 0.015, 0.8, CAMO],
 	"low": [[0.88, 0.88, 0.88], 0.64, 0.0, 0.03, 0.4, CAMO], "belly": [[0.80, 0.80, 0.80], 0.70, 0.0, 0.03, 0.2, CAMO], "under": [[0.030, 0.035, 0.028], 0.75, 0.0, 0.03, 0.2, PAINT], "weld": [[1.02, 1.02, 1.02], 0.54, 0.0, 0.03, 0.6, WELD],
-	"wheel_g": [[0.0690, 0.0860, 0.0550], 0.56, 0.0, 0.02, 0.6, PAINT], "wheel_b": [[0.1650, 0.1060, 0.0610], 0.56, 0.0, 0.02, 0.6, PAINT], "brown": [[0.1480, 0.0920, 0.0510], 0.56, 0.0, 0.02, 0.6, PAINT], "tooth": [[0.0900, 0.0950, 0.0700], 0.46, 0.35, 0.04, 1.3, PAINT],
+	"wheel_g": [[0.0610, 0.0825, 0.0550], 0.56, 0.0, 0.02, 0.6, PAINT], "wheel_b": [[0.1500, 0.0940, 0.0500], 0.56, 0.0, 0.02, 0.6, PAINT], "brown": [[0.1480, 0.0920, 0.0510], 0.56, 0.0, 0.02, 0.6, PAINT], "tooth": [[0.0900, 0.0950, 0.0700], 0.46, 0.35, 0.04, 1.3, PAINT],
 	"red": [[0.380, 0.012, 0.009], 0.30, 0.0, 0.01, 0.3, PAINT], "white": [[0.600, 0.600, 0.540], 0.60, 0.0, 0.03, 0.4, PAINT], "can": [[0.0220, 0.0250, 0.0235], 0.60, 0.0, 0.05, 0.4, PAINT], "sign": [[0.480, 0.460, 0.340], 0.50, 0.0, 0.02, 0.2, PAINT],
 	"panel": [[0.0800, 0.1050, 0.1200], 0.42, 0.0, 0.02, 0.3, PAINT], "crate": [[0.1500, 0.0920, 0.0450], 0.82, 0.0, 0.12, 0.3, PAINT], "lampin": [[0.0120, 0.0140, 0.0110], 0.60, 0.0, 0.02, 0.0, PAINT], "black": [[0.0140, 0.0140, 0.0150], 0.48, 0.0, 0.04, 0.3, PAINT],
-	"gun": [[0.0360, 0.0370, 0.0400], 0.40, 0.70, 0.03, 0.4, METAL], "boot": [[0.0160, 0.0160, 0.0170], 0.62, 0.0, 0.08, 0.0, RUBBER], "antenna": [[0.0600, 0.0780, 0.0470], 0.52, 0.0, 0.02, 0.3, PAINT],
+	"gun": [[0.0360, 0.0370, 0.0400], 0.40, 0.70, 0.03, 0.4, METAL], "boot": [[0.0160, 0.0160, 0.0170], 0.62, 0.0, 0.08, 0.0, RUBBER], "antenna": [[0.0330, 0.0400, 0.0290], 0.52, 0.0, 0.02, 0.3, PAINT],
 	"steel": [[0.330, 0.320, 0.300], 0.38, 1.0, 0.05, 0.0, METAL], "steel_dark": [[0.0700, 0.0720, 0.0750], 0.42, 0.8, 0.04, 0.3, METAL], "pin": [[0.200, 0.185, 0.165], 0.42, 0.9, 0.05, 0.0, METAL], "link": [[0.0820, 0.0720, 0.0620], 0.58, 0.50, 0.14, 0.6, METAL], "guide": [[0.160, 0.150, 0.135], 0.44, 0.8, 0.06, 0.0, METAL],
-	"exhaust": [[0.0300, 0.0280, 0.0260], 0.76, 0.3, 0.10, 0.0, HOT], "tyre": [[0.0210, 0.0206, 0.0198], 0.86, 0.0, 0.15, 0.0, RUBBER], "pad": [[0.0200, 0.0198, 0.0192], 0.86, 0.0, 0.18, 0.0, RUBBER], "skirt": [[0.0185, 0.0185, 0.0190], 0.56, 0.0, 0.06, 0.0, RUBBER], "cable": [[0.0140, 0.0140, 0.0140], 0.50, 0.0, 0.02, 0.0, RUBBER],
+	"exhaust": [[0.0300, 0.0280, 0.0260], 0.76, 0.3, 0.10, 0.0, HOT], "tyre": [[0.0120, 0.0119, 0.0118], 0.86, 0.0, 0.15, 0.0, RUBBER], "pad": [[0.0200, 0.0198, 0.0192], 0.86, 0.0, 0.18, 0.0, RUBBER], "skirt": [[0.0165, 0.0170, 0.0182], 0.56, 0.0, 0.06, 1.0, RUBBER], "cable": [[0.0140, 0.0140, 0.0140], 0.50, 0.0, 0.02, 0.0, RUBBER],
 	"tarp": [[0.0850, 0.0900, 0.0500], 0.92, 0.0, 0.40, 0.0, CLOTH], "strap": [[0.0450, 0.0500, 0.0320], 0.86, 0.0, 0.30, 0.0, CLOTH], "mesh": [[0.0420, 0.0470, 0.0370], 0.60, 0.2, 0.03, 0.3, PAINT],
 	"headlamp": [[0.620, 0.640, 0.640], 0.12, 0.5, 0.0, 0.0, LAMP], "amber": [[0.620, 0.190, 0.010], 0.20, 0.0, 0.0, 0.0, LAMP], "lampred": [[0.220, 0.018, 0.014], 0.25, 0.0, 0.0, 0.0, LAMP], "taillamp": [[0.250, 0.010, 0.010], 0.16, 0.0, 0.0, 0.0, LAMP],
 	"lens": [[0.0110, 0.0170, 0.0280], 0.05, 0.0, 0.0, 0.0, GLASS], "mirror": [[0.700, 0.720, 0.740], 0.06, 1.0, 0.0, 0.0, METAL], "periscope": [[0.0070, 0.0140, 0.0160], 0.06, 0.0, 0.0, 0.0, GLASS], "pane_blue": [[0.0080, 0.0100, 0.1500], 0.07, 0.0, 0.0, 0.0, GLASS], "pane_grey": [[0.1100, 0.1650, 0.2200], 0.10, 0.0, 0.0, 0.0, GLASS],
@@ -49,7 +49,7 @@ static func shade_mesh() -> ArrayMesh: return Gfx.shape(DIR + "biho_shade.res")
 ## (its own corners are shaded in its picture, as the Vulcan's: on the computer the game's occlusion leaves it be, on the web its shade is eased)
 static func shader(track := false) -> Shader:
 	var i := int(track)
-	if _shader[i] == null: _shader[i] = Shader.new(); _shader[i].code = BODY_SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND if Gfx.fplus else "", "#define TRACK\n" if track else "", Gfx.ALBEDO_GLSL + AirbaseArt.HAZE_GLSL]
+	if _shader[i] == null: _shader[i] = Shader.new(); _shader[i].code = BODY_SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND if Gfx.fplus else "", "#define TRACK\n" if track else "", Gfx.ALBEDO_GLSL + AirbaseArt.HAZE_GLSL, "LIGHT_IS_DIRECTIONAL ? 1.0 :" if Gfx.fplus else ""]
 	return _shader[i]
 
 const BODY_SHADER := """
@@ -127,6 +127,7 @@ void fragment() {
 	// (held in: at an edge drawn in part a colour can run past its ends, and the power of a number under nothing is a black dot)
 	float shade = clamp(k.r * COLOR.r, 0.0, 1.0); float wear = max(k.g, COLOR.b); float dirt = k.b + COLOR.g - 0.5; vec3 fn = normalize(way);
 	if (part == 2) { shade *= under(here, fn); }
+	shade *= mix(0.30, 1.0, smoothstep(0.08, 0.60, shade));     // (deep in a corner it is darker than the share of the sky seen from there: what comes in has been thrown back by dark paint)
 
 	// the grain, laid on from the side of the box this point looks out of (from two of them where it turns from one to the other)
 	vec3 nr = normalize(rn); vec3 dx = dFdx(rp); vec3 dy = dFdy(rp); vec3 w8 = nr * nr; w8 *= w8; w8 *= w8; w8 = max(w8 - max(w8.x, max(w8.y, w8.z)) * 0.05, vec3(0.0)); w8 /= w8.x + w8.y + w8.z;
@@ -166,7 +167,7 @@ void fragment() {
 
 	// ---- what it is ----
 	if (camo || kind == 2 || kind == 13) {   // paint: a little different each piece, bleached where the sun gets at it
-		base *= 0.93 + 0.13 * cloud; if (kind == 2) { base *= 0.94 + 0.12 * COLOR.a; }
+		base *= 0.93 + 0.13 * cloud + 0.05 * (wide.b - 0.5) + 0.10 * (fine.b - 0.5); if (kind == 2) { base *= 0.94 + 0.12 * COLOR.a; }
 		base = mix(base, base * vec3(1.18, 1.16, 1.12) + 0.002, smoothstep(0.3, 0.95, fn.y) * 0.40);
 		rough += (fine.a - 0.5) * 0.05 + (wide.b - 0.5) * 0.05;
 		base *= (1.0 + 0.07 * run) * (1.0 - 0.42 * mark.g); base = mix(base, base * 1.40 + vec3(0.036, 0.032, 0.025), mark.r * 0.85);     // (rain, grime, and what has scraped along it or been thrown at it)
@@ -188,8 +189,12 @@ void fragment() {
 
 	// ---- what lies on it: mud and dust, and oil ----
 	if (kind != 6 && kind != 10 && kind != 11) {
-		float du = clamp(dirt * 2.0 - 1.0, 0.0, 1.0) * dust; float oi = clamp(1.0 - dirt * 2.0, 0.0, 1.0);
-		float cl = fine.a * 0.45 + wide.a * 0.55; float d = max(du * (0.62 + 0.40 * cl) * 0.66, smoothstep(0.52, 0.95, du + (cl - 0.5) * 0.62) * 0.84);   // (a thin film of it, caked where there is much)
+		float du = clamp(dirt * 2.0 - 1.0, 0.0, 1.0) * dust;
+#ifndef TRACK
+		if (kind == 4) { du *= B.z > 0.5 ? mix(0.10, 1.30, smoothstep(0.36, 0.80, wide.a * 0.72 + wide.b * 0.12 + fine.a * 0.10 + 0.30 * smoothstep(1.02, 0.78, here.y))) : 0.22; }      // (on its skirts in patches, more of it lower down; a tyre's side is wiped by the mud it runs through)
+#endif
+		float oi = clamp(1.0 - dirt * 2.0, 0.0, 1.0);
+		float cl = fine.a * 0.45 + wide.a * 0.55; float d = max(du * (0.62 + 0.40 * cl) * 0.66, smoothstep(0.52, 0.95, du + (cl - 0.5) * 0.62) * (kind == 4 ? 0.22 : 0.84));   // (a thin film of it, caked where there is much: rubber gives, and it falls off)
 		base = mix(base, dust_col * (0.76 + 0.40 * fine.a), d); rough = mix(rough, 0.94, d); metal *= 1.0 - 0.9 * d; spec = mix(spec, 0.22, d); lean *= 1.0 - 0.4 * d;
 		base *= mix(vec3(1.0), vec3(0.42, 0.38, 0.33), oi); rough = mix(rough, 0.27, smoothstep(0.22, 0.75, oi) * 0.50);
 	}
@@ -210,6 +215,8 @@ void fragment() {
 	emis += base * (1.0 - metal) * ground * clamp(0.5 - 0.5 * wn.y, 0.0, 1.0) * shade;   // (what the ground gives back to its underside: the game's own light from round about is the same from above and below)
 	emis += base * lift; ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = shade * amb; AO_LIGHT_AFFECT = 0.0; EMISSION = albedo_of(emis); HAZE
 }
+// what no shadow falls from (the flares, and at 낮음 the sun and the moon too) would shine through its skirts: deep in a corner that much less of it gets there
+#define LET_IN (%s smoothstep(0.20, 0.80, occ))
 """ + VulcanArt.LIGHT_GLSL
 
 ## what casts its shadow: places alone, by the same bones (its tracks lie still in it)
