@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The account server as it runs on Cloudflare, asked from outside: makes one throwaway account, saves, reads back, is
-refused a stale save, sets a new password with the recovery code, checks which pages may ask from a browser, and deletes
-the account again (nothing is left behind). Standard library only.
+refused a stale save, sets a new password with the recovery code, checks which pages may ask from a browser, hands money and
+coins to a second throwaway account, and deletes both again (nothing is left behind). Standard library only.
 Run: python3 test/live.py https://accounts.yarr07.workers.dev [https://the-web-game's-origin]"""
 import hashlib, json, os, secrets, sys, urllib.error, urllib.request
 sys.dont_write_bytecode = True   # (no __pycache__ left in tools/)
@@ -76,9 +76,22 @@ try:
     s5, _, _ = call('PUT', '/save', {'data': {'v': 4, 'money': 5000, 'coin': his}, 'base': rev}, tok)
     s6, _, _ = call('PUT', '/save', {'data': {'v': 4, 'money': 5000, 'coin': {'d0': 20803, 'use': {'aa': 1}}}, 'base': rev + 1}, tok)   # (a game before 1.118.0)
     _, j7, _ = call('GET', '/save', token=tok); kept = ((j7.get('save') or {}).get('data') or {}).get('coin') or {}
-    check("1.118.0: the shop's packs of the game's money, a hundred for each won; a new account has no order, gifts asked for too; what a game before 1.118.0 leaves out of a save is kept (what friends handed over, what is used of the money bought), and money no order paid for is not",
+    check("1.118.0: the shop's packs of the game's money, a hundred for each won; a new account has no order, gifts asked for too; what a game before 1.118.0 leaves out of a save is kept (what is used of what was bought or came from friends), and money no order paid for is not, nor coins of friends' that no hand-over brought (1.120.0)",
           s == 200 and cash == [(50000, 500, '0.33'), (150000, 1500, '1.00'), (500000, 5000, '3.33'), (1500000, 15000, '10.00'), (5000000, 50000, '33.33')] and s2 == 200 and j2.get('orders') == [] and s5 == 200 and s6 == 200
-          and all(kept.get(q) == his[q] for q in ('cspent', 'got', 'gspent', 'gifts')) and 'cash' not in kept, [s, cash, s2, j2, s5, s6, kept])
+          and all(kept.get(q) == his[q] for q in ('cspent', 'gspent', 'gifts')) and 'cash' not in kept and 'got' not in kept, [s, cash, s2, j2, s5, s6, kept])
+    # (the owner's C-41: what changes hands goes from account to account, here)
+    b = 'check_' + secrets.token_hex(4); bk = key_of(b, pw); s, j, _ = call('POST', '/register', {'id': b, 'key': bk, 'kdf': 1}); btok = j.get('token')
+    try:
+        s1, may, _ = call('GET', '/give?to=' + b, token=tok); g = 'y791fe' + secrets.token_hex(10); ask = {'id': g, 'to': b, 'won': 30000, 'free': 2, 'used': {'free': 1}, 'd0': 20803}
+        s2, j2, _ = call('POST', '/give', ask, tok); s3, j3, _ = call('POST', '/give', ask, tok); s4, j4, _ = call('GET', '/give/' + g, token=btok); s5, j5, _ = call('GET', '/save', token=btok)
+        s6, j6, _ = call('POST', '/give', {'id': 'y791fe' + secrets.token_hex(10), 'to': b, 'won': 970001, 'used': {}, 'd0': 20803}, tok); s7, j7, _ = call('POST', '/give', {'id': 'y791fe' + secrets.token_hex(10), 'to': b, 'got': 1, 'used': {}, 'd0': 20803}, tok)
+        s8, j8, _ = call('GET', '/gives', token=btok); s9, _, _ = call('GET', '/give/' + g)
+        check("1.120.0: money and coins handed from one account to another: asked how much may go (a million won and five coins a day), done once however often it is asked for, known to both by its number, in the other's own record, and in his list; past the day's limit, or of coins a friend never gave, nothing goes",
+              s1 == 200 and may.get('give') == {'won': 1000000, 'coin': 5} and may.get('take') == {'won': 3000000, 'coin': 15} and s2 == 200 and s3 == 200 and j2.get('at') == j3.get('at') and (j2.get('give') or {}) == {'won': 970000, 'coin': 3}
+              and s4 == 200 and (j4.get('coin') or {}).get('wgot') == {'ace': 30000} and (j4.get('coin') or {}).get('got') == {'ace': 2} and s5 == 200 and s6 == 409 and j6.get('error') == 'day' and s7 == 409 and j7.get('error') == 'short'
+              and s8 == 200 and [(q.get('way'), q.get('who'), q.get('won'), q.get('coin')) for q in j8.get('gives', [])] == [('from', i, 30000, 2)] and s9 == 401, [s1, may, s2, j2, s3, s4, j4, s5, s6, j6, s7, j7, s8, j8, s9])
+    finally:
+        s, j, _ = call('POST', '/delete', {'key': bk}, btok); check('the second throwaway account is deleted again', s == 200 and j.get('ok') is True, [s, j])
     s, j, h = call('OPTIONS', '/login', origin=PAGE); pre = s == 204 and h.get('access-control-allow-origin') == PAGE
     s, j, h = call('POST', '/login', {'id': i, 'key': k}, origin=PAGE); ok_page = s == 200 and h.get('access-control-allow-origin') == PAGE
     tok = j.get('token') or tok

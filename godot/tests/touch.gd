@@ -357,7 +357,7 @@ func _ready() -> void:
 	await _tap(thr_b[Throws.SNAP][0]); await _frames(2)
 	var thr_kind: String = main.guns.throws.kind; var thr_left1: int = int(main.guns.throws.left[Throws.SNAP]); var thr_word1 := str(main._touch_buttons()[Throws.SNAP][2])
 	await get_tree().create_timer(0.9).timeout; var thr_heard: bool = Snd.played.has("toy_throw"); Snd.keep_log = false
-	check("stage 5's things to throw on the phone (1.61.0): three round buttons of their own, each saying how many are left (%s); a tap on 콩알탄 throws a snap (its whoosh heard) and its button counts one fewer (%s)" % [", ".join(thr_words), thr_word1],
+	final_check("stage 5's things to throw on the phone (1.61.0): three round buttons of their own, each saying how many are left (%s); a tap on 콩알탄 throws a snap (its whoosh heard) and its button counts one fewer (%s)" % [", ".join(thr_words), thr_word1],
 		thr_words == ["콩알탄 4", "캔폭탄 2", "지우개 2"] and thr_kind == Throws.SNAP and thr_left1 == thr_left0 - 1 and thr_word1 == "콩알탄 %d" % (thr_left0 - 1) and thr_heard,
 		[thr_words, thr_kind, thr_left0, thr_left1, thr_word1, thr_heard])
 	await _realm_check()

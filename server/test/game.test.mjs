@@ -26,9 +26,9 @@ const lines = out.split("\n").filter((l) => /^(ok   |FAIL |ALL OK|\d+ FAILED|SCR
 console.log(lines.join("\n"));
 let fails = lines.filter((l) => /^(FAIL |SCRIPT ERROR|ERROR)/.test(l)).length + (code === 0 ? 0 : 1);
 const oks = lines.filter((l) => l.startsWith("ok   ")).length;
-// and from the server's side: the account the game made is gone again, nothing left behind
-const left = await db.prepare("SELECT (SELECT COUNT(*) FROM users) AS u, (SELECT COUNT(*) FROM saves) AS s, (SELECT COUNT(*) FROM sessions) AS t").first();
-const clean = left.u === 0 && left.s === 0 && left.t === 0;
+// and from the server's side: the accounts the game made are gone again, nothing left behind (what they handed each other neither, 1.120.0)
+const left = await db.prepare("SELECT (SELECT COUNT(*) FROM users) AS u, (SELECT COUNT(*) FROM saves) AS s, (SELECT COUNT(*) FROM sessions) AS t, (SELECT COUNT(*) FROM gives) AS g").first();
+const clean = left.u === 0 && left.s === 0 && left.t === 0 && left.g === 0;
 console.log((clean ? "ok   " : "FAIL ") + "on the server afterwards: no account, no save and no sign-in left " + JSON.stringify(left));
 if (!clean) fails++;
 // every check the game's test has, each said ok (1.76.1, the code review's G-1: "at least 10" let one of its 11 go missing

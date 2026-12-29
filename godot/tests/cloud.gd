@@ -84,6 +84,21 @@ func _ready() -> void:
 		m_fresh and m_went and m_up is Dictionary and str(m_up.get("mode", "")) == "easy" and int(m_up.get("mode_t", 0)) == m_t and int(Store.by_mode(m_up).hard.money) == 950 and m_in.ok and Store.mode() == "easy" and int(Store.save.mode_t) == m_t
 		and not C.asking() and C.rev == 6 and int(m_bm.easy.money) == 0 and int(m_bm.hard.money) == 950,
 		[m_fresh, m_went, m_up.get("mode", "") if m_up is Dictionary else null, m_in.ok, Store.save.mode, C.rev, C.asking(), m_bm.easy.money, m_bm.hard.money])
+	# what friends hand each other in the 내무반 (1.120.0, the owner's C-41: "건네기를 계정 서버가 맡게 고쳐"): off the one's account and onto the
+	# other's, by the server; and a save changed by hand is no money to hand over
+	Store.save.money = 5000; Store.persist(); await _until(func() -> bool: return not C.dirty)
+	var pk: String = K.key_of("e2e_pal", "pal's pass 1"); var pr: Dictionary = await C._call("POST", "/register", {"id": "e2e_pal", "key": pk}); var ptok := str(pr.json.get("token", "")); var had: int = Store.coins(); var g_id: String = C.new_give()
+	var hand := func() -> Array: return [Store.purse(), Store.coins() - had, Store.won_got(), Store.coins_got()]
+	var room: Dictionary = await C.give_room("E2E_Pal"); var gave: Dictionary = await C.give(C.new_give(), "e2e_pal", Store.parts(3000, 2, room)); var g1: Array = hand.call()
+	var on_: Dictionary = await C._call("POST", "/give", {"id": g_id, "to": "e2e_kid", "wgot": 1000, "got": 1, "used": {}, "d0": 0}, ptok); var came: Dictionary = await C.give_state(g_id); var g2: Array = hand.call(); var L: Dictionary = await C.gives()
+	check("1.120.0: money and coins go from one account to another over the real server, once and whole: off the giver's at once, on the friend's with the answer; what may still go that day, and the list of what changed hands",
+		room.ok and [room.won, room.coin, room.won_his, room.coin_his] == [1000000, 5, false, false] and gave.ok and [gave.from, gave.to, gave.won, gave.coin] == ["e2e_kid", "e2e_pal", 3000, 2] and g1 == [2000, -2, 0, 0] and int(on_.status) == 200
+		and came.ok and [came.from, came.won, came.coin] == ["e2e_pal", 1000, 1] and g2 == [3000, -1, 1000, 1] and L.ok and L.gives.map(func(q: Dictionary) -> Array: return [q.way, q.who, q.won, q.coin]) == [["from", "e2e_pal", 1000, 1], ["to", "e2e_pal", 3000, 2]], [room, gave, g1, on_.status, came, g2, L])
+	Store.save.coin["got"] = {"ace": 9999}; Store.save.coin["wgot"] = {"ace": 9000000}; Store.save.coin["cash"] = {"y7" + "0".repeat(24): 5000000}; Store.persist(); var forged := [Store.coins_got(), Store.won_got(), Store.cash()]; var f_went: bool = await _until(func() -> bool: return not C.dirty)
+	var f_now := [Store.coins_got(), Store.won_got(), Store.cash()]; var f_no: Dictionary = await C.give(C.new_give(), "e2e_pal", {"got": 2, "wgot": 2000}); var f_cash: Dictionary = await C.give(C.new_give(), "e2e_pal", {"cash": 1})
+	check("1.120.0: money and coins written into the save by hand are gone once the server has seen it, and none of them can be handed over (the owner's C-40: \"이문제는 심각한 문제야\")",
+		forged == [9999, 9000000, 5000000] and f_went and f_now == [1, 1000, 0] and not f_no.ok and int(f_no.status) == 409 and str(f_no.error).contains("남아 있지 않습니다") and not f_cash.ok and int(f_cash.status) == 409 and hand.call() == [3000, -1, 1000, 1], [forged, f_went, f_now, f_no, f_cash, hand.call()])
+	await C._call("POST", "/delete", {"key": pk}, ptok)
 	var del_bad: Dictionary = await C.delete_account("real pass 1"); var del: Dictionary = await C.delete_account("brand new pass")
 	var after: Dictionary = await C.sign_in("e2e_kid", "brand new pass")
 	check("deleting the account with the password: gone from the server, the device's own progress kept", not del_bad.ok and del.ok and not after.ok and not C.signed_in() and int(Store.by_mode(Store.save).hard.money) == 950, [del_bad, del, after])

@@ -21,9 +21,9 @@ GUESS = {'body': 200, 'law': 120, 'colossus': 90, 'duel': 75, 'pc': 60, 'endless
 def blocks():
     """[(이름, [부르는 함수들])]: _ready의 끝에서 이어지는 묶음들을 그 차례대로"""
     text = open(SRC, encoding='utf-8').read()
-    ready = text.split('\nfunc _ready() -> void:\n', 1)[1].split('\nfunc ', 1)[0]
+    ready = re.split(r'\n(?=\S)', text.split('\nfunc _ready() -> void:\n', 1)[1], maxsplit=1)[0]   # (_ready의 몸만: 들여 쓰지 않은 줄까지)
     tail = ready.split('\tif body_only: _finish(); return\n', 1)[1]
-    calls = [c for line in tail.split('\n') for c in re.findall(r'\b(_[a-z0-9_]+)\(', line.split('#')[0]) if c != '_finish']
+    calls = [c for line in tail.split('\n') if not line.startswith('\tif final_mode:') for c in re.findall(r'\b(_[a-z0-9_]+)\(', line.split('#')[0]) if c != '_finish']
     match = text.split('\nfunc _only(names: String) -> void:\n', 1)[1].split('\nfunc ', 1)[0]
     own, name = {}, None
     for line in match.split('\n'):

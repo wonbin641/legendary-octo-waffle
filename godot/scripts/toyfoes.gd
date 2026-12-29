@@ -115,7 +115,7 @@ var world: World
 var fx: Fx = null
 var proj: Proj
 var tm = null            # the team modes' ToyMatch (null in the sweep: the toys play as above)
-var bricks: Array = []   # shed brick parts lying about: {n, pos, t}
+var bricks: Array = []   # shed brick parts lying about: {n, pos, t, tint}
 var walls: Array = []    # the little brick walls: crate-like records in world.crates
 var brk: ToyBreak        # what a hit and a fall do to a toy, and the pieces left lying about (scripts/toybreak.gd)
 var arng := RandomNumberGenerator.new()   # (the soldiers' salutes and grenades: their own draws, not the game's)
@@ -1251,9 +1251,12 @@ func on_hurt(e: Enemies.Foe) -> void:
 		e.k.shed = int(e.k.shed) + 1
 		var a := rnd(0, TAU); var p := Vector3(e.pos.x + cos(a) * rnd(0.8, 1.6), 0, e.pos.z + sin(a) * rnd(0.8, 1.6)); p.y = Phys.ground_at(p.x, e.pos.y + 0.6, p.z, 0.2)
 		if en.crew != null: a = CrewToys.dice(e); p = Vector3(e.pos.x + cos(a) * 1.2, 0.0, e.pos.z + sin(a) * 1.2); p.y = Phys.ground_at(p.x, e.pos.y + 0.6, p.z, 0.2)   # (협동: on the same side of it on every copy)
-		var n := Node3D.new(); n.position = p; en.add_child(n)
-		var mi := MeshInstance3D.new(); mi.mesh = BrickArt.part("brick", 1, str(e.k.blk.tint)) if e.k.has("blk") else BrickArt.part("brick", 1); mi.material_override = ToyBot.mat()   # (a two-stud brick in its body's colour: BrickArt's)
-		n.add_child(mi); n.rotation.y = a; bricks.push_back({"n": n, "pos": p, "t": 0.0}); Snd.play("toy_click", 1.0, p)
+		lay_brick(p, a, str(e.k.blk.tint) if e.k.has("blk") else BrickArt.TINT); Snd.play("toy_click", 1.0, p)
+## a two-stud brick lying at p, in the colour of the body it is off (BrickArt's); t: for how long it has lain there
+func lay_brick(p: Vector3, a: float, tint: String, t := 0.0) -> void:
+	var n := Node3D.new(); n.position = p; n.rotation.y = a; en.add_child(n)
+	var mi := MeshInstance3D.new(); mi.mesh = BrickArt.part("brick", 1, tint); mi.material_override = ToyBot.mat(); n.add_child(mi)
+	bricks.push_back({"n": n, "pos": p, "t": t, "tint": tint})
 
 ## things lying about: you tread on a shed brick and it is gone (nobody snaps it back on)
 func tick(dt: float) -> void:

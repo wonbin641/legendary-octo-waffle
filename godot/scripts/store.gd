@@ -485,20 +485,28 @@ func today() -> int: return kst_day(now_unix())
 ## 1500원으로치니까 인게임 15만원이다") is kept the same way, in won, apart from what the game earns (save.money, each mode's own):
 ## cash and tcash as buy and tbuy, cspent and tcspent as spent and tspent. Both modes use the same, as they do the coins (purse, pay)
 const PAID := ["buy", "tbuy", "cash", "tcash"]
-const USED := ["spent", "tspent", "cspent", "tcspent"]
-const MONEY := ["cash", "tcash", "cspent", "tcspent"]   # (of these, those counted in won)
-## Coins handed over in the 내무반 (1.118.0, the owner's C-38: "내무반에서 팀원과 팀장끼리 자유롭게 코인과 돈을 교환할 수 있다"): got, how many came
-## to this player on each device, and gspent, how many of those are used; used after the free ones and before those bought.
-## gifts, what changed hands, for the history: each [when (milliseconds since 1970), "c+" coins that came, "c-" that went, "w+" and
-## "w-" the same of money (won), how many, the friend's name], the newest GIFT_KEEP kept
-const GIVEN := ["got", "gspent"]
-const GIFT_KEEP := 30
+const USED := ["spent", "tspent", "cspent", "tcspent", "gspent", "wspent"]
+const MONEY := ["cash", "tcash", "cspent", "tcspent", "wgot", "wspent", "wgave"]   # (of these, those counted in won)
+## What friends hand each other in the 내무반 (1.118.0, the owner's C-38: "내무반에서 팀원과 팀장끼리 자유롭게 코인과 돈을 교환할 수 있다") goes through
+## the account's server since 1.120.0 (his C-41: "건네기를 계정 서버가 맡게 고쳐"; server/src/give.js), and is its word, as what was bought is:
+## got, coins, and wgot, money, that friends handed over of what a game gives for nothing, less what was handed on of it ({GAVE: how
+## many}), used after one's own and before what was bought (gspent and wspent, by device); what they had bought themselves came among what
+## is bought here (PAID). Of one's own, what was handed over: the free coins stand among those used (use), under the name GAVE, as if a
+## device of that name had used them, so that every game since 1.80.0 counts them as gone; the money earned is wgave, and wdone, how
+## much of that is off this progress's save.money already (settle). wdone goes with the progress it was taken off, never joined to another's
+const LEDGER := ["buy", "tbuy", "cash", "tcash", "got", "wgot", "wgave"]   # the server's word, all of it (and use's GAVE)
+const GAVE := "ace"
+## The pockets money and coins come out of, in this order, and what of the record counts each as used
+const WON := ["won", "wgot", "tcash", "cash"]
+const COIN := ["free", "got", "tbuy", "buy"]
+const POCKETS := {"wgot": "wspent", "tcash": "tcspent", "cash": "cspent", "free": "use", "got": "gspent", "tbuy": "tspent", "buy": "spent"}   # (won is save.money itself)
 const BUY_KEYS := 128   # orders a record keeps by name (the server sends at most 64); past that the rest added up under "_"
 static var _order_re: RegEx
 ## a coin record brought into shape: d0 a whole day no earlier than COIN_EPOCH (none: day, the day it is made), use whole
 ## numbers, none below nothing, by devices' names (letters and digits, 24 at most), the fewest past COIN_DEVS added up as "_";
 ## the coins bought (buy, tbuy) by orders' names (y7 and 24 hex digits, or "_"), and those of them used (spent, tspent) as use,
-## each kept only when it holds any (so a record with none is as 1.80.0 wrote it)
+## each kept only when it holds any (so a record with none is as 1.80.0 wrote it); wdone always beside wgave, 0 too (a save that
+## says nothing of it has the server's last put in, for the games that do not know it)
 static func coin_fix(c, day: int) -> Dictionary:
 	var d0 := day
 	if c is Dictionary and (c.get("d0") is float or c.get("d0") is int) and is_finite(float(c.d0)): d0 = int(c.d0)
@@ -506,14 +514,14 @@ static func coin_fix(c, day: int) -> Dictionary:
 	for k in PAID:
 		var m := _by_order(c.get(k) if c is Dictionary else null, 1 << 40 if MONEY.has(k) else 1 << 20)
 		if not m.is_empty(): out[k] = m
-	for k in USED + GIVEN:
+	for k in USED + ["got", "wgot", "wgave"]:
 		var m := _by_dev(c.get(k) if c is Dictionary else null, 1 << 40 if MONEY.has(k) else 1 << 30)
 		if not m.is_empty(): out[k] = m
 	if c is Dictionary and (c.get("t0") is float or c.get("t0") is int) and is_finite(float(c.t0)) and kst_day(float(c.t0)) == int(out.d0): out["t0"] = int(c.t0)   # (1.91.0)
 	var lg := _log_fix(c.get("log") if c is Dictionary else null)
 	if not lg.is_empty(): out["log"] = lg
-	var gf := _gifts_fix(c.get("gifts") if c is Dictionary else null)
-	if not gf.is_empty(): out["gifts"] = gf
+	var wd = c.get("wdone") if c is Dictionary else null; var off := clampi(int(wd), 0, 1 << 40) if (wd is float or wd is int) and is_finite(float(wd)) else 0
+	if off > 0 or out.has("wgave"): out["wdone"] = off
 	return out
 ## coins (or won) by devices' names (use, spent, tspent, cspent...), brought into shape
 static func _by_dev(m, most := 1 << 30) -> Dictionary:
@@ -524,10 +532,11 @@ static func _by_dev(m, most := 1 << 30) -> Dictionary:
 			if k is String and (k as String).length() <= 24 and ((k as String).is_valid_hex_number() or k == "_") and (v is float or v is int) and is_finite(float(v)) and int(v) > 0:
 				use[k] = mini(int(v), most)
 	if use.size() > COIN_DEVS:   # (the fewest added up, so that the sum stays as it was)
-		var ks: Array = use.keys().filter(func(k): return k != "_"); ks.sort_custom(func(a, b): return int(use[a]) > int(use[b]) or (int(use[a]) == int(use[b]) and str(a) < str(b)))
+		var ks: Array = use.keys().filter(func(k): return k != "_" and k != GAVE); ks.sort_custom(func(a, b): return int(use[a]) > int(use[b]) or (int(use[a]) == int(use[b]) and str(a) < str(b)))
 		var rest := int(use.get("_", 0)); var kept := {}
+		if use.has(GAVE): kept[GAVE] = use[GAVE]   # (the server's: never among the rest)
 		for i in ks.size():
-			if i < COIN_DEVS - 1: kept[ks[i]] = use[ks[i]]
+			if kept.size() < COIN_DEVS - 1: kept[ks[i]] = use[ks[i]]
 			else: rest += int(use[ks[i]])
 		if rest > 0: kept["_"] = rest
 		use = kept
@@ -575,39 +584,32 @@ static func _log_fix(m) -> Array:
 		seen[key] = true; out.push_back(one)
 	out.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and (x[1] < y[1] or (x[1] == y[1] and str(x[2]) < str(y[2])))))
 	return out.slice(maxi(0, out.size() - LOG_KEEP))
-static func _gifts_fix(m) -> Array:
-	var seen := {}; var out: Array = []
-	if not (m is Array): return out
-	for e in m:
-		if not (e is Array) or (e as Array).size() != 4 or not (str(e[1]) in ["c+", "c-", "w+", "w-"]) or not (e[3] is String): continue
-		var t = e[0]; var n = e[2]
-		if not ((t is float or t is int) and is_finite(float(t)) and float(t) > 0.0 and float(t) < 1e14): continue
-		if not ((n is float or n is int) and is_finite(float(n)) and float(n) >= 1.0 and float(n) < 1e13): continue
-		var one := [int(t), str(e[1]), int(n), Coop.clean(str(e[3]))]; var key := "%d|%s|%d|%s" % one
-		if seen.has(key): continue
-		seen[key] = true; out.push_back(one)
-	out.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and str(x) < str(y)))
-	return out.slice(maxi(0, out.size() - GIFT_KEEP))
 static func coin_used(c: Dictionary) -> int: return _sum(c.use)
 ## the free coins a record holds on a day (five at first and one a day, less those used)
 static func coin_free(c: Dictionary, day: int) -> int: return maxi(0, COIN_START + maxi(0, day - int(c.d0)) - coin_used(c))
-## what is left of the coins bought: k "buy" (with money) or "tbuy" (in a test)
-static func coin_paid(c: Dictionary, k := "buy") -> int: return maxi(0, _sum(c.get(k)) - _sum(c.get(USED[PAID.find(k)])))
-## ...of those friends handed over
-static func coin_got(c: Dictionary) -> int: return maxi(0, _sum(c.get("got")) - _sum(c.get("gspent")))
+## what is left of the coins bought: k "buy" (with money) or "tbuy" (in a test); and so of any pocket the server fills (POCKETS)
+static func coin_paid(c: Dictionary, k := "buy") -> int: return maxi(0, _sum(c.get(k)) - _sum(c.get(POCKETS[k])))
 ## how many coins a record holds on a day: the free ones, those friends handed over and what is left of those bought
-static func coin_count(c: Dictionary, day: int) -> int: return coin_free(c, day) + coin_got(c) + coin_paid(c, "tbuy") + coin_paid(c, "buy")
+static func coin_count(c: Dictionary, day: int) -> int: return coin_free(c, day) + coin_paid(c, "got") + coin_paid(c, "tbuy") + coin_paid(c, "buy")
+## of the money handed over, what is not off this progress yet (settle)
+static func coin_owed(c: Dictionary) -> int: return maxi(0, _sum(c.get("wgave")) - int(c.get("wdone", 0)))
 ## how much of the money bought is left (k "cash" or "tcash", as buy and tbuy)
 static func coin_cash(c: Dictionary) -> int: return coin_paid(c, "tcash") + coin_paid(c, "cash")
 ## two records of one player's coins as one (this device's and the account's): the earlier start, and on each device the more
 ## used. However often it is done, and in whatever order, nothing is counted twice and nothing used is forgotten. The coins
 ## bought are b's (the account's: the server's word), and of them the more used on each device; b_paid: those used b's too
-## (Cloud._lay: another account's progress, or a guest's, in place of this one's: nothing bought goes from one to the other)
+## (Cloud._lay: another account's progress, or a guest's, in place of this one's: nothing bought goes from one to the other). wdone is
+## of the progress that stays: a's, or with b_paid b's (where the account's progress is taken, or a guest's is not the account's yet, it
+## is the account's: done_as)
 static func coin_merge(a: Dictionary, b: Dictionary, b_paid := false) -> Dictionary:
-	var out := {"d0": mini(int(a.d0), int(b.d0)), "use": _most(a.use, b.use)}
-	for k in PAID:
+	var out := {"d0": mini(int(a.d0), int(b.d0)), "use": _most(a.use, b.use)}; var done = (b if b_paid else a).get("wdone")
+	if not b_paid:   # (the free ones handed over: the server's word too. b_paid: they stay gone on this device, whoever plays there)
+		(out.use as Dictionary).erase(GAVE)
+		if (b.use as Dictionary).has(GAVE): out.use[GAVE] = int(b.use[GAVE])
+	for k in LEDGER:
 		if b.get(k) is Dictionary: out[k] = (b[k] as Dictionary).duplicate()
-	for k in USED + GIVEN: out[k] = (b.get(k, {}) as Dictionary).duplicate() if b_paid else _most(a.get(k, {}), b.get(k, {}))   # (what friends handed over goes with whose it is, as what was bought does)
+	for k in USED: out[k] = (b.get(k, {}) as Dictionary).duplicate() if b_paid else _most(a.get(k, {}), b.get(k, {}))
+	if done != null: out["wdone"] = done
 	# (1.91.0, the coin history) when they began: the earlier of the two that fall on the start kept; the coins used, all of both's,
 	# each once (b_paid: of the bought ones used, b's alone, as their counts)
 	var t0s: Array = [a.get("t0"), b.get("t0")].filter(func(t): return (t is int or t is float) and kst_day(float(t)) == int(out.d0))
@@ -615,96 +617,112 @@ static func coin_merge(a: Dictionary, b: Dictionary, b_paid := false) -> Diction
 	var la: Array = a.get("log", []) if a.get("log") is Array else []
 	if b_paid: la = la.filter(func(e): return e is Array and e.size() == 3 and str(e[2]).begins_with("f"))
 	out["log"] = la + (b.get("log", []) if b.get("log") is Array else [])
-	out["gifts"] = (a.get("gifts", []) if a.get("gifts") is Array and not b_paid else []) + (b.get("gifts", []) if b.get("gifts") is Array else [])
 	return coin_fix(out, maxi(int(a.d0), int(b.d0)))
 static func _most(x: Dictionary, y: Dictionary) -> Dictionary:
 	var o := x.duplicate()
 	for k in y: o[k] = maxi(int(o.get(k, 0)), int(y[k]))
 	return o
-## a coin record as a guest's (Cloud): nothing bought nor used of what was bought (what friends handed him is his)
+## the record c with the wdone of another: of the progress that is being taken (Cloud)
+static func done_as(c: Dictionary, other: Dictionary) -> Dictionary:
+	if other.has("wdone"): c["wdone"] = other.wdone
+	else: c.erase("wdone")
+	return coin_fix(c, int(c.d0))
+## ...with the server's part as another has it (an answer overtaken on its way by a later one's: Cloud)
+static func led_as(c: Dictionary, other: Dictionary) -> Dictionary:
+	for k in LEDGER:
+		if other.has(k): c[k] = (other[k] as Dictionary).duplicate()
+		else: c.erase(k)
+	(c.use as Dictionary).erase(GAVE)
+	if (other.use as Dictionary).has(GAVE): c.use[GAVE] = other.use[GAVE]
+	return coin_fix(c, int(c.d0))
+## a coin record as a guest's (Cloud): nothing bought nor handed over by friends, nor used of it (the account's, both)
 static func coin_own(c: Dictionary) -> Dictionary:
 	var o := c.duplicate(true)
-	for k in PAID + USED: o.erase(k)
-	if o.get("log") is Array:   # (1.91.0: of the coins used, not those bought)
-		o["log"] = (o.log as Array).filter(func(e): return e is Array and e.size() == 3 and not (str(e[2]).substr(0, 1) in ["b", "t"]))
+	for k in LEDGER + USED + ["wdone"]: o.erase(k)
+	if o.get("log") is Array:   # (1.91.0: of the coins used, the free ones)
+		o["log"] = (o.log as Array).filter(func(e): return e is Array and e.size() == 3 and str(e[2]).begins_with("f"))
 		if (o.log as Array).is_empty(): o.erase("log")
 	return o
-## what of a record is the device's own word (all but the coins bought, which are the server's): two records the same in this
+## what of a record is the device's own word (all but the ledger, which is the server's): two records the same in this
 ## have nothing of the device's for the account (Cloud._push)
 static func coin_mine(c, day: int) -> Dictionary:
 	var o := coin_fix(c, day)
-	for k in PAID: o.erase(k)
-	return o
+	for k in LEDGER: o.erase(k)
+	(o.use as Dictionary).erase(GAVE); return o
 ## the player's coin record, wherever he plays
 func coin_rec() -> Dictionary: return coin_fix(own().get("coin"), today())
+## what is in a pocket now, by a record in shape: what is on its way to a friend is out of it already (held), and of the money earned
+## what has been handed over and is not taken off yet
+var held := {}   # a hand-over on its way (Coop.give): so much of each pocket
+func _in(c: Dictionary, k: String) -> int:
+	var n := maxi(0, int(save.money) - coin_owed(c)) if k == "won" else coin_free(c, today()) if k == "free" else coin_paid(c, k)
+	return n if held.is_empty() else maxi(0, n - int(held.get(k, 0)))
+func _all(c, ks: Array) -> int:
+	var n := 0
+	for k: String in ks: n += _in(c if c is Dictionary else {}, k)
+	return n
 ## the coins in hand now
-func coins() -> int: return coin_count(coin_rec(), today())
+func coins() -> int: return _all(coin_rec(), COIN)
 ## ...of which bought (with money, or in a test), what is left
-func coins_bought() -> int:
-	var c := coin_rec()
-	return coin_paid(c, "buy") + coin_paid(c, "tbuy")
+func coins_bought() -> int: return _all(coin_rec(), ["tbuy", "buy"])
+## ...and of those friends handed over
+func coins_got() -> int: return _in(coin_rec(), "got")
 
 # ---------------- the money in hand (1.118.0, the owner's C-38) ----------------
-## what the game has earned (the mode's: save.money) and what is left of the money bought (the player's, both modes': coin.cash)
-func cash() -> int:
-	var c = own().get("coin")   # (asked every frame by the screens: as it stands in the save, which is always in shape)
-	return 0 if not (c is Dictionary) or not (c.has("cash") or c.has("tcash")) else coin_cash(c)
-func purse() -> int: return int(save.money) + cash()
-## so much out of it: what the game earned first, then money bought in a test, then money bought; false, and nothing taken, with too
-## little. In a stage what you came in with is less by as much (money_lock)
+## what the game has earned (the mode's: save.money), what friends handed over and what is left of the money bought (both the player's,
+## in either mode: coin.wgot, coin.cash). (Asked every frame by the screens: as it stands in the save, which is always in shape)
+func purse() -> int: return _all(own().get("coin"), WON)
+func cash() -> int: return _all(own().get("coin"), ["tcash", "cash"])
+func won_got() -> int: return _all(own().get("coin"), ["wgot"])
+## so much out of it, the pockets in their order (WON); false, and nothing taken, with too little. In a stage what you came in with is
+## less by as much (money_lock)
 func pay(n: int) -> bool:
 	if n < 0 or n > purse(): return false
-	var a := mini(n, maxi(0, int(save.money))); save.money -= a; n -= a
-	if money_lock != null: money_lock -= a
-	if n > 0:
-		var c := coin_rec(); var d := coin_dev()
-		for k in ["tcash", "cash"]:
-			var b := mini(n, coin_paid(c, k)); var u: String = USED[PAID.find(k)]
-			if b > 0: var m: Dictionary = c.get(u, {}); m[d] = int(m.get(d, 0)) + b; c[u] = m; n -= b
-		own()["coin"] = coin_fix(c, today())
+	var c := coin_rec(); var some := false
+	for k: String in WON:
+		var b := mini(n, _in(c, k)); n -= b
+		if b <= 0: continue
+		if k != "won": _used(c, k, b); some = true; continue
+		save.money -= b
+		if money_lock != null: money_lock -= b
+	if some: own()["coin"] = coin_fix(c, today())
 	persist(); return true
-## money that comes from outside a stage (a refund, ivory sold, a friend's): yours whatever comes of the stage you are in
+func _used(c: Dictionary, k: String, n: int) -> void:
+	var d := coin_dev(); var m: Dictionary = c.get(POCKETS[k], {}); m[d] = int(m.get(d, 0)) + n; c[POCKETS[k]] = m
+## money that comes from outside a stage (a refund, ivory sold): yours whatever comes of the stage you are in
 func pocket(n: int) -> void:
 	save.money += n
 	if money_lock != null: money_lock += n
 	persist()
-## coins and money handed to a friend, gone from here (false: not so much in hand), and those that come from one. took: what the
-## last of it was taken from (the money earned, each count of what was used), so that what never got to him can be put back just so
-## (take_back), its line in the history gone with it
-var took := {}
-func hand_over(money: int, coin: int, to: String) -> bool:
-	if money < 0 or coin < 0 or money + coin == 0 or money > purse() or coin > coins(): return false
-	var was := _counts()
-	if money > 0: pay(money); _gift("w-", money, to)
-	if coin > 0:
-		var day := today(); var c := coin_rec(); var d := coin_dev(); var n := coin
-		for k: Array in [["use", coin_free(c, day)], ["gspent", coin_got(c)], ["tspent", coin_paid(c, "tbuy")], ["spent", coin_paid(c, "buy")]]:
-			var b := mini(n, int(k[1]))
-			if b > 0: var m: Dictionary = c.get(k[0], {}); m[d] = int(m.get(d, 0)) + b; c[k[0]] = m; n -= b
-		own()["coin"] = coin_fix(c, day); _gift("c-", coin, to)
-	var after := _counts(); took = {"to": to, "w-": money, "c-": coin}
-	for k: String in was: took[k] = int(was[k]) - int(after[k]) if k == "money" else int(after[k]) - int(was[k])
-	persist(); return true
-func _counts() -> Dictionary:
-	var c := coin_rec(); var d := coin_dev(); var o := {"money": int(save.money)}
-	for k: String in ["use"] + USED + ["gspent"]: o[k] = int((c.get(k, {}) as Dictionary).get(d, 0))
-	return o
-func take_back(t: Dictionary) -> void:
-	pocket(int(t.money)); var c := coin_rec(); var d := coin_dev(); var L: Array = c.get("gifts", [])
-	for k: String in ["use"] + USED + ["gspent"]:
-		if int(t[k]) > 0 and c.get(k) is Dictionary: c[k][d] = maxi(0, int(c[k].get(d, 0)) - int(t[k]))
-	for i in range(L.size() - 1, -1, -1):
-		var kind := str(L[i][1])
-		if kind in ["w-", "c-"] and int(t[kind]) > 0 and int(L[i][2]) == int(t[kind]) and str(L[i][3]) == str(t.to): t[kind] = 0; L.remove_at(i)
-	own()["coin"] = coin_fix(c, today()); persist()
-func take_in(money: int, coin: int, from: String) -> void:
-	if money > 0: _gift("w+", money, from); pocket(money)
-	if coin > 0:
-		var c := coin_rec(); var d := coin_dev(); var m: Dictionary = c.get("got", {}); m[d] = int(m.get(d, 0)) + coin; c["got"] = m
-		own()["coin"] = coin_fix(c, today()); _gift("c+", coin, from)
-	persist()
-func _gift(kind: String, n: int, whom: String) -> void:
-	var c := coin_rec(); var L: Array = c.get("gifts", []); L.push_back([int(floor(now_unix() * 1000.0)), kind, n, whom]); c["gifts"] = L; own()["coin"] = coin_fix(c, today())
+## Handing over (Coop.give; the server moves it: server/src/give.js). So much money and so many coins by the pocket each comes out of:
+## one's own and what friends handed over first, as far as today has room for it (may: Cloud.give_room), then what was bought, in a test
+## only to another who tests; {}: there is not as much that may go. most: the most that may, [won, coins]
+func parts(money: int, coin: int, may: Dictionary) -> Dictionary:
+	var c := coin_rec(); var out := {}
+	for a: Array in [[money, WON, int(may.get("won", 0))], [coin, COIN, int(may.get("coin", 0))]]:
+		var n: int = a[0]; var room: int = a[2]
+		for i in 4:
+			var k: String = a[1][i]; var b := mini(n, _in(c, k))
+			if i < 2: b = mini(b, room); room -= b
+			elif i == 2 and not bool(may.get("test", false)): b = 0
+			if b > 0: out[k] = b; n -= b
+		if n > 0: return {}
+	return out
+func most(may: Dictionary) -> Array:
+	var c := coin_rec()
+	return [[WON, "won"], [COIN, "coin"]].map(func(a: Array) -> int: return mini(int(may.get(a[1], 0)), _in(c, a[0][0]) + _in(c, a[0][1])) + (_in(c, a[0][2]) if bool(may.get("test", false)) else 0) + _in(c, a[0][3]))
+## how much of each pocket is used, for the server to hold against what the save last said
+func used() -> Dictionary:
+	var c := coin_rec(); var out := {}
+	for k: String in POCKETS: out[k] = _sum(c.get(POCKETS[k])) - (int(c.use.get(GAVE, 0)) if k == "free" else 0)
+	return out
+## the money handed over comes off what this progress has earned, as much as there is (what is short: once there is more). Not under a
+## stage, where what was come in with is kept apart: after it. true: some did
+func settle() -> bool:
+	if money_lock != null: return false
+	var c := coin_rec(); var b := mini(coin_owed(c), int(save.money))
+	if b <= 0: return false
+	save.money -= b; c["wdone"] = int(c.get("wdone", 0)) + b; own()["coin"] = coin_fix(c, today()); persist(); return true
 ## this device's own name for the coins used on it (made once, kept with the settings, never in the save code)
 func coin_dev() -> String:
 	var d := str(settings.get("coinDev", ""))
@@ -714,16 +732,11 @@ func coin_dev() -> String:
 ## then one bought. false with none in hand. stage: where (its inner number: Game.stage; 0 not known), for the coin history (1.91.0:
 ## log; one used in a friend's game says so: "v" after the mode, 1.118.0)
 func use_coin(stage := 0) -> bool:
-	var day := today(); var c := coin_rec(); var k := "use"
-	if coin_free(c, day) <= 0:
-		if coin_got(c) > 0: k = "gspent"
-		elif coin_paid(c, "tbuy") > 0: k = "tspent"
-		elif coin_paid(c, "buy") > 0: k = "spent"
-		else: return false
-	var d := coin_dev(); var m: Dictionary = c.get(k, {})
-	m[d] = int(m.get(d, 0)) + 1; c[k] = m
-	var lg: Array = c.get("log", []); lg.push_back([int(floor(now_unix() * 1000.0)), maxi(0, stage), {"use": "f", "gspent": "g", "tspent": "t", "spent": "b"}[k] + ("h" if mode() == "hard" else "e") + ("v" if away else "")]); c["log"] = lg
-	own()["coin"] = coin_fix(c, day); persist()
+	var c := coin_rec(); var ks := COIN.filter(func(q: String) -> bool: return _in(c, q) > 0)
+	if ks.is_empty(): return false
+	_used(c, ks[0], 1)
+	var lg: Array = c.get("log", []); lg.push_back([int(floor(now_unix() * 1000.0)), maxi(0, stage), {"free": "f", "got": "g", "tbuy": "t", "buy": "b"}[ks[0]] + ("h" if mode() == "hard" else "e") + ("v" if away else "")]); c["log"] = lg
+	own()["coin"] = coin_fix(c, today()); persist()
 	if away: Coop.spend_coin(stage)   # (협동: the host hears of it: who used how many is written with the clear)
 	return true
 ## The coin history's lines (1.91.0, Ui.render_coinlog), newest first: each {t (when: seconds since 1970), k (what), n (how many:
@@ -733,22 +746,18 @@ func use_coin(stage := 0) -> bool:
 ## (from the log: st, the stage's inner number; m "e" 이지모드 or "h" 하드모드; p "f" free, "t" bought in a test, "b" bought);
 ## "old", the coins used of which no time is kept (used before 1.91.0, or past LOG_KEEP: t OLD_T); "buy", an order paid, and
 ## "back", one refunded (its coins less those it still holds), from orders (Cloud.orders': o, cur, amount, method, test). Since
-## 1.118.0 also: v (of "use"), in a friend's game; "give" and "take", coins handed to a friend or come from one (who); "got", those
-## that came of which no line is kept; money, in won (w: more than none came, fewer went; n 0): "wgive" and "wtake", handed over, and
+## 1.118.0 also: v (of "use"), in a friend's game; "give" and "take", coins handed to a friend or come from one (who: his account, ""
+## gone), from gives (Cloud.gives: the server's list, 1.120.0; until then the save kept one), and "gave" and "got", those before the
+## list's first; money, in won (w: more than none came, fewer went; n 0): "wgive", "wtake", "wgave" and "wgot" the same, and
 ## "wbuy" and "wback", bought and refunded; of an order bought for or by somebody else, gift ("to", "from") and who: what went to
 ## him is none of this player's (n and w 0)
 const DAY_LINES := 3660
 const OLD_T := -1.0e15
-const _K_RANK := {"back": 0, "wback": 0, "use": 1, "old": 1, "give": 1, "wgive": 1, "take": 2, "wtake": 2, "got": 2, "buy": 2, "wbuy": 2, "day": 3, "start": 4}
-## the coins gone from a record but those handed over that its list still tells of: used, somewhere
+const _K_RANK := {"back": 0, "wback": 1, "use": 2, "old": 3, "give": 4, "wgive": 5, "gave": 6, "wgave": 7, "take": 8, "wtake": 9, "got": 10, "wgot": 11, "buy": 12, "wbuy": 13, "day": 14, "start": 15}   # (of one moment: each its own, so that they always stand alike)
+## the coins used, of every pocket (not those handed over)
 static func coins_gone(c: Dictionary) -> int:
-	return coin_used(c) + _sum(c.get("gspent")) + _sum(c.get("spent")) + _sum(c.get("tspent")) - _gifts_sum(c, "c-")
-static func _gifts_sum(c: Dictionary, kind: String) -> int:
-	var n := 0
-	for e: Array in c.get("gifts", []):
-		if str(e[1]) == kind: n += int(e[2])
-	return n
-static func coin_history(c: Dictionary, day: int, orders: Array = []) -> Array:
+	return coin_used(c) - int(c.use.get(GAVE, 0)) + _sum(c.get("gspent")) + _sum(c.get("spent")) + _sum(c.get("tspent"))
+static func coin_history(c: Dictionary, day: int, orders: Array = [], gives: Dictionary = {}) -> Array:
 	var out: Array = []; var d0 := int(c.d0)
 	var t0 = c.get("t0")
 	var t0_sure: bool = (t0 is int or t0 is float) and kst_day(float(t0)) == d0
@@ -760,13 +769,17 @@ static func coin_history(c: Dictionary, day: int, orders: Array = []) -> Array:
 	for e: Array in lg:
 		var km := str(e[2])
 		out.push_back({"t": float(e[0]) / 1000.0, "k": "use", "n": -1, "sure": true, "st": int(e[1]), "m": km.substr(1, 1), "p": km.substr(0, 1), "v": km.ends_with("v")})
-	for e: Array in c.get("gifts", []):
-		var kind := str(e[1]); var sum := int(e[2]) * (1 if kind.ends_with("+") else -1); var coin := kind.begins_with("c")
-		out.push_back({"t": float(e[0]) / 1000.0, "k": ("" if coin else "w") + ("take" if sum > 0 else "give"), "n": sum if coin else 0, "w": 0 if coin else sum, "sure": true, "who": str(e[3])})
 	var old := coins_gone(c) - lg.size()
 	if old > 0: out.push_back({"t": OLD_T, "k": "old", "n": -old, "sure": false})
-	var came := _sum(c.get("got")) - _gifts_sum(c, "c+")
-	if came > 0: out.push_back({"t": OLD_T, "k": "got", "n": came, "sure": false})
+	for way: String in ["to", "from"]:   # (what changed hands: each time, and what went or came before the list's first)
+		var one := -1 if way == "to" else 1; var ks := ["give", "gave"] if way == "to" else ["take", "got"]
+		for q: Array in [["coin", "", "n", "w"], ["won", "w", "w", "n"]]:
+			var rest := int(((gives.get("all", {}) as Dictionary).get(way, {}) as Dictionary).get(q[0], 0))
+			for e: Dictionary in gives.get("gives", []):
+				if str(e.way) != way or int(e[q[0]]) <= 0: continue
+				rest -= int(e[q[0]]); out.push_back({"t": float(e.at) / 1000.0, "k": q[1] + ks[0], q[2]: one * int(e[q[0]]), q[3]: 0, "sure": true, "who": str(e.who), "test": bool(e.test)})
+			if gives.is_empty(): rest = _sum(c.get(q[1] + "got")) if way == "from" else int((c.use as Dictionary).get(GAVE, 0)) if q[0] == "coin" else _sum(c.get("wgave"))   # (the list not had: as far as the record itself says)
+			if rest > 0: out.push_back({"t": OLD_T, "k": q[1] + ks[1], q[2]: one * rest, q[3]: 0, "sure": false, "folded": not gives.is_empty()})
 	for r in orders:
 		if not (r is Dictionary) or not (r.get("paid") is int or r.get("paid") is float): continue
 		var o := {"o": str(r.get("o", "")), "cur": str(r.get("cur", "")), "amount": str(r.get("amount", "")), "method": str(r.get("method", "")), "test": bool(r.get("test", false)), "gift": str(r.get("gift", "")), "who": str(r.get("who", ""))}

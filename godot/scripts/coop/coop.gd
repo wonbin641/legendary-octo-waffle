@@ -6,8 +6,9 @@ extends Node
 ##   3  only the host's game is cleared, only the host is paid: the others play on a visiting copy of his save (Store.visit), which
 ##      is never written, and have their own back as they leave (Store.come_home). Pay: Game.on_kill, on the host's copy alone
 ##   4  everybody has his own guns, money, coins and body with him (Store.BAG; the guns the owner's C-40, 1.119.0: the host's until then);
-##      between stages, in the 내무반, any of us hands any other money and coins, his to keep (give). What is bought in another's game and
-##      not used there is his who bought it (C-38, 1.118.0; until then the host handed out shares, and what was left of them went back)
+##      between stages, in the 내무반, any of us hands any other money and coins, his to keep: the account's server moves them, and both
+##      are signed in (give; the owner's C-41, 1.120.0). What is bought in another's game and not used there is his who bought it (C-38,
+##      1.118.0; until then the host handed out shares, and what was left of them went back)
 ##   5  a cleared stage's record says who used how many coins, all of them, and the time (Game._keep_record -> Store.crew_put)
 ##   7  no friendly fire but a rocket's (Crew.went_off, Proj.gone_off)
 ##   8  2, 3 and 4 of us: 1.5, 2 and 2.5 times as many of them, and as much health (MORE; Crew.crowd, Enemies.spawn)
@@ -23,14 +24,14 @@ extends Node
 ##
 ## A room is only for the computer's own game (offered): the web version and the phone app have none
 
-const PROTO := 3            # two copies that say these things differently cannot play together (2: 1.118.0, 3: 1.119.0)
+const PROTO := 4            # two copies that say these things differently cannot play together (2: 1.118.0, 3: 1.119.0, 4: 1.120.0)
 const MOST := 4
 const MORE := [1.0, 1.0, 1.5, 2.0, 2.5]   # the owner's: so many times the enemies, and so many times their health, by how many of us
 const MAIL_HZ := 30.0
 const NAME_MAX := 10
 enum { MAIL = 1, STATE, PLACES, PART }
 ## what a letter is about: its first word
-enum { HELLO = 1, WELCOME, NO, ROOM, SAVE, READY, START, PURSE, COIN, BYE, KICK, SAY, LOADED, GO, OVER, HAND, GOT, WHOIS, IAM, GIFT, FIGHT = 32 }   # (from FIGHT on: Crew's)
+enum { HELLO = 1, WELCOME, NO, ROOM, SAVE, READY, START, PURSE, COIN, BYE, KICK, SAY, LOADED, GO, OVER, HAND, WHOIS, IAM, GIFT, FIGHT = 32 }   # (from FIGHT on: Crew's)
 
 signal changed(what: String)   # room, seats, save, over, say:..., hand:... (come from a friend), iam, gift:... (paid for by a friend)
 
@@ -142,8 +143,6 @@ func leave(why := "", closing := false) -> void:
 		_flush()
 	if finder != null: finder.shut(); finder = null
 	_hang_up(closing); state = ""; last_why = why; _mail.clear(); _hello = {}; _said = []; accounts.clear()
-	if why != "": _undo()   # (the line lost, or the room shut over him: what was still on its way to a friend is mine again)
-	_out.clear()            # (left of one's own will: it is there, the line stays open for it a moment, _hang_up)
 	if closing: return   # (the game itself is ending: what each has is written, and the others know)
 	var c := crew; crew = null
 	if c != null: c.end()
@@ -151,6 +150,7 @@ func leave(why := "", closing := false) -> void:
 	if m != null and (was == "fight" or m.co.camp != null): m.co.over()   # (out of the stage first: what it gave goes with the copy it was given to)
 	Store.come_home()
 	if m != null: m.apply_settings()
+	Cloud.refresh.call_deferred()   # (what the account has newer waited for this; and what a friend handed over, should his word of it have been lost: 1.120.0)
 	changed.emit("over")
 
 func _broke(why: String) -> void:
@@ -184,7 +184,7 @@ func _seat_of(id: int) -> int:
 
 ## one of them has left (the host's copy), with what is theirs; the rest hear of it
 func _gone(s: int, why: String) -> void:
-	var n := who(s); _undo(s); seats[s] = null
+	var n := who(s); seats[s] = null; accounts.erase(s)
 	if crew != null: crew.lost(s)
 	_show_room(); _notice("%s 나갔습니다%s" % [Races.josa(n, "이가"), (" · " + why) if why != "" else ""])
 func _notice(t: String) -> void:
@@ -284,8 +284,7 @@ func _read(from: int, l: Array) -> void:
 			for i in MOST:
 				seats[i] = d.seats[i]
 				if seats[i] is Dictionary: seats[i].look = Custom.heard(seats[i].get("look"))
-			for k: int in _out.keys():
-				if _out.has(k) and who(int(_out[k][0])) != str(_out[k][1]): _undo(int(_out[k][0]))   # (gone before it got there)
+				else: accounts.erase(i)
 			changed.emit("seats")
 		READY:
 			if host and seats[from] != null: seats[from].ready = bool(l[1]); _show_room()
@@ -293,10 +292,7 @@ func _read(from: int, l: Array) -> void:
 			if host and seats[from] != null: _has(from, l.slice(1))
 		COIN:
 			if host and seats[from] != null: _coin_used(from)
-		HAND:   # (a friend's, mine to keep)
-			var w_ := clampi(int(l[2]), 0, 1 << 40); var c_ := clampi(int(l[3]), 0, 1 << 20)
-			Store.take_in(w_, c_, who(from)); _post(from, [GOT, int(l[1])]); _flush(); changed.emit("hand:%s" % said(who(from), w_, c_))
-		GOT: _out.erase(int(l[1])); changed.emit("seats")
+		HAND: _handed(from, str(l[1]))
 		WHOIS: _post(from, [IAM, Cloud.id if Cloud.signed_in() else ""]); _flush()
 		IAM: accounts[from] = str(l[1]).left(40); changed.emit("iam")
 		GIFT: changed.emit("gift:%s|%s" % [str(l[1]).left(40), who(from)])
@@ -332,19 +328,40 @@ func _has(s: int, a: Array) -> void:
 	seats[s].money = maxi(0, int(a[0])); seats[s].coin = maxi(0, int(a[1])); seats[s].hero = "woman" if str(a[2]) == "woman" else "man"; seats[s].look = Custom.heard(a[3] if a.size() > 3 else null); _show_room()
 
 ## money and coins of mine to a friend, his to keep: between stages alone (in the 내무반), never once one has begun; any of us to any other.
-## Gone from here as it is sent; should he be gone before his game has said that it is there, it is mine again (_undo)
-var _out := {}; var _out_n := 0   # sent and not answered yet: its number -> [seat, name, what it was taken from (Store.took)]
-func give(s: int, money: int, coin: int) -> bool:
-	if state != "room" or s == me or s < 0 or s >= MOST or seats[s] == null or (not host and not Store.away): return false
-	money = clampi(money, 0, Store.purse()); coin = clampi(coin, 0, Store.coins())
-	if money + coin == 0 or not Store.hand_over(money, coin, who(s)): return false
-	_out_n += 1; _out[_out_n] = [s, who(s), Store.took]; _post(s, [HAND, _out_n, money, coin]); _flush(); _said_t = 1.0; changed.emit("seats"); return true
-func owed() -> bool: return not _out.is_empty()
-## what never got to one of them (-1: to any of them), mine again
-func _undo(s := -1) -> void:
-	for k: int in _out.keys():
-		var a: Array = _out[k]
-		if s < 0 or int(a[0]) == s: _out.erase(k); Store.take_back(a[2])
+## The account's server moves it (1.120.0, the owner's C-41: "건네기를 계정 서버가 맡게 고쳐"): off my account and onto his (accounts) at once, or not
+## at all; of what the game gives for nothing so much a day may go (may: Cloud.give_room). "": it is his; else why it is not. Not
+## answered, the server is asked every ask_every s till it is known whether it went (owed), out of the room for a minute more
+var ask_every := 5.0
+var giving := {}   # the one on its way: {seat, name, money, coin, at (asked for: ms), lost (not answered so far)}
+func give(s: int, money: int, coin: int, may: Dictionary) -> String:
+	var no := "지금은 건넬 수 없어요"; var to := str(accounts.get(s, "")); var n := who(s)
+	if owed(): return "앞에 건넨 것을 확인하는 중이에요"
+	if state != "room" or s == me or n == "" or to == "" or not Cloud.signed_in() or Cloud.asking() or (not host and not Store.away): return no
+	var p := Store.parts(maxi(0, money), maxi(0, coin), may)
+	if p.is_empty(): return no
+	var id := Cloud.new_give(); giving = {"seat": s, "name": n, "money": money, "coin": coin, "at": Time.get_ticks_msec(), "lost": false}; changed.emit("seats")
+	var r := await Cloud.give(id, to, p); var out := 0
+	while not bool(r.ok) and int(r.status) == 0 and out < 12:
+		if not giving.lost: giving.lost = true; changed.emit("seats")
+		await get_tree().create_timer(ask_every, true, false, true).timeout
+		r = await Cloud.give_state(id)
+		if int(r.status if r.has("status") else 200) == 404: r.error = "건네지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요."
+		if not on(): out += 1
+	Store.held = {}; giving = {}; _said_t = 1.0
+	if bool(r.ok) and on() and who(s) == n: _post(s, [HAND, id]); _flush()
+	changed.emit("seats"); return "" if bool(r.ok) else str(r.get("error", no))
+func owed() -> bool: return not giving.is_empty()
+## a friend says that he has handed me something: which it was and no more, for a letter can say anything; what it was the server says.
+## Not answered, it is asked again a few times; after that it comes with the account's next look (Cloud.refresh). Each is told of once
+var _hands := {}
+func _handed(from: int, id: String) -> void:
+	if not id.begins_with(Cloud.GIVE) or id.length() != 26 or _hands.has(id) or _hands.size() >= 1000: return
+	_hands[id] = true; var n := who(from)
+	for i in 5:
+		var r := await Cloud.give_state(id)
+		if bool(r.ok) and str(r.to) == Cloud.id and on(): changed.emit("hand:" + said(n, int(r.won), int(r.coin)))
+		if bool(r.ok) or int(r.status) != 0: return
+		await get_tree().create_timer(2.0, true, false, true).timeout
 ## so much, in words; and what a friend has handed over
 static func sum(money: int, coin: int) -> String: return " · ".join(PackedStringArray((["돈 " + Store.won(money)] if money > 0 else []) + (["코인 %d개" % coin] if coin > 0 else [])))
 static func said(from: String, money: int, coin: int) -> String: return "%s %s 건넸습니다" % [Races.josa(from, "이가"), Races.josa(sum(money, coin), "을를")]
@@ -382,6 +399,7 @@ func all_ready() -> bool: return seats.all(func(x) -> bool: return x == null or 
 func start(st: int) -> String:
 	if not host or state != "room": return "방장만 출동할 수 있어요"
 	if not all_ready(): return "아직 준비하지 않은 사람이 있어요"
+	if owed() and Time.get_ticks_msec() - int(giving.at) < 8000: return "건네는 중이에요 · 잠시 뒤에 출동할 수 있어요"   # (longer than that it is not waited for: what was handed over before the stage may be known in it)
 	if not Crew.plays(st): return "이 스테이지는 아직 협동으로 할 수 없어요"
 	if Store.realm(st) != "" and Law.race() == "": return "방장이 먼저 종족을 골라야 해요"
 	stage = st; easy = Store.mode() == "easy"

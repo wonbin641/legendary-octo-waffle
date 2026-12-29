@@ -7,7 +7,9 @@
 // every one: no script error; the same enemy in the same place on each copy; as many of them dead; the host's game cleared, paid and
 // recorded with everybody's name; the friends' own games as they were, their guns too (each brings his own, 1.119.0, and every copy knows how
 // they look; what a chest held is the host's), but for the coins each used of his own and what was handed over in the 내무반 (give: by the
-// host to each before the stage; back: by each to him after it). The rules without a second copy: run.tscn (-- --only=coop).
+// host to each before the stage; back: by each to him after it). That goes from account to account (1.120.0): in such a story each copy signs
+// up on the account server's own code (server/src), run here (server/node_modules must be there). The rules without a second copy: run.tscn
+// (-- --only=coop).
 // To look at one by hand: tests/coop.sh
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
@@ -66,10 +68,11 @@ const ledger = new Ledger('coop'); let fails = 0, told = 0;
 function check(name, ok, info) { ledger.note(name, ok); told++; if (!ok) fails++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info).slice(0, ok ? 420 : 2400) : '')); }
 const nth = (a, k) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * k))] : 0;
 
+let accounts = null;   // {url, db}: the account server, once a story needs it
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yarr07-coop-')); let port = 26100 + (process.pid % 300) * 8;
 function copy(s, p, m, more) {
   const log = path.join(dir, `${s.key}-${m}.json`), out = path.join(dir, `${s.key}-${m}.txt`), home = path.join(dir, `home-${s.key}-${m}`); fs.mkdirSync(home, { recursive: true });
-  const a = ['--headless', '--path', ROOT, 'res://tests/coop.tscn', '--', `--me=${m}`, `--n=${s.n}`, `--stage=${s.st}`, `--secs=${s.secs}`, `--port=${p}`, `--log=${log}`, '--immortal', `--do=${s.act}`].concat(s.give ? [`--give=${s.give}`, `--back=${s.back}`] : [], s.race ? [`--race=${s.race}`] : [], s.late ? [`--late=${s.late}`, `--lose=${s.lose}`] : [], more);
+  const a = ['--headless', '--path', ROOT, 'res://tests/coop.tscn', '--', `--me=${m}`, `--n=${s.n}`, `--stage=${s.st}`, `--secs=${s.secs}`, `--port=${p}`, `--log=${log}`, '--immortal', `--do=${s.act}`].concat(s.give ? [`--accounts=${accounts.url}`, `--give=${s.give}`, `--back=${s.back}`] : [], s.race ? [`--race=${s.race}`] : [], s.late ? [`--late=${s.late}`, `--lose=${s.lose}`] : [], more);
   return new Promise((done) => {
     const f = fs.openSync(out, 'w'), c = spawn(G, a, { stdio: ['ignore', f, f], env: { ...process.env, XDG_DATA_HOME: home } }), t = setTimeout(() => c.kill('SIGKILL'), (s.secs + 160) * 1000);   // (what it takes to load and to walk home besides the fight itself; 80 to 1.118.0: beside another heavy test 2-1 and 2-2 had not begun by then)
     c.on('exit', (code) => { clearTimeout(t); fs.closeSync(f); let d = null; try { d = JSON.parse(fs.readFileSync(log, 'utf8')); } catch (e) { /* none: told below */ } done({ m, code, d, text: fs.readFileSync(out, 'utf8') }); });
@@ -119,6 +122,10 @@ async function story(s, more) {
   const mine = D.slice(1).map((d) => [d.after.money - d.before.money === given[0] - back[0], d.after.cleared.length, d.before.coins - d.after.coins === (used[d.me] || 0) - given[1] + back[1], Object.keys(d.after.rec).length, d.after.away, JSON.stringify(d.before.guns) === JSON.stringify(d.after.guns)]);   // (his own money and coins: what the host gave him there and he gave back, less the coins he used)
   const host = [h.after.money - h.before.money + (s.n - 1) * (given[0] - back[0]), h.before.coins - h.after.coins === used[0] + (s.n - 1) * (given[1] - back[1])];
   const untouched = mine.every((m) => m[0] && m[1] === 0 && m[2] && m[3] === 0 && m[4] === false && m[5]);
+  if (s.give) {   // (and by the server's own books: who, to whom, how much)
+    const rows = (await accounts.db.prepare('SELECT giver, taker, won + wgot AS won, free + got AS coin, cash + tcash + buy + tbuy AS bought FROM gives WHERE giver LIKE ?1 ORDER BY at').bind(`copy_${p}_%`).all()).results.map((r) => [r.giver, r.taker, r.won, r.coin, r.bought]), want = [...D.slice(1).map((d) => [h.id, d.id, given[0], given[1], 0]), ...D.slice(1).map((d) => [d.id, h.id, back[0], back[1], 0])];
+    check(who + 'what one handed another in the 내무반 went from account to account, by the server: as much, once, and nothing else (1.120.0)', h.id === `copy_${p}_0` && JSON.stringify(rows.sort()) === JSON.stringify(want.sort()), [rows, want]);
+  }
   const chest = /:chest\b/.test(s.act), looks = D.every((d) => D.every((o) => !d.back.seats[o.me] || gone.has(o.me) || gone.has(d.me) || JSON.stringify(d.back.seats[o.me].look) === JSON.stringify(o.look))), fits = h.after.guns[0].length === h.before.guns[0].length + (chest && !s.lost ? 1 : 0);
   if (s.lost) {
     check(who + 'everybody down and out of coins or of heart: lost for all of them at once, nothing cleared, and all of them stand in the 내무반 together', D.every((d) => d.result !== 'clear' && d.back.state === 'room' && HOME(d)) && h.after.cleared.length === 0 && untouched, [D.map((d) => [d.state, d.result, d.back.state, d.back.home]), mine]); return;
@@ -141,10 +148,15 @@ async function story(s, more) {
     const at = 8790 + (process.pid % 100); relay = spawn('node', [path.join(ROOT, '..', 'server', 'test', 'coop.test.mjs'), `--serve=${at}`], { stdio: 'ignore' }); more = [`--relay=ws://127.0.0.1:${at}`];
     for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 500)); try { if ((await fetch(`http://127.0.0.1:${at}/`)).ok) break; } catch (e) { /* not up yet */ } }
   }
+  if (todo.some((s) => s.give)) {
+    const { startServer } = await import(require('url').pathToFileURL(path.join(ROOT, '..', 'server', 'test', 'server.test.mjs')).href), { mf, db } = await startServer({ options: { host: '127.0.0.1', port: 0 } });
+    accounts = { mf, db, url: `http://127.0.0.1:${(await mf.ready).port}` };
+  }
   let room = Math.max(2, 2 * parseInt(opt.jobs || '2', 10)); const wait = []; const t0 = Date.now();   // (copies at once: as many as the computer has cores for)
   const take = async (k) => { while (room < k) await new Promise((r) => wait.push(r)); room -= k; }, give = (k) => { room += k; wait.splice(0).forEach((r) => r()); };
   await Promise.all(todo.map(async (s) => { const k = Math.min(s.n, Math.max(2, 2 * parseInt(opt.jobs || '2', 10))); await take(k); try { await story(s, more); } finally { give(k); } }));
   if (relay) relay.kill();
+  if (accounts) await accounts.mf.dispose();
   ledger.save(); console.log(`${todo.length} stories, ${told} checks in ${Math.round((Date.now() - t0) / 1000)} s: ${fails === 0 && told > 0 ? 'COOP: ALL OK' : `COOP: ${fails} FAILED (logs in ${dir})`}`);
   if (fails === 0) fs.rmSync(dir, { recursive: true, force: true });
   process.exit(fails === 0 && told > 0 ? 0 : 1);

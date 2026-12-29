@@ -64,7 +64,7 @@ function caller(mf) {
   };
 }
 
-export async function shopChecks({ check, startServer, keyOf }) {
+export async function shopChecks({ check, final_check, startServer, keyOf }) {
   const toss = await standIn();
   const PW = "pay pay pay pay";
   const signUp = async (call, id) => (await call("POST", "/register", { id, key: keyOf(id, PW) })).j.token;
@@ -370,8 +370,8 @@ export async function shopChecks({ check, startServer, keyOf }) {
     await c("PUT", "/save", { data: { money: 7 }, base: 2 }, giver);   // (the app 1.81.0)
     q = await c("GET", "/save", undefined, giver);
     const kept = q.j.save.data.coin;
-    check("1.118.0: an earlier game loses none of it: how much of the money bought was used, the coins and the list of what friends handed over",
-      kept.cspent.a === 40000 && kept.tcspent.a === 20000 && kept.got.a === 2 && kept.gspent.a === 1 && JSON.stringify(kept.gifts) === JSON.stringify([[1766300000000, "c+", 2, "미나"]]) && kept.tcash[m1.o] === 150000 && kept.log.length === 1, kept);
+    check("1.118.0: an earlier game loses none of it: how much of the money bought was used, how many of the coins friends handed over, and the list of it (how many they handed over is the server's to say: 1.120.0)",
+      kept.cspent.a === 40000 && kept.tcspent.a === 20000 && !("got" in kept) && kept.gspent.a === 1 && JSON.stringify(kept.gifts) === JSON.stringify([[1766300000000, "c+", 2, "미나"]]) && kept.tcash[m1.o] === 150000 && kept.log.length === 1, kept);
 
     // a gift
     const nobody = await order({ n: 3, to: "nobody_there" }, giver), noTester = await order({ n: 3, to: "no_tester" }, giver), self = await order({ n: 3, to: " Giver_1 " }, giver);

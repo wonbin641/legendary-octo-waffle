@@ -21,8 +21,12 @@
 // The coin shop (1.86.0: /shop, /pay, src/shop.js) sells coins for money. The coins an account has bought are kept as its orders,
 // and every save the server hands out or keeps carries them in its coin record (coin.buy, and coin.tbuy for test payments),
 // whatever the game sent: so PUT /save answers with the coin record as kept ({rev, updated, coin}).
+//
+// Money and coins handed to a friend (1.120.0: /give, src/give.js) are moved here, from the one account to the other, and stand in the
+// same record as the server says.
 
-import { shopRoute, paidMap, putBuy, withPaid, saysUsed, shopSweep, forgetOrders } from "./shop.js";
+import { shopRoute, ledger, putLedger, asKept, shopSweep, forgetOrders } from "./shop.js";
+import { giveRoute, forgetGives } from "./give.js";
 
 const ID_RE = /^[a-z0-9_]{3,16}$/;
 const KEY_RE = /^[0-9a-f]{64}$/;
@@ -137,20 +141,16 @@ async function who(req, env, t) {
 // ---------- the progress ----------
 async function readSave(env, id) {
   const r = await env.DB.prepare("SELECT data, rev, updated FROM saves WHERE user = ?1").bind(id).first();
-  return r ? { data: putBuy(JSON.parse(r.data), await paidMap(env, id)), rev: r.rev, updated: r.updated } : null;   // (the coins bought: 1.86.0)
+  return r ? { data: putLedger(JSON.parse(r.data), await ledger(env, id)), rev: r.rev, updated: r.updated } : null;   // (the coins bought: 1.86.0)
 }
 async function writeSave(env, id, body, t) {
   const data = body.data;
   if (data === null || typeof data !== "object" || Array.isArray(data)) return BAD();
   if (enc.encode(JSON.stringify(data)).length > SAVE_MAX) return json(413, { error: "big" });
-  // the coins bought are the server's to say (1.86.0): put in whatever the game sent, and the bought coins used kept from the save
-  // before when the game sent none (an earlier game drops what it does not know)
-  let before = null;
-  if (!saysUsed(data)) {
-    const b = await env.DB.prepare("SELECT data FROM saves WHERE user = ?1").bind(id).first();
-    before = b ? JSON.parse(b.data) : null;
-  }
-  withPaid(data, before, await paidMap(env, id));
+  // the coins bought are the server's to say (1.86.0), and what friends handed over (1.120.0): put in whatever the game sent; and what
+  // the game says of the used ones is held against the save before (an earlier game drops what it does not know, and none is ever less)
+  const b = await env.DB.prepare("SELECT data FROM saves WHERE user = ?1").bind(id).first();
+  asKept(data, b ? JSON.parse(b.data) : null, await ledger(env, id));
   const text = JSON.stringify(data);
   const force = body.force === true;
   const base = Number.isInteger(body.base) && body.base >= 0 ? body.base : 0;
@@ -227,6 +227,7 @@ async function remove(env, me, body, t) {
     env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(me.id),
     env.DB.prepare("DELETE FROM tries WHERE k IN (?1, ?2, ?3)").bind(kid, "login:" + me.id, "recover:" + me.id),
     forgetOrders(env, me.id, t),   // (its orders kept as the payments' record, under a name a new account of this id cannot have: 1.86.0)
+    ...forgetGives(env, me.id, t), // (what it handed over, and was handed: the others' hangs on it, 1.120.0)
   ]);
   return json(200, { ok: true });
 }
@@ -248,6 +249,10 @@ async function route(req, env) {
   }
   if (path === "/shop" || path.startsWith("/shop/") || path === "/pay" || path.startsWith("/pay/")) {   // the coin shop (1.86.0, src/shop.js)
     const res = await shopRoute(req, env, m, path, new URL(req.url), body, t, { who, take });
+    if (res) return res;
+  }
+  if (path === "/give" || path === "/gives" || path.startsWith("/give/")) {   // money and coins to a friend (1.120.0, src/give.js)
+    const res = await giveRoute(req, env, m, path, new URL(req.url), body, t, { who, take });
     if (res) return res;
   }
   if (m === "POST" && path === "/register") return register(req, env, body, t);
