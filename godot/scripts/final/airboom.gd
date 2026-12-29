@@ -35,6 +35,9 @@ varying vec2 vP; varying flat vec4 vI; varying float vF; varying float vY; varyi
 %s
 // what smoke takes of a light close by: as it comes up to 0.8, never over 1.4, and whiter the more there is of it, but always with more red than green
 // (cut off channel by channel it was white, and at its edges, which the tone curve cannot show, an acid green)
+// what it throws back of the lights of the night: a good part of one flare's, less and less of each more, and nearly all of a flame's right beside it
+// (all of it, and with eight flares up white smoke was brighter than the snow: a wall of fire behind every missile)
+vec3 murk(vec3 e) { float m = max(e.r, max(e.g, e.b)); return e * (0.40 / (1.0 + m) + 0.02 * m); }
 vec3 soft_top(vec3 e) { float m = max(e.r, max(e.g, e.b)); if (m < 0.8) return e; e = mix(e / m, vec3(1.0, 0.80, 0.56), smoothstep(1.0, 40.0, m)); return e * (0.8 + (m - 0.8) / (1.0 + (m - 0.8) / 0.6)); }
 void vertex() {
 	vec3 P = MODEL_MATRIX[3].xyz; vec3 V = MODEL_MATRIX[0].xyz; vec3 D = MODEL_MATRIX[1].xyz; vec3 Q = MODEL_MATRIX[2].xyz;
@@ -51,7 +54,7 @@ void vertex() {
 	vN = kind == 20.0 ? 1.0 : smoothstep(0.40, 1.15, length((VIEW_MATRIX * vec4(p, 1.0)).xyz) / max(s, 0.01)); if (vN < 0.02 && kind != 8.0) s = 0.0;
 	vec2 c = (UV * 2.0 - 1.0); vP = c; vec3 sun = sun_dir; vS = vec3(0.92, 0.98, 1.08); vK = vec3(1.10, 0.98, 0.82);
 	if (night) {      // (최종장2: no sun; what burns out there, each from where it is, NightSky)
-		vec3 a = sky_now * 1.2; vec3 b = vec3(0.0); vec3 to = vec3(0.0, 0.001, 0.0); for (int i = 0; i < l_n; i++) { vec3 q = l_at[i] - p; float r2 = dot(q, q) + 60.0; vec3 e = l_col[i] / r2; b += e; a += e * 0.22; to += q * (inversesqrt(r2) * (e.r + e.g)); }
+		vec3 a = sky_now * 1.2; vec3 b = vec3(0.0); vec3 to = vec3(0.0, 0.001, 0.0); for (int i = 0; i < l_n; i++) { vec3 q = l_at[i] - p; float r2 = dot(q, q) + 60.0; vec3 e = l_col[i] / r2; b += e; to += q * (inversesqrt(r2) * (e.r + e.g)); } b = murk(b); a += b * 0.22;
 		sun = normalize(to); vS = 2.0 * pow(soft_top(a), vec3(0.4545)); vK = pow(soft_top(b), vec3(0.4545));
 	}
 	vL = (VIEW_MATRIX * vec4(sun, 0.0)).xyz;
@@ -90,7 +93,7 @@ void fragment() {
 		else if (kind == 2.0) { base = vec3(0.42, 0.335, 0.235); op = 0.95 * (1.0 - smoothstep(0.55, 1.0, k)); }
 		else if (kind == 9.0) { base = mix(vec3(0.165, 0.140, 0.115), vec3(0.50, 0.455, 0.395), smoothstep(0.0, 0.75, k)); op = 0.88 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.05); }
 		else if (kind == 20.0) { base = vec3(0.47, 0.445, 0.415); op = 0.36 * smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.55, 1.0, k)); a = smoothstep(1.0, 0.25, r) * (0.35 + 1.1 * n); lit = 0.55 * lit + 0.25; }
-		else if (kind > 20.5) { base = kind < 21.5 ? vec3(0.250, 0.193, 0.135) : vec3(0.200, 0.198, 0.200); op = 0.62 * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4); a = smoothstep(1.0, 0.10, r) * (0.25 + 1.25 * n); lit = 0.55 * lit + 0.25; }
+		else if (kind > 20.5) { base = kind < 21.5 ? vec3(0.250, 0.193, 0.135) : vec3(0.200, 0.198, 0.200); op = (kind < 21.5 ? 0.62 : 0.48) * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4); a = smoothstep(1.0, 0.10, r) * (0.25 + 1.25 * n); lit = 0.55 * lit + 0.25; }
 		else if (kind == 7.0) { base = vec3(0.66, 0.585, 0.47); op = 0.62 * smoothstep(0.0, 0.08, k) * pow(1.0 - k, 1.2); }
 		else if (kind == 3.0) { base = vec3(0.24, 0.235, 0.235); op = 0.85 * pow(1.0 - k, 1.3); }
 		else if (kind == 4.0) { base = vec3(0.92, 0.95, 0.97); op = 0.8 * pow(1.0 - k, 1.1); }

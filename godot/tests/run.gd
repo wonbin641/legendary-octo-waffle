@@ -26227,13 +26227,14 @@ func _nt_five() -> void:
 	# the relief
 	m.tick(dt); p.invuln = 0.0; var hp0 := p.hp; r._cost(500.0, Vector3(0, 0, Coast.RUNWAY.y), 1.0); r._you(5000.0, Vector3(0, 20, -30)); var firm := [r.guard, p.hp == hp0, m.state, r.over]; p.invuln = 1e9
 	check(NT + "and the five minutes held cannot be lost any more while the relief takes the last of them: neither by what still gets to the runway nor by what still strikes you", firm == [1.0, true, "playing", true], firm)
-	var was := [r.relief(), r.rescue != null]; var streams := 0; var jets := 0.0; var pit := 0; var clear := -1.0; n = 0; var paid := 0; var there := 0
+	var was := [r.relief(), r.rescue != null]; var streams := 0; var jets := 0.0; var pit := 0; var clear := -1.0; n = 0; var paid := 0; var there := 0; var at0 := {}
 	while m.state == "playing" and n < 1500:
 		n += 1; for q: Mount in c.posts: q.out = 9.0      # (the battery's own guns still: what falls from here on falls to the relief)
+		at0.clear(); for f in r.list: at0[f] = f.at      # (where each is as the relief picks: it does so before they move on)
 		r.crew_t = 9.0; m.tick(dt); if n == 60: paid = g.kills; there = r.list.filter(func(f) -> bool: return f.live).size()
 		if r.rescue == null: continue
 		for q: Rescue.Van in r.rescue.trucks:
-			if q.on != null: streams += 1; if not r.rescue.past(q.i, q.on.at - q.on.vel * dt): pit += 1
+			if q.on != null: streams += 1; if not r.rescue.past(q.i, at0.get(q.on, q.on.at)): pit += 1
 		if clear < 0.0 and r.rescue.clear >= 0.0: clear = r.rescue.t
 		jets = maxf(jets, float(r.rescue.jets.size()))
 	var end := [r.list.filter(func(f) -> bool: return f.live).size(), m.state, Store.save.cleared.has(30), snappedf(r.night.day, 0.01), g.kills]
