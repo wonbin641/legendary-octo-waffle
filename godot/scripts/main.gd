@@ -178,6 +178,8 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
+	var own := Trust.count(Trust.own()); print("smoke: %d authorities of the game's own, %d of the computer's" % [own, Trust.count(OS.get_system_ca_certificates())])   # (without them nobody signs in: 1.119.1)
+	if own < 100: print("smoke: the list of authorities is not in this copy"); get_tree().quit(1); return
 	for st in ["1", "6", "5", "24", "2", "21", "22", "23", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16", "25", "30", "27", "28", "29"]:   # (25: 최종장1, the air base, 1.110.0; 30: 최종장2, the night by the sea; 16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0; 23: 2-N, the wall without end, 1.107.0; 27, 28, 29: 8, 8-1 and 8-2, 1.117.0)
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])

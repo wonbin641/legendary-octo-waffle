@@ -119,6 +119,7 @@ class Near:
 class Far:
 	extends CoopWire
 	const HZ := 15.0
+	const CALL_MS := 14000   # how long the relay may take to answer (two addresses that lead nowhere, 4 s each, and then the third: 1.119.1; 9 s until then)
 	const WHY := {4001: "방장과의 연결이 끊겼습니다", 4003: "빈자리가 없는 방이에요 · 한 방에 네 명까지예요", 4004: "그 번호의 방을 찾지 못했어요", 4005: "방장이 내보냈습니다"}
 	var ws := WebSocketPeer.new(); var host := false; var me := 0; var off := 0   # off: the relay's word for why it closed the line (4009: somebody has that number)
 	var _say := PackedByteArray(); var _said := 0; var _t0 := 0; var _ask := 0; var _trip := 0; var _shut := false; var _bear := 23000
@@ -126,7 +127,7 @@ class Far:
 
 	func call_up(code: String, as_host: bool) -> String:
 		host = as_host; _t0 = Time.get_ticks_msec(); ws.inbound_buffer_size = 1 << 18; ws.outbound_buffer_size = 1 << 18
-		if relay == "" or ws.connect_to_url("%s/r/%s?as=%s" % [relay, code, "host" if host else "guest"]) != OK: return "인터넷 서버에 연결하지 못했어요"
+		if relay == "" or ws.connect_to_url("%s/r/%s?as=%s" % [relay, code, "host" if host else "guest"], Trust.how() if relay.begins_with("wss:") else null) != OK: return "인터넷 서버에 연결하지 못했어요"   # (Trust: the game's own list of authorities beside the computer's, 1.119.1)
 		return ""
 	func live() -> bool: return not _shut and me > 0 and ws.get_ready_state() == WebSocketPeer.STATE_OPEN
 	func poll() -> void:
@@ -155,7 +156,7 @@ class Far:
 		var st := ws.get_ready_state()
 		if st == WebSocketPeer.STATE_CLOSED or off > 0: _end(off if off > 0 else ws.get_close_code()); return
 		if me == 0:
-			if now - _t0 > 9000: _end(0)
+			if now - _t0 > CALL_MS: _end(0)
 			return
 		for id: int in _ids.keys():
 			if now - int(_ids[id]) < _bear: continue

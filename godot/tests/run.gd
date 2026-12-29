@@ -48,7 +48,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "grades", "coastal", "nightraid", "nfilm", "nscreens", "biho", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "trust", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "grades", "coastal", "nightraid", "nfilm", "nscreens", "biho", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -338,6 +338,7 @@ func _only(names: String) -> void:
 			"coopfight": await _co_fight()
 			"coopcamp": await _co_camp()   # (between two stages: all of us in the 내무반, 1.118.0)
 			"coopguns": await _co_guns()   # (each of us with his own guns, 1.119.0)
+			"trust": await _trust()   # (whom the game takes for its own servers, and what it says when a line fails, 1.119.1)
 			"coopsix": await _co_six()
 			"coophost": await _co_host()
 			"lonepuff": _lone_puff()   # (6-1 alone: a fault of its puffballs found with 협동)
@@ -5800,9 +5801,83 @@ func _ready() -> void:
 	await _cash()   # (1.118.0: the game's money sold, and gifts)
 	await _co_camp()   # (1.118.0: 협동 between two stages, in the 내무반)
 	await _co_guns()   # (1.119.0: 협동 with everybody's own guns)
+	await _trust()   # (1.119.1: the account server and the relay are reached on a PC that has never met their authority)
 	await _coastal(); await _nightraid(); await _nfilm(); await _nscreens()   # ((다음 버전): 최종장2, the night by the sea: its coast, its five minutes, its film, its screen)
 	await _biho()   # ((다음 버전): the four 비호 that end that night: their body, their way up the hill, whom they fire at, the closing look)
 	_finish()
+
+# ---------------- whom the game takes for its own servers (1.119.1, C-41: "지금 윈도우버전 다운받았는데 로그인이 안돼") ----------------
+## a safe server on this machine, whose certificate no authority of the world has signed: whoever has not been told of it breaks off, as a PC did that had
+## never met the authority of the game's own servers. It answers a request ("web"), or takes a line up as the relay does ("line")
+class Sealed:
+	var tcp := TCPServer.new(); var opts: TLSOptions; var port := 0; var how := ""; var cert := ""; var met: Array = []   # (each: [the call, its safe line, what it has said])
+	func open(kind: String) -> void:
+		how = kind; var c := Crypto.new(); var key := c.generate_rsa(2048); var x := c.generate_self_signed_certificate(key, "CN=localhost,O=yarr07 checks,C=KR", "20200101000000", "20451231235959")
+		cert = x.save_to_string(); opts = TLSOptions.server(key, x); port = 24760
+		while tcp.listen(port, "127.0.0.1") != OK and port < 24790: port += 1
+	func step() -> void:
+		while tcp.is_connection_available():
+			var s := tcp.take_connection(); var t := StreamPeerTLS.new(); t.accept_stream(s, opts); met.push_back([s, t, ""])
+		for q: Array in met.duplicate():
+			var t: StreamPeerTLS = q[1]; var on := [StreamPeerTLS.STATUS_HANDSHAKING, StreamPeerTLS.STATUS_CONNECTED]
+			if t.get_status() in on: t.poll()
+			if not t.get_status() in on: met.erase(q); continue
+			if t.get_status() != StreamPeerTLS.STATUS_CONNECTED or t.get_available_bytes() <= 0: continue
+			var b0: PackedByteArray = t.get_data(t.get_available_bytes())[1]
+			if str(q[2]) == "up": continue   # (a line that is up: what the game says on it is not read here)
+			q[2] += b0.get_string_from_ascii()
+			if not str(q[2]).contains("\r\n\r\n"): continue
+			if how == "web":
+				var b := '{"ok":true,"name":"checks"}'; t.put_data(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % [b.length(), b]).to_utf8_buffer())
+			else:
+				var k := RegEx.create_from_string("(?i)sec-websocket-key: *([^\r]+)").search(str(q[2])).get_string(1)
+				t.put_data(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n" % Marshalls.raw_to_base64((k + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").sha1_buffer())).to_utf8_buffer())
+				t.put_data(PackedByteArray([0x82, 2, 4, 1]))   # (the relay's first word: a frame of two bytes, "you are number 1")
+			q[2] = "" if how == "web" else "up"
+	func close() -> void: tcp.stop(); met.clear()
+
+## what the game prints while it is listened to
+class Ear extends Logger:
+	var lines: Array = []
+	func _log_message(m: String, _e: bool) -> void: lines.push_back(m.strip_edges())
+
+func _trust() -> void:
+	var P := "whom the game takes for its own servers (1.119.1, C-41): "; var K = load("res://scripts/cloud.gd"); var out := RegEx.create_from_string("-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----"); var bad := 0
+	for q in out.search_all(Trust.own()):
+		var one := X509Certificate.new()
+		if one.load_from_string(q.get_string()) != OK: bad += 1
+	var names := ["ISRG Root X1", "ISRG Root X2", "GTS Root R1", "GTS Root R4", "SSL.com TLS ECC Root CA 2022", "SSL.com TLS RSA Root CA 2022", "USERTrust ECC Certification Authority"]
+	check(P + "the game brings a list of authorities of its own, every one of them readable, with those its servers have or may get their certificates from (data/roots.crt, tools/make_roots.sh)",
+		Trust.count(Trust.own()) > 100 and bad == 0 and names.all(func(n: String) -> bool: return Trust.own().contains('# Label: "%s"' % n)) and Trust.how() != null, [Trust.count(Trust.own()), bad])
+	check(P + "where a server's first address leads nowhere the engine takes its next well before a request is given up, and so does a call to the relay", 3.0 * float(ProjectSettings.get_setting("network/limits/tcp/connect_timeout_seconds")) < minf(K.PATIENCE, CoopWire.Far.CALL_MS / 1000.0), [ProjectSettings.get_setting("network/limits/tcp/connect_timeout_seconds"), K.PATIENCE, CoopWire.Far.CALL_MS])
+	# ---- a server whose authority is in neither list, then in one of them: the account's own way of asking, over a real safe line
+	for q2 in 3: await get_tree().process_frame   # (the frame after a long one counts all of it: a request made just before would be given up at once)
+	var C = K.new(); add_child(C); C.set_process(false); var at := [Sealed.new()]; at[0].open("web"); C.base = "https://localhost:%d" % at[0].port; Trust.again(); var a := {}
+	var ask := func() -> void: a.clear(); a.assign(await C._call("GET", "/", null, ""))
+	var until := func(done: Callable, sec: float) -> bool:
+		var t := Time.get_ticks_msec()
+		while not done.call() and Time.get_ticks_msec() - t < sec * 1000.0: at[0].step(); await get_tree().process_frame
+		return done.call()
+	watch.expect(true); ask.call(); await until.call(func() -> bool: return not a.is_empty(), 10.0); var no := a.duplicate(true); watch.expect(false)   # (the engine says what it broke off for)
+	Trust.again(at[0].cert); ask.call(); await until.call(func() -> bool: return not a.is_empty(), 10.0); var yes := a.duplicate(true)
+	check(P + "a server nobody has vouched for is not spoken to, and the player reads why (his PC's date and time, not his internet), with the engine's own number for it; once its authority is on either list the same call goes through",
+		int(no.get("status", -1)) == 0 and int(no.get("why", 0)) == HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR and K.why(no, "로그인").contains("날짜와 시각") and K.why(no, "로그인").ends_with("(5)") and int(yes.get("status", 0)) == 200 and str(yes.get("json", {}).get("name", "")) == "checks", [no, yes])
+	at[0].close(); at[0] = Sealed.new(); at[0].open("line"); var was: String = CoopWire.relay; CoopWire.relay = "wss://localhost:%d" % at[0].port; var ends: Array = []
+	for vouched: String in ["", at[0].cert]:
+		Trust.again(vouched); var w := CoopWire.Far.new(); var told := [""]; w.fail = func(why: String) -> void: told[0] = why
+		w.come = func(_id: int) -> void: pass
+		w.went = func(_id: int, _why: String) -> void: pass
+		watch.expect(vouched == ""); w.call_up("123456", true); await until.call(func() -> bool: w.poll(); return w.live() or told[0] != "", 10.0); ends.push_back([w.live(), told[0]]); w.shut(); watch.expect(false)
+	CoopWire.relay = was; at[0].close(); Trust.again()
+	check(P + "...and the same of a co-op room over the internet: the relay is reached once its authority is on either list, and not before", ends[0] == [false, "인터넷 서버에 연결하지 못했어요"] and ends[1] == [true, ""], ends)
+	# ---- what the player reads when no answer came, and what the log keeps
+	var old := "서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요."; C._miss = 0; var ear := Ear.new(); OS.add_logger(ear)
+	for n: int in [3, 3, 13, 13, 5]: C._unheard(n, "GET", "/save?rev=9")
+	OS.remove_logger(ear)
+	check(P + "every way a line can fail has its number behind the words, the server's silence its own words; with no number they are the ones they always were", K.why({"status": 0, "json": {}}, "로그인") == old and K.why({"status": 0, "json": {}, "why": 3}, "로그인") == old + " (3)"
+		and K.why({"status": 0, "json": {}, "why": HTTPRequest.RESULT_TIMEOUT}, "로그인") == "서버가 제때 대답하지 않았습니다. 인터넷 연결을 확인하고 다시 해 주세요. (13)", [K.why({"status": 0, "json": {}, "why": 3}, "로그인")])
+	check(P + "...and the game's log keeps it, once until it changes, with what was asked and nothing of what stood behind it", ear.lines == ["the account server was not reached: 3 (GET /save)", "the account server was not reached: 13 (GET /save)", "the account server was not reached: 5 (GET /save)"], ear.lines)
+	remove_child(C); C.free()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
 # quicker ones in the game must give the same answers ----------------
@@ -18671,6 +18746,14 @@ func _release_links() -> void:
 	var flow: String = FileAccess.get_file_as_string(root.path_join(".github/workflows/release.yml")); var job: String = flow.get_slice("\n  tidy:\n", 1); var sh: String = FileAccess.get_file_as_string(root.path_join("tools/release/release.sh"))
 	var takes := [flow.count("\n  tidy:\n") == 1, job.contains("needs: [release, windows]"), job.contains("run: tools/release/release.sh tidy\n"), sh.contains("\ntidy() {"), sh.contains("select(.name as $n | ($here | index($n)) != null"), sh.contains(".published_at < $new.published_at"), sh.contains("|tidy|")]
 	check("only the newest version's installer and app stay on the releases: GitHub's machine takes away those of the versions before, after the new installer was put in and started on Windows, and only what the newest release holds as well", takes.all(func(b) -> bool: return b), takes)
+	# (1.119.1, the owner's C-41: "이제 웹 버전은 만들지마") the web version's build used to take every file in anew and to set the game's
+	# own version; the installer's does both itself now, before it takes anything in, and nothing of a release asks for the web version
+	var win: String = FileAccess.get_file_as_string(root.path_join("tools/build_windows.sh")); var anew: String = FileAccess.get_file_as_string(root.path_join("tools/anew.sh"))
+	var spoken: Array = Array((sh + "\n" + flow + "\n" + win).split("\n")).filter(func(l: String) -> bool: return not l.strip_edges().begins_with("#") and (l.contains("build_godot") or l.contains("godot-web")))
+	var first: int = win.find("\n\"$ROOT/tools/anew.sh\""); var own := RegEx.create_from_string("(?m)^version/name=\"(.*)\"$").search(FileAccess.get_file_as_string("res://export_presets.cfg"))
+	var alone := [first > 0, win.find("--import") > first, anew.contains("rm -rf \"$ROOT/godot/.godot\""), anew.contains("s/^config\\/version=.*/"), spoken.is_empty(), own != null and own.get_string(1) == String(ProjectSettings.get_setting("application/config/version"))]
+	check("a release is made without the web version (1.119.0 was the last one): the installer's build takes every file in anew and sets the game's own version itself, and nothing of the release makes the web version or sends people there",
+		alone.all(func(b): return b), [alone, spoken])
 
 # ---------------- stage 5-1's toys (1.101.0, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야") ----------------
 const KF_DT := 1.0 / 60.0

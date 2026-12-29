@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.119.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.119.1 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.119.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.119.0.0", 안드로이드의 version/code 1119000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.119.1                 # godot/export_presets.cfg (version/name, file_version, product_version "1.119.1.0", 안드로이드의 version/code 1119001 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (465c8fa 다음의 이 파일 커밋)"
 session_from:
@@ -22,7 +22,7 @@ session_next:
   label_tool: "python3 tools/chat_list.py --label C --count"
   label_tool_caveat: "컨테이너가 새로 뜨면 그 뒤 기록만 셈 (B-88 에서 'B-7' 이 나옴) → 대화 요약의 마지막 라벨 + 1 을 믿음"
 live:
-  web: https://wonbin641.github.io/legendary-octo-waffle/godot-web/
+  web: https://wonbin641.github.io/legendary-octo-waffle/godot-web/   # 1.119.0 이 마지막 (주인의 말 C-41 "이제 웹 버전은 만들지마"); 열린 채 그대로 둠. 아래의 아티팩트도 같음
   windows: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe   # GitHub 릴리스의 가장 새 버전 (1.100.1 부터; 옛 주소 …github.io/…/download/Yarr07-Setup.exe 의 쪽이 여기로 보냄)
   myzak_zip: 없음   # 1.104.1 이 마지막 (1.105.0 부터 만들지 않음, 주인의 말 C-23); 만들던 것과 옛 주소의 쪽과 릴리스의 ZIP 7개 모두 1.109.0 뒤(12월 26일)에 지움 (주인의 말 C-31)
   artifact:
@@ -259,9 +259,9 @@ gaps: ["주방·욕실 장치 소리는 모두 다시 쓴 것 (주방의 싱크�
 version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.93.0 ~ 1.99.x": 관련 시험만
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
-  "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn, web_sound.js --final)"
+  "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn). 웹판의 시험은 1.119.0 이 마지막 (C-41)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 과 1.111.0 ~ 1.119.0 은 관련만 (1.118.0 은 run 을 통째로)
+  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 과 1.111.0 ~ 1.119.1 은 관련만 (1.118.0 은 run 을 통째로)
   last_final: 1.119.0               # 주인의 말 "응 새 버전만 남기고 최종시험도 돌려." (C-40); 그 전에는 1.111.0 (C-34), 1.110.0 (C-33), 1.90.0 (final.tscn 만은 1.103.0 에서도)
 recommend_final: "없음 (1.119.0 에 다섯 모두 돌림; 처음에 실패한 둘은 주인의 말로 바뀐 동작이라 평소로 되돌려 고침, 어디서도 돌지 않던 여덟을 찾아 다시 돌게 함: tests/final/README.md). 그 전에 권하던 까닭: 스테이지 6 의 혼자 하는 코드도 협동에 맞추며 고침 (6-1·6-B 의 단독 모드 1.115.0; 6-A 의 악마 fiends.gd·mode_raid.gd, 6-2 의 mode_plain.gd 1.116.0; 같은 난수로 여덟 판이 앞뒤 한 줄도 다르지 않음), 2-2 의 거인이 사람의 자리를 묻는 함수와 바람걸음이 다음 자리를 고르는 함수도 (colossus.gd, windwalk.gd 1.116.1; 동작은 그대로). 1.113.0 뒤에 한 번 권함: 5-1·5-3 의 적의 코드 (kitchen/, living/, kitchen_foes.gd, living_foes.gd) 를 협동에 맞추며 혼자 할 때의 고장 다섯을 고침 (관련 시험은 모두 통과, 최종 시험은 돌리지 않음). 1.112.0 (협동) 은 혼자 하는 게임을 바꾸지 않아서 권할 것 없음. 1.111.0 에 다섯 모두 돌림 (모두 통과; 1.110.0 에는 옛 기대값을 보던 8 을 고쳐 평소로): 지금은 권할 것 없음. 그 뒤 최종 검사가 지키는 동작을 바꾸면 여기에 적음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
@@ -274,6 +274,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_119_1: {run: 1134, final_run: 1578}   # 관련 시험만. run 은 trust 6 과 release 1 을 더함 (셈으로 낸 수)
 counts_1_119_0: {run: 1127, coop_check: 87, coop_relay: 19, final_run: 1578, final_aim: 14, final_touch: 24, final_fight: 6, web_sound_final: 21}   # 관련 시험만 + 최종 시험 다섯 (주인의 말). run 은 coopguns 8 과 release 1 을 더하고 최종에서 2 를 되돌림 (셈으로 낸 수)
 counts_1_118_0: {run: 1116, coop_check: 87, coop_relay: 19, server: 80, live: 13, final_run: 1580}   # run 은 통째로 돌림 (cash 14, coopcamp 6, coopunseen 1 을 더하고 living 2 를 최종으로); 나머지는 관련 시험만 (118 은 10 의 배수가 아님)
 counts_1_117_0: {run: 1097, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만 (117 은 10 의 배수가 아님). run 은 스테이지 8 의 103 (korea 80, palace 15, barracks 8) 과 ascreens 1 을 더함; 1.118.0 에서 통째로 세어 거꾸로 낸 수 (전에 적은 1133 은 묶음마다 붙는 넉 줄을 함께 센 것)
@@ -341,6 +342,7 @@ only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, 
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 15, run_side: 13, final: 5, fight: 8, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # run_side 는 1.118.0 에 (검사가 늘고 협동과 스테이지 8 이 더해져 7 에서 13 으로), run·final·fight 는 1.110.0 에, 나머지는 1.100.0 에 다른 시험과 나란히 돌려 잰 것
+sizes_1_119_1: {setup_exe: 289907732, app: 227852866}   # 웹판은 만들지 않음
 sizes_1_119_0: {setup_exe: 289794833, app: 227729774, index_pck: 93766300, final_pck: 65126868, korea_pck: 8460132, giant_pck: 11353608}   # index.pck 은 한도까지 11091300 바이트 남음
 sizes_1_118_0: {setup_exe: 289792647, app: 227725678, index_pck: 93762508, final_pck: 65126868, korea_pck: 8460132, giant_pck: 11353608}   # index.pck 은 한도까지 11095092 바이트 남음
 sizes_1_117_0: {setup_exe: 289768076, app: 227696853, index_pck: 93737704, final_pck: 65126868, korea_pck: 8460132, giant_pck: 11353608}   # 스테이지 8 의 것 (korea.pck) 과 2-2 의 거인 (giant.pck) 을 웹판이 따로 받게 해서 index.pck 은 한도까지 11119896 바이트 남음
@@ -367,22 +369,22 @@ releases:   # 1.100.1 부터 (주인의 말 C-14 '릴리스로 옮기기', C-15 
 
 ```sh
 # 1 버전: godot/export_presets.cfg (version/name, file_version, product_version "x.y.z.0") + godot/project.godot (config/version) + tools/release/notes.md (첫 줄 "# x.y.z (한국 날짜)", 새로워진 것 두세 줄)
-GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-artifact/ (12 MB 조각 자동)
-./tools/build_windows.sh                             # GODOT 없으면 PATH 의 godot; NSIS 필요; 길면 백그라운드
+# (웹판과 아티팩트는 1.119.0 이 마지막, C-41: tools/build_godot.sh 는 쓰지 않음)
+./tools/build_windows.sh                             # GODOT 없으면 PATH 의 godot; NSIS 필요; 길면 백그라운드. 맨 먼저 tools/anew.sh (모든 파일을 새로 들여옴, 1.119.1)
+./tools/build_android.sh                             # 테스트용 앱과 그 서명 (tools/release/apk.sig)
 tools/release/release.sh tested                      # 설치 파일의 해시 → tools/release/sha256.txt (notes.md 첫 줄이 이 버전이어야 함)
 godot --headless --path godot --export-release "Linux" "$PWD/build/linux/Yarr07.x86_64"
 build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
-# 아티팩트: list_files → publish_files 두세 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="국방온라인: 야르07", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 다음 번에 나머지 조각과 최종장의 묶음 (f<해시 8자>-1 ~ 6.wasm, 1.110.0 부터; 최종장의 파일이 그대로면 이름도 그대로라 다시 올리지 않음), 마지막 번에 index.html 을 올리고 옛 조각은 remove. 올린 결과의 warnings 에 "can't be reviewed" 가 있으면 조직 밖에서는 아티팩트가 통째로 열리지 않음: 그 파일을 고쳐 다시 올림 (1.110.0 에 조각 하나가 '<' 로 시작해 그랬음; build_godot.sh 의 cut_up 이 막음). 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
+# 아티팩트 (1.119.0 까지 하던 것; 다시 올릴 일이 생길 때를 위해 남김): list_files → publish_files 두세 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="국방온라인: 야르07", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 다음 번에 나머지 조각과 최종장의 묶음 (f<해시 8자>-1 ~ 6.wasm, 1.110.0 부터; 최종장의 파일이 그대로면 이름도 그대로라 다시 올리지 않음), 마지막 번에 index.html 을 올리고 옛 조각은 remove. 올린 결과의 warnings 에 "can't be reviewed" 가 있으면 조직 밖에서는 아티팩트가 통째로 열리지 않음: 그 파일을 고쳐 다시 올림 (1.110.0 에 조각 하나가 '<' 로 시작해 그랬음; build_godot.sh 의 cut_up 이 막음). 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
-git add tools/release/sha256.txt tools/release/apk.sig godot-web   # (index.html, index.pck, final.pck, korea.pck, giant.pck)
-git commit -m "Release x.y.z: web and Windows installer"
-git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는다는 GitHub 경고(index.pck)는 평소. 파일 하나 100 MiB 부터는 push 가 거절됨: 위 sizes_limit
+git add tools/release/sha256.txt tools/release/apk.sig
+git commit -m "Release x.y.z: Windows installer and Android app"
+git push origin demon-maps:main && git push origin demon-maps
 # 세션 브랜치: 그 세션 시스템 프롬프트가 정한 이름. 강제 push 없이:
 #   M=$(git commit-tree 'demon-maps^{tree}' -p origin/<session-branch> -p demon-maps -m "Merge …"); git push origin $M:refs/heads/<session-branch>
 gh api "repos/wonbin641/legendary-octo-waffle/actions/runs?per_page=1" --jq '.workflow_runs[] | [.head_sha[0:7], .status, .conclusion]'
-curl -sI https://wonbin641.github.io/legendary-octo-waffle/godot-web/index.pck   # content-length == godot-web/index.pck 크기
 tools/release/release.sh status                      # push 하고 4분쯤 뒤: 릴리스가 나왔는지, 시험한 파일과 같은지, 받는 주소가 열리는지
 tools/release/release.sh windows                     # 그 뒤 15분쯤: 진짜 Windows 에서 설치하고 켜 본 결과와 그림
 # 커밋 꼬리줄은 그 세션의 지시대로. 그다음 한국어 보고서 (CLAUDE.md '보고서 형식')
@@ -399,7 +401,7 @@ secrets: "키·비밀값은 저장소·채팅에 적지 않음 (환경 변수로
 pr: "요청이 있을 때만"
 release: "끝난 일은 묻지 말고 바로 내놓기 (메인 세션만)"
 sessions: "메인 (A, B, C…; 지금 C) 만 내놓음; 보조 C-ㄱ… 과 메타 ㄱ… 은 자기 브랜치에서 시험까지; 주인이 합치라면 메인이 git merge → '1.102.0' 을 번호로 → 시험 → 내놓기 (CLAUDE.md '여러 세션이 함께 일할 때', 1.98.0)"
-report: ["첫머리 2~3문장", "링크 (웹·Windows·아티팩트+판)", "알고 있는 약점 (맨 앞)", "내용 절", "그대로 둔 것", "하다가 고친 것", "확인한 것 (시험 수·고른 까닭)", "성능"]
+report: ["첫머리 2~3문장", "링크 (Windows·테스트용 앱; 웹과 아티팩트는 1.119.0 이 마지막)", "알고 있는 약점 (맨 앞)", "내용 절", "그대로 둔 것", "하다가 고친 것", "확인한 것 (시험 수·고른 까닭)", "성능"]
 pictures: "절마다 1~2장; 사람 손으로 못 해 봤음을 밝힘"
 touch_ui: "CLAUDE.md 터치 UI 규칙 1~8 (44 px, 11 px 글자, 주황은 누를 것, 5 크기 + 카메라 구멍)"
 skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
@@ -459,8 +461,16 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   what: "협동에서 저장 파일을 고쳐 (또는 게임을 고쳐) 지어낸 코인과 돈을 친구에게 건넬 수 있음: 건네기가 계정 서버를 거치지 않고, 받는 게임이 들은 수를 그대로 믿음"
   where: "BUGS.md 의 맨 앞 ('한눈에' 1번과 '리뷰 밖에서 찾은 남은 문제' 의 첫째): 지어낼 수 있는 것, 까닭, 고칠 방향"
   before: "코인 상점을 열기 전에 꼭"
+  owner_said: "C-41 (12월 29일): \"응 건네기를 계정 서버가 맡게 고쳐.\" 하루 한도는 번 돈 100만 원, 무료 코인 5개. 1.120.0 에"
   plan: "건네기를 계정 서버가 맡음 (둘 다 로그인, 서버가 한 번에 한쪽에서 빼고 다른 쪽에 넣음, 번호로 두 번 막기). 산 코인과 산 돈은 서버의 장부만큼만, 번 돈과 무료 코인은 하루 한도, got·gspent 도 서버만 씀. 게임: Store.hand_over·take_in·take_back, Coop.give·HAND; 서버: server/src/shop.js"
-  owner_decides: "번 돈과 무료 코인을 하루에 얼마까지 건넬 수 있게 할지 (또는 산 것만 건네게 할지). 1.119.0 의 보고서에서 물음"
+- id: login_1_119_1
+  what: "C-41 (주인의 말 \"응 건네기를 계정 서버가 맡게 고쳐. 그리고 이제 웹 버전은 만들지마. 그리고 지금 윈도우버전 다운받았는데 로그인이 안돼. 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요. 라고 떠.\"): 로그인을 고치고 웹판을 그만둔 1.119.1. 건네기는 위의 forged_gifts (1.120.0)"
+  why: "서버의 인증서가 2026-11-26 에 Let's Encrypt 의 새 줄 (YE2 ← ISRG Root YE ← X2 ← X1) 로 바뀜. Godot 는 Windows 에 이미 들어 있는 기관만 믿고, Windows 는 기관을 처음 만날 때 하나씩 받아 둠 → 그 기관을 만난 적 없는 PC 에서 HTTPRequest 결과 5 (TLS -9984), 상태 0. 브라우저는 제 목록이 있어 멀쩡했음"
+  how: "scripts/trust.gd (Trust.how(): 게임의 목록 data/roots.crt + 컴퓨터의 목록), Cloud._call 과 CoopWire.Far 가 넘김; tools/make_roots.sh 로 새로 만듦 (한 해에 한 번쯤). project.godot 의 connect_timeout_seconds 4 (엔진은 30: 첫 주소가 막히면 다음 주소를 못 써 봄), Cloud.PATIENCE 16. 못 이으면 Cloud.unheard 가 까닭과 번호를 알림"
+  no_web: "tools/build_godot.sh 가 하던 '모든 파일을 새로 들여오기' 를 tools/anew.sh 로 떼어 build_windows.sh 가 맨 먼저 부름. 웹판의 파일·도구·시험은 지우지 않음. 열려 있는 1.119.0 의 웹판이 같은 계정을 쓰니 서버를 바꾸면 (cd server && WEB_DIR=../godot-web node test/web.test.mjs)"
+  tests: "run 의 trust 6 (시험 안에 진짜 TLS 서버를 세움), release 1"
+  known_weak: ["주인의 PC 를 들여다보지는 못함: 여기서 그 기관이 없는 컴퓨터로 꾸며 재현하고 고침", "회사 보안 프로그램이 제 기관으로 바꿔치는 곳에서는 그 기관이 PC 의 목록에 있어야 함"]
+  released: "ebb9e62 (12월 29일 21시 23분), GitHub 의 실행 52518435978 의 release·windows·tidy 모두 통과: 시험한 두 파일과 바이트까지 같음, 받는 주소 둘 다 열림, 1.119.0 의 두 파일은 저절로 빠짐. Windows 점검의 기록: '113 authorities of the game's own, 347 of the computer's'"
 - id: own_guns_1_119_0
   what: "C-40 (주인의 말 \"응 새 버전만 남기고 최종시험도 돌려. … 이문제는 심각한 문제야. 버그노트에 가장 먼저 고쳐야될것으로 넣고. 팀원들은 총도 자기데이터에서 가져오게된다.\"): 협동의 팀원이 자기 총 (부착물·색·편성·천리안 조준경까지) 으로 싸움, 릴리스에는 가장 새 버전의 설치 파일과 앱만, 최종 시험 다섯"
   how: "Store.BAG 에 owned·loadout·custom·toys 를 넣고 GUESTS 에서 뺌. 조준경은 Law.scope_gun·has_part 가 Store.own() 을 봄. 보물상자의 총은 방장의 것이고 팀원은 Game.bonus_guns 로 그 스테이지 동안만. 친구의 총의 모습은 Custom.told·heard (편지 PURSE, Coop.PROTO 3) 와 GunModels.twin (총마다 제 재질, 내 손 없이); 장난감과 레이저 라이플은 새로 지음. 방에서는 저장 코드가 자기 게임의 것이고 불러오기·초기화를 막음 (CoopUi.shuts)"
