@@ -30,13 +30,14 @@ func shots() -> Array: return NSHOTS
 func cuts() -> Array: return NIGHT
 func _night() -> NightRaid: return ab.raid as NightRaid
 
-func begin(a: Airbase, c: Camera3D, p: Player) -> void: borrow(a, c, p); _night().night.clear()
+const OPEN := 2.6                         # the lens is open so much wider than the eye till the flares are up: the bluff and the men by it were hardly to be seen on a small screen
+func begin(a: Airbase, c: Camera3D, p: Player) -> void: borrow(a, c, p); _night().night.clear(); _night().night.wide = OPEN
 ## the fight's own first moment: its flares as old as they are here, everybody at his place
 func end() -> void:
 	give_back(); var r := _night() if ab != null else null
 	if r != null:
 		for f: AirRaid.Flyer in flown: r._put_back(f)
-		r.ups.clear(); r.first_light(); if t < NIGHT[-1]: ab.boom.quiet()
+		r.night.wide = 1.0; r.ups.clear(); r.first_light(); if t < NIGHT[-1]: ab.boom.quiet()
 		else: r._quiet = LATE
 		for m in ab.posts: m.rig.turn = 0.0; m.rig.elev = 0.0; m.rig.spin = 0.0; m.rig.pose()
 		ab.crew.glasses = false; ab.crew.aiming = true; ab.crew.spot = Vector3.INF; r.voice.hush(); r.voice.begin()

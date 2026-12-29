@@ -33,6 +33,9 @@ varying vec2 vP; varying flat vec4 vI; varying float vF; varying float vY; varyi
 %s
 %s
 %s
+// what smoke takes of a light close by: as it comes up to 0.8, never over 1.4, and whiter the more there is of it, but always with more red than green
+// (cut off channel by channel it was white, and at its edges, which the tone curve cannot show, an acid green)
+vec3 soft_top(vec3 e) { float m = max(e.r, max(e.g, e.b)); if (m < 0.8) return e; e = mix(e / m, vec3(1.0, 0.80, 0.56), smoothstep(1.0, 40.0, m)); return e * (0.8 + (m - 0.8) / (1.0 + (m - 0.8) / 0.6)); }
 void vertex() {
 	vec3 P = MODEL_MATRIX[3].xyz; vec3 V = MODEL_MATRIX[0].xyz; vec3 D = MODEL_MATRIX[1].xyz; vec3 Q = MODEL_MATRIX[2].xyz;
 	float kind = Q.z; float age = now - D.x; float life = D.y; float seed = Q.y;
@@ -49,7 +52,7 @@ void vertex() {
 	vec2 c = (UV * 2.0 - 1.0); vP = c; vec3 sun = sun_dir; vS = vec3(0.92, 0.98, 1.08); vK = vec3(1.10, 0.98, 0.82);
 	if (night) {      // (최종장2: no sun; what burns out there, each from where it is, NightSky)
 		vec3 a = sky_now * 1.2; vec3 b = vec3(0.0); vec3 to = vec3(0.0, 0.001, 0.0); for (int i = 0; i < l_n; i++) { vec3 q = l_at[i] - p; float r2 = dot(q, q) + 60.0; vec3 e = l_col[i] / r2; b += e; a += e * 0.22; to += q * (inversesqrt(r2) * (e.r + e.g)); }
-		sun = normalize(to); vS = 2.0 * pow(min(a, vec3(1.6)), vec3(0.4545)); vK = pow(min(b, vec3(1.6)), vec3(0.4545));
+		sun = normalize(to); vS = 2.0 * pow(soft_top(a), vec3(0.4545)); vK = pow(soft_top(b), vec3(0.4545));
 	}
 	vL = (VIEW_MATRIX * vec4(sun, 0.0)).xyz;
 	if (kind == 8.0) {   // earth thrown up in a jet: from the ground it left to where its head has got
@@ -97,7 +100,7 @@ void fragment() {
 		if (kind == 1.0) col += vec3(0.42, 0.13, 0.03) * pow(max(0.0, 1.0 - k * 7.0), 2.0) * n;
 		a *= op;
 	}
-	a *= smoothstep(-0.1, 1.6, vY) * vN; col = mix(haze, col, 0.12 + 0.88 * vF); if (a <= 0.004) discard;
+	a *= smoothstep(-0.1, 1.6, vY) * vN; col = mix(haze, col, 0.12 + 0.88 * vF); if (a <= 0.004) discard; if (night) col *= min(1.0, 0.96 / max(col.r, max(col.g, col.b)));
 	ALBEDO = albedo_of(unshow(clamp(col, 0.0, 1.0))); ALPHA = clamp(a, 0.0, 1.0);
 }
 """

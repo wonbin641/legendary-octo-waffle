@@ -25622,9 +25622,15 @@ func _ab_screens() -> void:
 	# the words by them: where two would lie on one another the further one goes without, and it has them again once they are apart
 	r = _ab_alone(m); win.size = Vector2i(1280, 720); m.player.yaw = 0.0; m.player.pitch = 0.12; m.cam.global_transform = Transform3D(Basis(Vector3.RIGHT, 0.12), m.player.seat.eye()); var eye: Vector3 = m.player.seat.eye(); var pairs := []
 	for q: Array in [["dart", 300.0, 0.0, 0.14], ["cross", 420.0, 0.004, 0.14], ["an2", 600.0, 0.3, 0.12], ["s9", 800.0, 0.31, 0.122]]: var f := r.send(q[0], 0.0); f.at = eye + Vector3(q[2], q[3], -1.0).normalized() * float(q[1]); pairs.push_back(f)
-	var words_by := func() -> Array: var rec := DrawRec.new(); rec.size = Vector2(1280, 720); H.final.sight(H, rec, rec.size, rec.size * 0.5, false); return ["300", "420", "AN-2 600", "샛별-9 800"].map(func(w: String) -> bool: return rec.texts.any(func(q: Array) -> bool: return str(q[0]) == w)) + [(rec.spots.get("AN-2 600", Vector2.ZERO) as Vector2).distance_to(rec.spots.get("샛별-9 800", Vector2.ZERO)) >= 12.0]
+	var words_by := func() -> Array:
+		var rec := DrawRec.new(); rec.size = Vector2(1280, 720); H.final.sight(H, rec, rec.size, rec.size * 0.5, false)
+		# (the big ones' names and their bars, each as what it takes up: none on another)
+		var blocks: Array = rec.rects.filter(func(q: Array) -> bool: return (q[0] as Rect2).size.y == 6.0 and is_equal_approx((q[1] as Color).a, 0.55)).map(func(q: Array) -> Rect2: return q[0]); var bars := blocks.size()
+		for w: String in ["AN-2 600", "샛별-9 800"]: for q: Array in rec.texts: if str(q[0]) == w: blocks.push_back(Rect2(rec.spots[w] as Vector2 - Vector2(0, float(q[2]) * 0.9), Vector2((q[1] as Font).get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, q[2]).x, float(q[2]) * 0.9))); break
+		var apart := range(blocks.size()).all(func(i: int) -> bool: return range(i).all(func(j: int) -> bool: return not (blocks[i] as Rect2).intersects(blocks[j])))
+		return ["300", "420", "AN-2 600", "샛별-9 800"].map(func(w: String) -> bool: return rec.texts.any(func(q: Array) -> bool: return str(q[0]) == w)) + [bars == 2 and blocks.size() == 4 and apart]
 	var close: Array = words_by.call(); pairs[1].at = eye + Vector3(0.12, 0.14, -1.0).normalized() * 420.0; pairs[3].at = eye + Vector3(-0.3, 0.12, -1.0).normalized() * 800.0; var parted: Array = words_by.call(); win.size = wide
-	check(AB + "two of them close to one another before you ((다음 버전): their words lay on one another, neither to be read): of two drones the nearer one's metres are told and not the further one's, of two big ones the one's name stands a line above the other's; and all of it once they are apart", close == [true, false, true, true, true] and parted == [true, true, true, true, true], [close, parted])
+	check(AB + "two of them close to one another before you ((다음 버전): their words lay on one another, neither to be read): of two drones the nearer one's metres are told and not the further one's, of two big ones the one's name and its bar stand above the other's (the bar was drawn through the other's name); and all of it once they are apart", close == [true, false, true, true, true] and parted == [true, true, true, true, true], [close, parted])
 	# the keys; what a phone's four buttons do
 	r = _ab_alone(m); var s: Flak = m.player.seat; s.belt = 300; var once := [m.seat_key(KEY_R), s.reload_t > 0.0]; var keys := [m.seat_key(KEY_R), s.reload_t > 0.0, m.seat_key(KEY_F), m.seat_key(KEY_SPACE), m.seat_key(KEY_1), m.seat_key(KEY_ESCAPE), m.guns.none]
 	s.reload_t = 0.0; r.send("an2", 0.0).at = AirbaseArt.A(-400.0, -190.0, 78.0); m.guns.melee_start(); m.guns.cycle(1); var idle: bool = m.guns.none and not m.guns.melee_on; var did := {}
@@ -26160,22 +26166,22 @@ func _nfilm() -> void:
 		fast = maxf(fast, (str(q[1]) + ": " + str(q[2])).length() / (till - float(q[0])))
 	check(NT + "its film, half a minute less a breath: its shots one after the other, its music laid on the same cuts (tools/coast/music.py) and the flare in it on the flare; every line has been said before the next begins, no more than ten letters a second",
 		NightFilm.length() > 24.0 and NightFilm.length() < 31.0 and theirs == Array(NightFilm.NIGHT) and absf(pop - NightFilm.UPS[0] - NightRaid.UP_T) < 0.02 and bad.is_empty() and S[-1].b == NightFilm.length() and FinalMusic.SEAT2 > NightFilm.length() - 0.05 and FinalMusic.SEAT2 < NightFilm.length() + 0.05 and fast <= 10.0, [theirs, pop, bad, fast])
-	seed(3005); var m := _ab_main("easy", "start 30 intro"); var c: Coast = m.world.airbase; var cut: Cut = m.cut; const DT := 1.0 / 30.0; var began := [m.state, cut.kind()]; var low := 1e9; var inside := 0; var said := []; var n := 0; var last := Transform3D.IDENTITY; var film: FinalFilm = null; var early := false; var dark := -1.0; var light := 0.0
+	seed(3005); var m := _ab_main("easy", "start 30 intro"); var c: Coast = m.world.airbase; var cut: Cut = m.cut; const DT := 1.0 / 30.0; var began := [m.state, cut.kind()]; var low := 1e9; var inside := 0; var said := []; var n := 0; var last := Transform3D.IDENTITY; var film: FinalFilm = null; var early := false; var dark := -1.0; var light := 0.0; var lens := []
 	while m.state == "cutscene" and n < 1100:
 		n += 1
 		if n == 12: cut.press(); early = m.state == "cutscene"
 		m._process(DT); film = cut.final_film; if film == null or film.shot < 0: continue
 		var e: Vector3 = m.cam.global_position; low = minf(low, e.y - maxf(0.0, c.lay(e.x, e.z))); last = m.cam.global_transform; if absf(e.x) < 2.5 and absf(e.z - 20.0) < 2.5 and e.y < Coast.ROOF: inside += 1
 		if film.line != "" and not said.has(film.line): said.push_back(film.line)
-		if dark < 0.0 and film.t > 15.0: dark = c.night.on(Vector3(0, 0, -600))
+		if dark < 0.0 and film.t > 15.0: dark = c.night.on(Vector3(0, 0, -600)); lens.push_back(c.night.wide)
 		light = maxf(light, c.night.on(Vector3(0, 0, -600)))
-	var r: NightRaid = c.raid; var eye := (m.player.seat as Flak).eye(); m._process(DT); await get_tree().process_frame; var end := [m.state, cut.final_film == null, r.list.size(), r.night.on(Vector3(0, 0, -600)) > 0.1, r.wt < 0.2]
-	check(NT + "played as the menu begins it: a press in the first moments does not skip it, the lens is never under the ground or the water nor in the post's walls, all six lines, the sea dark till the flares open and then light; and you look out of the very eye you fight with, under the same flares",
-		began == ["cutscene", "final"] and early and n > 820 and n < 860 and low > 0.6 and inside == 0 and said.size() == 6 and dark < 0.02 and light > 0.15 and last.origin.distance_to(eye) < 0.06 and end[0] == "playing" and end[1] and end[2] <= 1 and end[3] and end[4], [began, early, n, low, inside, said.size(), dark, light, last.origin.distance_to(eye), end])
+	var r: NightRaid = c.raid; var eye := (m.player.seat as Flak).eye(); m._process(DT); await get_tree().process_frame; var end := [m.state, cut.final_film == null, r.list.size(), r.night.on(Vector3(0, 0, -600)) > 0.1, r.wt < 0.2]; lens.push_back(r.night.wide)
+	check(NT + "played as the menu begins it: a press in the first moments does not skip it, the lens is never under the ground or the water nor in the post's walls, all six lines, the sea dark till the flares open and then light; and you look out of the very eye you fight with, under the same flares, as dark as the night is (the film's lens is open wider till then)",
+		began == ["cutscene", "final"] and early and n > 820 and n < 860 and low > 0.6 and inside == 0 and said.size() == 6 and dark < 0.02 and light > 0.15 and last.origin.distance_to(eye) < 0.06 and end[0] == "playing" and end[1] and end[2] <= 1 and end[3] and end[4] and lens == [NightFilm.OPEN, 1.0], [began, early, n, low, inside, said.size(), dark, light, last.origin.distance_to(eye), end, lens])
 	m.command("start 30 intro"); c = m.world.airbase; cut = m.cut
 	for j in 420: m._process(DT)
-	var mid := [m.state, cut.final_film != null and cut.final_film.t > 12.0]; cut.press(); m._process(DT); r = c.raid; var held := [m.state, cut.final_film == null, r.night.on(Vector3(0, 0, -600)) > 0.1, m.cam.global_position.distance_to(m.player.seat.eye()) < 0.1, r.spares.an2.size() >= 3]; _ab_done(m)
-	check(NT + "skipped in the middle by any press, it leaves the night as the fight wants it: its flares up, you in the seat, the aeroplanes given back", mid == ["cutscene", true] and held == ["playing", true, true, true, true], [mid, held]); await get_tree().process_frame; Store.set_mode("easy"); reset_test_state()
+	var mid := [m.state, cut.final_film != null and cut.final_film.t > 12.0]; cut.press(); m._process(DT); r = c.raid; var held := [m.state, cut.final_film == null, r.night.on(Vector3(0, 0, -600)) > 0.1, m.cam.global_position.distance_to(m.player.seat.eye()) < 0.1, r.spares.an2.size() >= 3, r.night.wide == 1.0]; _ab_done(m)
+	check(NT + "skipped in the middle by any press, it leaves the night as the fight wants it: its flares up, you in the seat, the aeroplanes given back, the lens as wide as an eye", mid == ["cutscene", true] and held == ["playing", true, true, true, true, true], [mid, held]); await get_tree().process_frame; Store.set_mode("easy"); reset_test_state()
 
 # ---- its screen, its sounds and music, what it is fetched with
 func _nscreens() -> void:

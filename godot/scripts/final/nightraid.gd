@@ -257,7 +257,7 @@ func _glows() -> void:
 		if f.state == "fall": night.burn("w%d" % f.get_instance_id(), f.at, 5.5e4 * float(f.K.big) / 3.0)
 		elif f.kind == "msl": night.burn("m%d" % f.get_instance_id(), f.at, 7.0e3)
 		elif f.kind == "jet": night.burn("j%d" % f.get_instance_id(), f.at - f.vel.normalized() * 9.0, 9.0e3)
-	if shot != null: night.burn("shot", shot_at, 1.4e4)
+	if shot != null: night.burn("shot", shot_at, 4.0e3)
 ## a flare on its way up, from the base (or from the tubes behind you)
 func _up(p: Vector3, power: float, yours: bool) -> void: put_up += int(yours); ups.push_back([UP_T, p, power, yours]); voice.far("f3_tube", 1.0 if yours else 0.55, Vector3(6.0 if yours else 60.0, 16.0, 26.0 if yours else 160.0))
 func _flares(dt: float) -> void:
