@@ -199,10 +199,18 @@ def step_mesh(D):
     name = np.array([it['bone'] for it in items])[pc]
     pose[~np.isin(name, TURRET)] = BARE
     pose[np.isin(name, ROLLING)] = APART
+    rd, rs = [], []
+    for i, it in enumerate(items):
+        q = getattr(it['p'], 'turned', None)
+        if q and it['tag'] != 'flat':
+            assert q[2][-1] + (1 if q[3][-1] else q[0]) == len(it['p'].co), (i, it['mat'])
+            rd.append((i, q[0], int(q[1]), len(rs), len(q[2])))
+            rs += [(start[i] + a, int(b)) for a, b in zip(q[2], q[3])]
+    say('돌려 깎은 조각', len(rd))
     say('무늬를 입는 삼각형', int((area >= 0).sum()), {n: int((area == i).sum()) for n, i in skin.ID.items() if (area == i).any()})
     np.savez(D + '/mesh.npz', co=g['co'], tri=tri, piece=pc, nor=g['nor'][k].astype(np.float32), first=pose, start=start, rep=rep, flip=flip, vao=vao | tagged, uv2=np.nan_to_num(uv2).astype(np.float32), uvl=uvl, lab=lab,
              mat=np.array([MATS.index(it['mat']) for it in items])[pc], bone=bone, smooth=np.array([float(it['p'].smooth) for it in items]), near=late[k], flat=np.array([it['tag'] == 'flat' for it in items]), w=np.array([weight(it) for it in items]),
-             full=g['tri'], fullpiece=g['piece'], own=isown)
+             full=g['tri'], fullpiece=g['piece'], own=isown, area=area, rd=np.array(rd), rs=np.array(rs))
 
 
 # ================================================================ 2와 3. 펼치기, 굽기 (AN-2의 것)
@@ -355,7 +363,8 @@ def creased(co, tri, deg=36.0):
 
 class Far:
     """멀리서 쓸 단계를 새로 짓는 일. 펼친 그림의 이음매와 꺾인 모서리에 매인 채로는 잘 줄지 않으므로(한 대에 4만 넘게 남음), 자리만으로 줄인 뒤
-    법선과 무늬의 자리를 다시 정하고, 그늘과 때는 둘레의 것을 고르게 섞어 점에 적음(펼친 그림은 쓰지 않음)."""
+    법선과 무늬의 자리를 다시 정하고, 그늘과 때는 둘레의 것을 고르게 섞어 점에 적음(펼친 그림은 쓰지 않음). 돌려 깎은 것(바퀴, 축, 관)은
+    둘레를 고르게 나눠 다시 지음(rings): 둥근 것은 둥글게 줄어야 함."""
 
     def __init__(s, D, m, uv, wt):
         from scipy.spatial import cKDTree
@@ -378,16 +387,140 @@ class Far:
         s.V = np.where(v[:, None], col[:, :3], np.stack([a[:, 0], a[:, 2], a[:, 1]], 1))
         s.tree = cKDTree(s.P)
 
-    def make(s, e, ks, rnd):
+        # 조각마다의 무늬 면(하나뿐이면 그것, 여럿이면 -1: 그때는 보는 쪽으로 고름)
+        n = len(m['start']) - 1
+        lo, hi = np.full(n, 99), np.full(n, -1)
+        np.minimum.at(lo, m['piece'], m['area'])
+        np.maximum.at(hi, m['piece'], m['area'])
+        s.area = np.where(lo == hi, lo, -1)
+        s.round = np.zeros(n, bool)
+        s.round[m['rd'][:, 0]] = True
+
+    def rings(s, e, i, n, close, rs):
+        """돌려 깎은 조각 하나를 성기게: 둘레를 고르게 나누고 단면의 점을 줄임. -> 점의 번호(t, 3), 법선(t, 3, 3), 면의 법선(t, 3).
+        (모서리를 하나씩 줄이는 법으로는 둥근 것이 울퉁불퉁해짐. 법선은 둥근 것의 제 것을 씀)"""
+        m, co = s.m, s.m['co']
+        st, pole = rs[:, 0], rs[:, 1] > 0
+        M = len(st)
+        R = [co[a:a + (1 if p else n)] for a, p in zip(st, pole)]
+        c = np.array([q.mean(0) for q in R])
+        w = np.cross(R[int(np.argmin(pole))][0] - c[int(np.argmin(pole))], R[int(np.argmin(pole))][n // 4] - c[int(np.argmin(pole))])
+        w /= np.linalg.norm(w)
+        r = np.array([np.linalg.norm(q - a, axis=1).mean() for q, a in zip(R, c)])
+        h = (c - c[0]) @ w
+        t = m['tri'][m['piece'] == i]
+        k = np.searchsorted(st, t, side='right') - 1
+        lo, hi = k.min(1), k.max(1)
+        pair = np.where((lo == 0) & (hi == M - 1) & (M > 2), M - 1, lo)          # (닫힌 단면의 마지막과 처음 사이)
+        seen = np.bincount(pair[lo != hi], minlength=M) > 0
+        if not seen.any():
+            return None
+        # 단면의 이어진 토막마다
+        q, runs = [j for j in range(M) if seen[j]], []
+        for j in q:
+            if runs and runs[-1][-1] == j:
+                runs[-1].append((j + 1) % M)
+            else:
+                runs.append([j, (j + 1) % M])
+        if close and len(runs) > 1 and runs[-1][-1] == runs[0][0]:
+            runs[0] = runs.pop() + runs[0][1:]
+        F = np.cross(co[t[:, 1]] - co[t[:, 0]], co[t[:, 2]] - co[t[:, 0]])
+        C = co[t].mean(1)
+        out = []
+        for run in runs:
+            p = np.column_stack([r[run], h[run]])
+            if np.linalg.norm(np.diff(p, axis=0), axis=1).sum() < e:
+                continue
+            keep = {0, len(run) - 1}
+            if run[0] == run[-1]:
+                keep.add(int(np.argmax(np.linalg.norm(p - p[0], axis=1))))
+            todo = list(zip(sorted(keep)[:-1], sorted(keep)[1:]))
+            while todo:                                                # (더글러스-포이커)
+                a, b = todo.pop()
+                if b - a < 2:
+                    continue
+                d = p[b] - p[a]
+                l = np.linalg.norm(d)
+                f = np.abs(np.cross(d, p[a + 1:b] - p[a])) / l if l > 1e-9 else np.linalg.norm(p[a + 1:b] - p[a], axis=1)
+                x = int(np.argmax(f))
+                if f[x] > e * 0.45:
+                    keep.add(a + 1 + x)
+                    todo += [(a, a + 1 + x), (a + 1 + x, b)]
+            keep = sorted(keep)
+            top = r[[run[j] for j in keep]].max()
+            step = max([d for d in range(1, n // 5 + 1) if n % d == 0 and top * (1 - math.cos(math.pi * d / n)) <= e * 0.7] or [1])
+            # 단면 토막의 법선: 겉을 보는 쪽은 원래 면에서
+            g = [(p[b] - p[a]) for a, b in zip(keep[:-1], keep[1:])]
+            g = [np.array([d[1], -d[0]]) / max(np.linalg.norm(d), 1e-12) for d in g]
+            mine = np.isin(pair, [run[j] for j in range(len(run) - 1)]) & (lo != hi)
+            rad = C[mine] - c[0] - np.outer((C[mine] - c[0]) @ w, w)
+            rad /= np.maximum(np.linalg.norm(rad, axis=1), 1e-9)[:, None]
+            of = {run[j]: x for x in range(len(keep) - 1) for j in range(keep[x], keep[x + 1])}
+            gg = np.array([g[of[v]] for v in pair[mine]])
+            sg = np.sign((F[mine] * (rad * gg[:, :1] + w * gg[:, 1:])).sum())
+            g = [v * sg for v in g]
+            ln = [np.linalg.norm(p[b] - p[a]) for a, b in zip(keep[:-1], keep[1:])]
+            soft = math.cos(math.radians(max(float(m['smooth'][i]), 40.0)))
+            for x in range(len(g)):
+                a, b = run[keep[x]], run[keep[x + 1]]
+                ends = []
+                for y, z in ((x - 1, x), (x + 1, x)):                  # (이웃 토막과 덜 꺾였으면 고르게)
+                    if run[0] == run[-1]:
+                        y %= len(g)
+                    ends.append(g[x] * ln[x] + g[y] * ln[y] if 0 <= y < len(g) and g[y] @ g[x] > soft else g[x])
+                na, nb = (v / max(np.linalg.norm(v), 1e-12) for v in ends)
+                u = np.arange(0, n, step)
+                v = np.roll(u, -1)
+                ring = R[int(np.argmin(pole))]
+                dr = (ring - c[int(np.argmin(pole))])
+                dr /= np.linalg.norm(dr, axis=1)[:, None]
+                mid = dr[u] + dr[v]
+                mid /= np.linalg.norm(mid, axis=1)[:, None]
+                nn = lambda q2, d3: d3 * q2[0] + w * q2[1]
+                cap = lambda q2: np.tile(w * np.sign(q2[1]), (len(u), 1)) if abs(q2[1]) > 0.7 else nn(q2, mid)
+                quad = []
+                if not pole[a] and not pole[b]:
+                    quad = [((st[a] + u, nn(na, dr[u])), (st[a] + v, nn(na, dr[v])), (st[b] + v, nn(nb, dr[v]))), ((st[a] + u, nn(na, dr[u])), (st[b] + v, nn(nb, dr[v])), (st[b] + u, nn(nb, dr[u])))]
+                elif pole[a] and not pole[b]:
+                    quad = [((np.full(len(u), st[a]), cap(na)), (st[b] + v, nn(nb, dr[v])), (st[b] + u, nn(nb, dr[u])))]
+                elif pole[b] and not pole[a]:
+                    quad = [((st[a] + u, nn(na, dr[u])), (st[a] + v, nn(na, dr[v])), (np.full(len(u), st[b]), cap(nb)))]
+                for tr in quad:
+                    T, N = np.stack([q2[0] for q2 in tr], 1), np.stack([q2[1] for q2 in tr], 1)
+                    f = np.cross(co[T[:, 1]] - co[T[:, 0]], co[T[:, 2]] - co[T[:, 0]])
+                    bad = np.einsum('tc,tc->t', f, nn(g[x], mid)) < 0
+                    T[bad], N[bad] = T[bad][:, ::-1], N[bad][:, ::-1]
+                    out.append((T, N, np.where(bad[:, None], -f, f)))
+        if not out:
+            return None
+        T, N, f = (np.concatenate(z) for z in zip(*out))
+        return T, N, f / np.maximum(np.linalg.norm(f, axis=1), 1e-20)[:, None]
+
+    def make(s, e, ks, rnd, only=False):
+        """e만큼 어긋나도 되는 단계. only면 돌려 깎은 것만(나머지는 부른 쪽이 가까운 것에서 줄임)."""
         m = s.m
-        k = (s.size[m['piece']] > e * ks) & ~m['flat'][m['piece']] & ~m['near']
-        sh = tool.slim(m['tri'][k].reshape(-1).astype(np.uint32), m['co'].astype(np.float32), np.zeros((len(m['co']), 1), np.float32), [0.0], e)
-        tri = sh.reshape(-1, 3).astype(np.int64)
         co = m['co']
+        sel = (s.size > e * ks) & ~m['flat']
+        got = []
+        if not only:
+            k = sel[m['piece']] & ~m['near'] & ~s.round[m['piece']]
+            sh = tool.slim(m['tri'][k].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], e)
+            tri = sh.reshape(-1, 3).astype(np.int64)
+            P = co[tri]
+            k = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) > e * e * 0.02      # (바늘 같은 것)
+            tri = tri[k]
+            got.append((tri, *creased(co, tri), np.zeros(len(tri), bool)))
+        hid = np.zeros(len(m['start']) - 1, bool)                      # (틈으로만 보이는 조각은 멀리서는 빼도 됨)
+        for i in m['rd'][:, 0]:
+            q = m['piece'] == i
+            hid[i] = not q.any() or m['near'][q].all()
+        for i, n, close, a, c in m['rd']:
+            if sel[i] and not hid[i]:
+                q = s.rings(e, i, n, close, m['rs'][a:a + c])
+                if q:
+                    got.append((*q, np.ones(len(q[0]), bool)))
+        tri, N, u, rnd_ = (np.concatenate(z) for z in zip(*got))
         P = co[tri]
-        k = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) > e * e * 0.02      # (바늘 같은 것)
-        tri, P = tri[k], P[k]
-        N, u = creased(co, tri)
         pc = np.repeat(np.arange(len(m['start']) - 1), np.diff(m['start']))[tri[:, 0]]
         mt = np.zeros(len(m['start']) - 1, int)
         mt[m['piece']] = m['mat']
@@ -398,16 +531,22 @@ class Far:
         camo = np.isin(mt, [MATS.index(x) for x in skin.CAMO])
         for b in np.unique(bd[camo]):
             q = camo & (bd == b)
-            U2[q] = skin.place(skin.pick(b, u[q], P[q].mean(1)[:, 0]), P[q])
-        # 그늘과 때: 가까운 곳의 것을 고르게(같은 조각, 같은 쪽을 보는 것끼리)
-        r = max(0.10, 2.5 * e)
+            U2[q] = skin.place(np.where(s.area[pc[q]] >= 0, s.area[pc[q]], skin.pick(b, u[q], P[q].mean(1)[:, 0])), P[q])
+        # 그늘과 때: 가까운 곳의 것을 고르게(같은 조각, 같은 쪽을 보는 것끼리. 둥근 것은 단면의 결이 보이게 더 가까이에서)
+        r = np.repeat(np.where(rnd_, max(0.018, 1.2 * e), max(0.10, 2.5 * e)), 3)
         Q = (P * 0.82 + P.mean(1, keepdims=True) * 0.18).reshape(-1, 3)
-        d, ix = s.tree.query(Q, 48, distance_upper_bound=r * 3)
-        ok = ix < len(s.P)
-        ix = np.where(ok, ix, 0)
-        nn = np.repeat(u, 3, 0)
-        w = np.where(ok, s.W[ix] * np.exp(-(d / r) ** 2) * (np.einsum('nkc,nc->nk', s.N[ix], nn) > 0.6) * np.where(s.pc[ix] == np.repeat(pc, 3)[:, None], 1.0, 0.02), 0) + 1e-12
-        V = np.einsum('nk,nkc->nc', w, s.V[ix]) / w.sum(1)[:, None]
+        nn = np.where(rnd_[:, None, None], N, u[:, None]).reshape(-1, 3)
+        V = np.empty((len(Q), 3))
+        for g in (True, False):
+            k = np.repeat(rnd_, 3) == g
+            if k.any():
+                d, ix = s.tree.query(Q[k], 48, distance_upper_bound=r[k].max() * 3)
+                ok = ix < len(s.P)
+                ix = np.where(ok, ix, 0)
+                w = np.where(ok, s.W[ix] * np.exp(-(d / r[k][:, None]) ** 2) * (np.einsum('nkc,nc->nk', s.N[ix], nn[k]) > 0.6) * np.where(s.pc[ix] == np.repeat(pc, 3)[k][:, None], 1.0, 0.02), 0)
+                z = np.einsum('nk,nkc->nc', w, s.V[ix]) / np.maximum(w.sum(1), 1e-12)[:, None]
+                V[k] = np.where(w.sum(1)[:, None] > 1e-9, z, s.V[ix[:, 0]])      # (둘레에 아무것도 없으면 가장 가까운 것)
+        V[np.repeat(rnd_, 3), 2] *= 0.45                               # (닳은 것은 모서리의 가는 띠에만 있음: 성긴 면에서는 넓게 번지므로 줄임)
         code = np.repeat(m['bone'][pc] + 64 * mt, 3)
         col = np.column_stack([V, rnd[np.repeat(pc, 3)]])
         # 같은 점은 하나로
@@ -463,7 +602,8 @@ def step_pack(D):
     col[own, 0] = lift(a[:, 0], np.zeros(int(own.sum()), bool)) * (0.55 + 0.45 * a[:, 1])
     col[own, 1] = np.clip(0.5 + 0.5 * d * (1 - o) - 0.5 * o, 0, 1)
     col[own, 2] = w
-    col[:, 3] = rng.random(len(m['start']))[vp]
+    rnd = rng.random(len(m['start']))                                  # (조각마다 조금씩 다른 밝기: 모든 단계가 같은 것을 씀)
+    col[:, 3] = rnd[vp]
     say('점마다의 그늘', int(own.sum()))
     code = (bn + 64 * vm).astype(np.float32)
     R = P.astype(np.float32)
@@ -476,12 +616,17 @@ def step_pack(D):
     size = np.array([np.ptp(co[m['start'][i]:m['start'][i + 1]], axis=0).max() for i in range(len(m['start']) - 1)])
     k = np.repeat(m['flat'][vp][l0.reshape(-1, 3)].all(1), 3)
     lods.append(np.concatenate([tool.slim(l0[~k], R, A, flat, FAR[0]), l0[k]]))
-    lods.append(tool.slim(l0[np.repeat(~(size[vp] < FAR[1])[l0.reshape(-1, 3)].any(1), 3)], R, A, flat, FAR[1]))
-    lab = np.repeat(m['lab'], 3)[at]
     far = Far(D, m, uv, col[:, :3][idx].reshape(-1, 3, 3))
-    for e in FAR[2:]:
-        q = far.make(e, 1.8, rng.random(len(m['start'])))
-        lods.append(q[6] + len(P))
+    lods.append(tool.slim(l0[np.repeat(~(size[vp] < FAR[1])[l0.reshape(-1, 3)].any(1) & ~far.round[vp][l0.reshape(-1, 3)].any(1), 3)], R, A, flat, FAR[1]))
+    lab = np.repeat(m['lab'], 3)[at]
+    for e in FAR[1:]:                                                  # (둘째 단계에는 둥근 것만 새로)
+        q = far.make(e, 1.0 if e == FAR[1] else 1.8, rnd, e == FAR[1])
+        new = q[6] + len(P)
+        if e == FAR[1]:
+            say('둘째 단계의 둥근 것', len(new) // 3)
+            lods[1] = np.concatenate([lods[1], new.astype(np.uint32)])
+        else:
+            lods.append(new)
         P, N, U, U2, col, code = (np.concatenate([a_, b_]) for a_, b_ in zip((P, N, U, U2, col, code), q[:6]))
     for e, x in zip(FAR, lods):
         say('어긋남 %.0f mm' % (e * 1000), len(x) // 3)

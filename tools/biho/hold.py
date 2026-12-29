@@ -8,6 +8,27 @@ import form                                  # (AN-2의 hold가 부르는 form�
 
 sys.path.insert(0, os.path.join(form.HERE, '..', 'vulcan'))
 sys.path.insert(0, form.HERE)                  # (이름이 같은 파일(turret, rig)은 이 폴더의 것이 먼저)
+import kit
+_lathe, _copy = kit.lathe, kit.Piece.copy
+
+
+def lathe(prof, n=48, axis='z', close=False, a0=0.0, a1=360.0, smooth=35.0):
+    """돌려 깎은 조각. 고리마다 점이 어디서 시작하는지를 적어 두어, 멀리서 쓸 단계를 고르게 나눠 다시 짓게 함(build.py의 Far)."""
+    p = _lathe(prof, n, axis, close, a0, a1, smooth)
+    if abs(a1 - a0) >= 359.9:
+        m = [1 if r <= 1e-7 else n for r, _ in prof]
+        p.turned = (n, bool(close), [int(v) for v in np.concatenate([[0], np.cumsum(m)[:-1]])], [k == 1 for k in m])
+    return p
+
+
+def _kept(p):
+    q = _copy(p)
+    if hasattr(p, 'turned'):
+        q.turned = p.turned
+    return q
+
+
+kit.lathe, kit.Piece.copy = lathe, _kept        # (kit의 cyl과 ring도 이것을 부름. 모양을 바꾸는 함수는 새 조각을 내므로 저절로 빠짐)
 from kit import *                            # noqa
 
 _s = importlib.util.spec_from_file_location('an2_hold', os.path.join(form.HERE, '..', 'an2', 'hold.py'))
