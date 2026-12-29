@@ -11,12 +11,12 @@ const ROUND := 103.0                                        # how far out from t
 const LAND := [136, -101, 134, -100, 128, -94, 120, -92, 112, -77, 108, -74, 102, -72, 93, -60, 83, -54, 76, -46, 72, -44, 50, -43, 15, -46, -33, -44, -77, -38, -128, -28, -128, 90, 136, 90]
 const DUNE := [136, -96, 129, -90, 122, -89, 110, -71, 104, -70, 93, -56, 83, -51, 78, -42, 68, -32, 57, -28, 44, -27, 39, -30, 16, -31, -5, -28, -22, -31, -34, -28, -58, -16, -76, -14, -106, -6, -128, -3, -128, 90, 136, 90, 136, -54, 132, -52, 118, -34, 102, -28, 114, -40, 136, -72]
 const SLOPE := [116, -54, 113, -55, 108, -60, 103, -62, 98, -54, 87, -48, 84, -42, 72, -30, 63, -26, 57, -22, 49, -23, 41, -18, 24, -20, 14, -20, 0, -18, -7, -18, -13, -20, -26, -19, -36, -15, -44, -6, -64, 2, -87, 6, -102, 6, -114, 11, -118, 12, -120, 14, -114, 13, -106, 18, -110, 24, -118, 22, -118, 26, -114, 31, -110, 30, -102, 34, -92, 36, -90, 39, -88, 46, -83, 50, -79, 60, -68, 70, -54, 76, -34, 81, -14, 84, 29, 82, 50, 78, 73, 66, 79, 59, 84, 50, 84, 38, 70, 24, 60, 18, 51, 16, 49, 14, 50, 12, 54, 6, 62, 4, 70, -2, 76, -5, 86, -20, 94, -24, 94, -30, 104, -38, 110, -46, 113, -48]
-const TOP := [61, -5, 58, -6, 55, -2, 50, -3, 48, -5, 48, -8, 52, -12, 56, -12, 56, -13, 47, -14, 43, -12, 38, -12, 34, -14, -6, -12, -16, -14, -26, -12, -32, -8, -36, 2, -35, 23, -33, 28, -26, 32, 30, 34, 35, 30, 40, 23, 40, 16, 38, 12, 38, 8, 40, 3, 42, 1, 48, 3, 51, 0, 60, -0, 61, -2]
+const TOP := [61, -5, 58, -6, 55, -2, 50, -3, 48, -5, 48, -8, 52, -12, 56, -12, 56, -13, 47, -14, 43, -12, 38, -12, 34, -14, -6, -12, -16, -14, -26, -12, -32, -8, -36, 2, -35, 23, -31, 30, -22, 30, -16, 34, 30, 34, 35, 30, 40, 23, 40, 16, 38, 12, 38, 8, 40, 3, 42, 1, 48, 3, 51, 0, 60, 0, 61, -2]
 const ROAD := [-129, 43, -92, 41, -57, 41, -22, 40, 13, 41, 45, 41, 75, 42, 106, 44, 141, 48]
 const WIRE := [[-3.6, 27, -27, 27, -27, -6.6, -12, -7.6, 0, -8, 12, -7.6, 23, -7.6, 31, -6.6, 31, 27, 3.6, 27]]      # (the bounds: places.py FENCE, FRONT)
 const SEA := Color("16303d"); const FOAM := Color("86a7ae"); const SAND := Color("8d8365"); const GRASS := Color("38452f"); const SIDE := Color("4b5038"); const FLAT := Color("6e694c"); const TAR := Color("5d6166"); const PINE := Color("22301f")
 const GUNS := [[-17.9, 1.5], [-6.0, 0.0], [6.0, 0.0], [17.9, 1.5]]      # (as the plan of the coast has them)
-const HOLD := Color("f2a33a"); const CREW := Color("8fd0ff"); const FOE := Color("ff5260")
+const HOLD := Color("f2a33a"); const CREW := Color("8fd0ff"); const FOE := Color("ff5260"); const RELIEF := Color("c9b6ff")
 
 static func pts(L: Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -52,6 +52,12 @@ static func draw(tac: TacMap, ci, r: Rect2) -> void:
 		if i % 3 == 0 and absf(x - 2.0) < 44.0: continue
 		ci.draw_circle(at.call(x, z), R.randf_range(1.8, 3.2) * k, PINE)
 	ci.draw_polyline(way, TAR, 6.8 * k); ci.draw_polyline(way, Color("c9b45a", 0.5), maxf(1.0, 0.3 * k))
+	# the dirt way up to the gate behind the battery, and where each of the four will stand (Rescue.WAYS)
+	var dirt := PackedVector2Array(); for q: Array in Rescue.RAMP.slice(3, 11): dirt.push_back(at.call(q[0], q[1]))
+	ci.draw_polyline(dirt, Color("7a6a4c"), 4.2 * k)
+	for W: Array in Rescue.WAYS:
+		var e: Array = W[-1]; var b: Array = W[-2]; var d := Vector2(e[0] - b[0], e[1] - b[1]).normalized() * 3.5; var e0: Vector2 = at.call(e[0] - d.x, e[1] - d.y); var e1: Vector2 = at.call(e[0] + d.x, e[1] + d.y)
+		ci.draw_line(e0, e1, RELIEF, 3.6 * k); ci.draw_line(e0.lerp(e1, 0.5), e0.lerp(e1, 1.3), RELIEF, maxf(1.0, 0.9 * k))
 	# the wire you do not get past
 	for L: Array in WIRE:
 		var w := PackedVector2Array(); for v in pts(L): w.push_back(at.call(v.x, v.y))
@@ -77,7 +83,7 @@ static func draw(tac: TacMap, ci, r: Rect2) -> void:
 	var q0: Vector2 = at.call(2.0, 60.0); BaseMap._arrow(ci, q0, at.call(2.0, 80.0), HOLD, 3.0 * u, 10.0 * u)
 	if named:
 		var y: Vector2 = at.call(float(GUNS[int(Coast.ORDER[0])][0]), 0.0); tac._tag(ci, "발칸 넷 · 12 m 간격", c.x, c.y - 21.0 * big, big, TacMap.ME); tac._tag(ci, "신궁포대", b.x, b.y + h + 10.0 * big, big, CREW); tac._tag(ci, "내 자리", y.x, y.y + 19.0 * big, big, TacMap.ME)
-		tac._tag(ci, "뒤로 %s km · 활주로" % Codex.num(snappedf(Coast.RUNWAY.y / 1000.0, 0.1)), q0.x, q0.y - 9.0 * big, big, HOLD); tac._tag(ci, "비호가 올 길", at.call(-78.0, 0.0).x, at.call(0.0, 41.0).y, big, Color("dfe3dd")); tac._tag(ci, "동해", at.call(-84.0, 0.0).x, at.call(0.0, -132.0).y, big, Color("cfe4ea"))
+		tac._tag(ci, "뒤로 %s km · 활주로" % Codex.num(snappedf(Coast.RUNWAY.y / 1000.0, 0.1)), q0.x, q0.y - 9.0 * big, big, HOLD); tac._tag(ci, "비호가 올 길", at.call(-78.0, 0.0).x, at.call(0.0, 41.0).y, big, RELIEF); tac._tag(ci, "동해", at.call(-84.0, 0.0).x, at.call(0.0, -132.0).y, big, Color("cfe4ea"))
 		var win: Vector2 = at.call(98.0, -150.0); BaseMap._arrow(ci, win + Vector2(0, -7.0) * big, win + Vector2(0, 13.0) * big, Color("cfe4ea"), 1.8 * big, 7.0 * big); tac._tag(ci, "북동풍", win.x, win.y + 24.0 * big, big, Color("cfe4ea"))
 	tac.pals(ci, func(x: float, z: float) -> Vector2: return at.call(x, z), big)
 	ci.draw_rect(r, Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.5), false, maxf(1.0, 1.2 * u))
@@ -86,6 +92,6 @@ static func draw(tac: TacMap, ci, r: Rect2) -> void:
 	var w := 50.0 * k; ci.draw_rect(Rect2(r.end.x - e - w - 16.0 * big, r.end.y - e - 27.0 * big, w + 16.0 * big, 27.0 * big), TacMap.CHIP); ci.draw_rect(Rect2(r.end.x - e - 8.0 * big - w, r.end.y - e - 8.0 * big, w, 2.5 * big), TacMap.INKC); tac._text(ci, tac.f_mono, "50m", r.end.x - e - 8.0 * big, r.end.y - e - 17.0 * big, roundi(11.0 * big), TacMap.INKC, "right")
 
 static func legend() -> Array:
-	var out := [["me", "발칸포 · 내 자리", TacMap.ME, ""], ["en", "발칸 셋 · 전우가 쏨", TacMap.INKC, ""], ["en", "신궁포대 · 두 사람", CREW, ""], ["cg", "활주로 쪽 · 지켜야 할 곳", HOLD, ""], ["al", "화살표 · 적이 들어오는 쪽", FOE, ""]]
+	var out := [["me", "발칸포 · 내 자리", TacMap.ME, ""], ["en", "발칸 셋 · 전우가 쏨", TacMap.INKC, ""], ["en", "신궁포대 · 두 사람", CREW, ""], ["dr", "비호 넷 · 5분 뒤 설 자리", RELIEF, ""], ["cg", "활주로 쪽 · 지켜야 할 곳", HOLD, ""], ["al", "화살표 · 적이 들어오는 쪽", FOE, ""]]
 	for q: Array in KINDS: out.push_back(["en", q[2], Color(str(q[1])), ""])
 	return out

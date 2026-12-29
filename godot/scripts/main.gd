@@ -1151,9 +1151,17 @@ func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
 
 func _on_result(kind: String) -> void:
 	if kind == "clear" and state == "playing" and world.palace != null: _conquest(); return
+	if kind == "clear" and state == "playing" and world.airbase != null and not co.on() and _last_look(): return
 	if kind == "clear" and state == "playing" and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.airbase == null and world.field == null:   # out by helicopter (the lab's door, the ship's airlock), then the result
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_outro(func() -> void: _show_result("clear")); return
 	_show_result(kind)
+
+## 최종장2 won ((다음 버전)): a short look at those who came, by the light of the morning, before the result sheet (Coast.last_look); a press
+## skips it, as every scene. False: the stage has none
+func _last_look() -> bool:
+	var shots := world.airbase.last_look(); if shots.is_empty(): return false
+	_set_state("cutscene"); cut.touch = look_mode == "touch"
+	cut.start_tour(game.stage, shots, func() -> void: _show_result("clear")); cut._show("기지를 지켜 냈습니다", str(shots[0].sub)); return true
 
 ## stage 8-1 won (1.117.0, the owner's: "김정은이 죽으면 북한이 패배하는것이고 모든 국토가 점령됨"): the palace gives way to stage 8's
 ## land with its war over (War.conquer), a short film of it, and the result sheet over that land, its parade going on

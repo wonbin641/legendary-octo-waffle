@@ -9,7 +9,7 @@ extends RefCounted
 ## Hung on the menus (Ui) as stage 6's law is: whatever begins a stage asks here first (asks).
 
 ## what of the final chapter's one stage of it has no use for: not read in before that one
-const NOT := {}
+const NOT := {25: ["art/biho/"]}
 const HOME := "https://wonbin641.github.io/legendary-octo-waffle/godot-web/"      # the web version's own, for a page that has not got them beside it
 const GAP := 0.045                      # how much of each frame goes into reading in (s)
 

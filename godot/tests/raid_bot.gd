@@ -7,11 +7,11 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## and calls the Singung for the big ones. --guns=<n> --men=<n>: so many more Vulcans bought, and men for them; while the belt of its own is
 ## changed it gets down and goes over to one that stands loaded with nobody at it, or else fires the gun in its hands (--hand=rifle:
 ## which; the pistol without it) till its own is ready. --stay: it stays in its seat all the while. --early=<rounds>: with fewer than so many left it changes the belt between two waves. --pace=<k> tries the waves k times as far apart. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
-## --touch: a phone's controls). --screens[=brief] --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
+## --touch: a phone's controls; --spots=name:x,y,z,x,y,z,fov;…: and what is to be seen of it from there, looking there, without what the screen says). --screens[=brief] --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
 ## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
 ## --movie [--secs=<s>] [--since=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
 ## --stage=30: 최종장2 instead, the night by the sea ((다음 버전)): it turns to where the command post says, puts up flares there, shoots at what can be seen (--deaf: it does not listen; --dark: no flares of its own; --idle: it sits there and does nothing at all)
-## its sound for every frame (--since: only from then on; the picture it begins with is told). --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
+## its sound for every frame (--since: only from then on; the picture it begins with is told). --ending=<s,s,…>: once it is over, what the game goes on to show, pictures of it too. --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
 ## every Vulcan of the ridge drawn, or none of them (--nogun)
 func _guns(on: bool) -> void: for m: Mount in main.world.airbase.posts: m.rig.root.visible = on
@@ -47,6 +47,10 @@ func _go() -> void:
 			var at: String = shots.pop_front(); _guns(not args.has("nogun")); main.hudd.in_t = 9.0; main.hud.queue_redraw(); main.touch_ui.queue_redraw()
 			for i in 4: await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png(str(args.get("out", "/tmp")).path_join("r%s.png" % at)); print("shot at %s s: %d in the air" % [at, raid.list.size()])
+			for q in str(args.get("spots", "")).split(";", false):      # (...and what is to be seen of it from elsewhere at that moment, without what the screen says)
+				var v := q.get_slice(":", 1).split_floats(","); var c: Camera3D = main.cam; var stood := c.global_transform; var wide := c.fov; main.hud.visible = false; c.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])); c.fov = v[6]
+				for i in 3: await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png(str(args.get("out", "/tmp")).path_join("r%s_%s.png" % [at, q.get_slice(":", 0)])); c.global_transform = stood; c.fov = wide; main.hud.visible = true
 		if args.has("shots") and shots.is_empty(): break
 		if raid.wave != last: print("%6.1f s wave %d: guard %.0f hp %.0f kills %d passed %d sent %d shots %d hits %d" % [g.stats.time, raid.wave, raid.guard, pl.hp, g.kills, raid.passed, raid.sent, guns.shots, guns.hits]); last = raid.wave
 		if g.ended: break
@@ -96,10 +100,21 @@ func _go() -> void:
 		if film and g.kills != told: told = g.kills; print("at %.1f s kill %d: %s, %d men out" % [g.stats.time, told, str(raid.downed), raid.list.filter(func(f) -> bool: return f.kind == "man").size()])
 		if film and since > 0.0 and g.stats.time >= since: since = 0.0; print("from picture %d" % Engine.get_process_frames())
 		if (film and since <= 0.0) or n % 400 == 0: await get_tree().process_frame
+	if args.has("ending") and g.ended: await _ending()
 	print("IDLE by the wave (nothing in reach s of s, the longest and when in the wave; nobody at all): " + ", ".join(idle.keys().map(func(k) -> String: return "%d: %.0f of %.0f, %.0f at %.0f; %.0f" % [k, idle[k][0], idle[k][2], idle[k][1], idle[k][4], idle[k][3]])))
 	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst | on foot %.0f s, changed guns %d times, brought down by the men %d, by hand %d" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst, on_foot, swaps, raid.by_men, by_hand]); if night != null: print("NIGHT flares %d, runway %.0f, struck %s" % [flares, raid.guard, str(raid.said.keys())])
 	print("MEN ", " ".join(seat.men.map(func(q: Gunner) -> String: return "%d: %d of %d hit" % [q.gun.n, q.hits, q.shots])))
 	get_tree().quit()
+
+## won or lost: the rest of it as the game runs it (a closing look, the result sheet), a picture at each of so many seconds
+func _ending() -> void:
+	var at := Array(str(args.ending).split_floats(",")); var t := 0.0; const STEP := 1.0 / 30.0
+	while not at.is_empty() and t < 60.0:
+		main._process(STEP); t += STEP
+		if t < float(at[0]): continue
+		for i in 3: await get_tree().process_frame
+		var s: float = at.pop_front(); print("ending %.1f s: %s, %s" % [s, main.state, main.cut.kind()])
+		if DisplayServer.get_name() != "headless": get_viewport().get_texture().get_image().save_png(str(args.get("out", "/tmp")).path_join("e%04.1f.png" % s))
 
 ## off the gun while its belt is changed, and on to one that is loaded: true while it is on its way
 func _feet(seat: Flak, raid: AirRaid, pl: Player, dt: float) -> bool:

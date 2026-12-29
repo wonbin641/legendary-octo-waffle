@@ -65,7 +65,6 @@ const LIFT := [0.5, 5.0]                           # how much brighter what a fl
 const WING := {"dart": 1.3, "cross": 1.0, "hexa": 0.9, "an2": 9.0, "jet": 5.6, "s9": 10.0}      # half its wings (m)
 const ALOFT := 0.22                               # how much of what lights the hill all round gets to what flies out there: from under it is dark
 const TELL_T := 18.0; const TELL_OUT := 3.0       # how long the command post's mark stays, and how long it takes to fade: from when the first of them is seen, if that is sooner
-const TRUCKS := [Vector3(-70.0, 0.0, 39.5), Vector3(-51.0, 0.0, 39.5), Vector3(55.0, 0.0, 39.5), Vector3(74.0, 0.0, 39.5)]      # where the 비호 stop, on the road behind, two past each end of the guns, so that they fire past them and not through them (Rescue: their model is still to come)
 
 var night: NightSky; var part := -1; var coming: Array = []; var ups: Array = []; var tubes := TUBES; var tube_t := 0.0; var _light := 0
 var calls: Array = []                 # what the command post has told of: {kind, n, deg, dist, v, t, text}: the strip's marks, till each has faded
@@ -155,6 +154,8 @@ func begin(g) -> void:
 func first_light(age := FIRST_AGE) -> void:
 	night.clear(); _light = 0
 	while _light < LIGHTS.size() and float(LIGHTS[_light][0]) <= 0.0: var q: Array = LIGHTS[_light]; _light += 1; night.pop(_out(q[1], q[2], q[3]), q[4], maxf(0.0, age - 0.45 * (_light - 1)))
+## (and one of the four that come at the end, made with the stage and out of sight till then)
+func warm() -> Array: return super.warm() + BihoArt.warm(ab.relief()[0])
 func clear() -> void:
 	super.clear(); ups.clear(); calls.clear(); radio = {}; _said_q.clear(); _quiet = 0.0; _late.clear(); _oil.clear()
 	if rescue != null: rescue.gone(); rescue = null
@@ -389,7 +390,7 @@ func _you(dmg: float, from: Vector3) -> void:
 	if not over: super._you(dmg, from)
 func _hit(f: Flyer, dmg: float, p: Vector3, by := 0) -> bool:
 	var r := super._hit(f, dmg, p, by)
-	if r and f.heavy and _down_t <= 0.0 and rescue == null: _down_t = 9.0; speak("down%d" % (_down_i % 3)); _down_i += 1
+	if r and f.heavy and _down_t <= 0.0 and (rescue == null or rescue.t < -13.0): _down_t = 9.0; speak("down%d" % (_down_i % 3)); _down_i += 1
 	return r
 func mood() -> float:
 	if not on or game.ended: return 0.0

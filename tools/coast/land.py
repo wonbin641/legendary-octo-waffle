@@ -11,6 +11,8 @@ GUNS = [(-17.906, 1.5, .16), (-6.0, 0.0, .05), (6.0, 0.0, -.05), (17.906, 1.5, -
 PAD, PAD_R = .24, 3.15                       # 발칸이 선 자리는 이만큼 돋움(1 m의 모래주머니가 낮게 쏘는 것을 막지 않게)
 BLOCK = (0.0, 20.0, 2.5, 2.5, 6.0)            # 신궁포대: 가운데(x, z), 반너비 둘, 높이(5 x 5 x 6 m)
 ROAD = [(-420, 62), (-300, 56), (-190, 47), (-110, 42), (-40, 40.5), (30, 41), (90, 43), (160, 50), (250, 66), (340, 92), (460, 128), (640, 190)]      # 뒤의 길(비호가 올 길)
+DRIVE = [(-55, 41.2), (-47, 39.2), (-39, 36.6), (-31, 35.0), (-22, 33.4), (-13, 31.3), (-6, 29.9), (0, 29.5), (6, 29.4)]           # 길에서 비탈을 비스듬히 올라 닫힌 문 앞에 닿는 흙길(비호 둘이 이리로 올라옴)
+DRIVE_W = 2.4, 5.2                           # 그 반너비: 고른 데까지, 둘레의 땅과 다 이어지는 데까지
 FLAT = (2.0, 10.0, 31.0, 18.0, 5.0)          # 꼭대기의 평평한 데: 가운데, 반너비(x, z), 모서리의 둥글기
 SHORE = [(-2600, -560), (-1900, -640), (-1420, -620), (-1190, -520), (-1085, -395), (-1010, -270), (-880, -165), (-700, -88), (-520, -42), (-360, -18),
          (-240, -14), (-140, -26), (-70, -39), (-20, -46), (24, -47), (62, -44), (92, -50), (116, -72), (134, -97), (149, -115), (163, -111), (167, -92), (171, -70),
@@ -103,9 +105,18 @@ class Coast:
         q = curve(ROAD, 8)
         self.road = np.concatenate([q, np.zeros((len(q), 1))], 1)
         self.road[:, 2] = -1e9
+        self.drive = None
         y = self.parts(q[:, 0], q[:, 1])[0]                               # (길의 높이: 그 자리의 땅을 고르게 이은 것)
         k = np.exp(-np.linspace(-2, 2, 13) ** 2)
         self.road[:, 2] = np.convolve(np.pad(y, 6, mode='edge'), k / k.sum(), 'valid')
+        q = curve(DRIVE, 8)                                               # (문 앞의 길: 큰길의 높이에서 꼭대기까지 고르게 오르고, 두 끝은 부드럽게)
+        l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
+        a, b = (l[np.argmin(np.abs(q[:, 0] - x))] for x in (-37.0, -5.0))
+        t = np.clip((l - a) / (b - a), 0, 1)
+        t = np.clip(np.where(t < .2, t * t / .32, np.where(t > .8, 1 - (1 - t) ** 2 / .32, (t - .1) / .8)), 0, 1)
+        y = np.minimum(self.parts(q[:, 0], q[:, 1])[0], 11.2)
+        y = np.convolve(np.pad(y, 6, mode='edge'), k / k.sum(), 'valid')
+        self.drive = np.concatenate([q, (y + (TOP - y) * t)[:, None]], 1)
 
     def inland(self, x, z):
         """물가까지의 거리: 땅이 +."""
@@ -167,6 +178,9 @@ class Coast:
         # 꼭대기는 반듯하게(발밑의 잔 굽이만), 발칸 자리는 조금 돋움
         top = ramp(1.2, -1.2, e)
         h = mix(h, TOP + (fine * .07 + mid * .05) * ramp(0, -3, e), top)
+        if self.drive is not None:                                        # 문 앞으로 오르는 흙길: 위쪽은 깎고 아래쪽은 돋움
+            r, v = along(self.drive, x, z)
+            h = mix(h, v[:, 0] + fine * .05, ramp(DRIVE_W[1], DRIVE_W[0], r) * ramp(3.4, 4.8, along(self.road, x, z)[0]) * ramp(27.4, 28.8, z))      # (큰길과 울타리는 그대로)
         for gx, gz, _ in GUNS:
             g = np.hypot(x - gx, z - gz)
             h = np.where(g < 6.0, mix(h, TOP + PAD * ramp(PAD_R + .85, PAD_R, g), ramp(6.0, 4.6, g)), h)

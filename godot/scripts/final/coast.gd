@@ -23,7 +23,7 @@ const ROOF := 21.0
 const RUNWAY := Vector2(0.0, 1750.0)         # (x, z) the middle of the airfield's lamps behind the pines
 
 var plan := {}; var sown: Resource = null; var land: CoastLand = null; var night: NightSky = null; var stone: ShaderMaterial = null
-var _grade := -1; var _blades: Array[Node] = []; var _open: Image = null
+var _grade := -1; var _blades: Array[Node] = []; var _open: Image = null; var vans: Array[BihoArt.Rig] = []
 
 func build(w: World, group: Node3D, S: Dictionary) -> void:
 	world = w; G = group; R.seed = int(S.seed); AirbaseArt.TURN = 0.0; sown = load(CoastArt.DIR + "plan.res"); plan = sown.get_meta("info"); var lo := CoastArt.low()
@@ -43,7 +43,8 @@ func wet(p: Vector3, more := 0.0) -> bool: return land.away(p.x, p.z) < more
 func off(deg: float) -> Vector3: return Vector3(0, 0, -1).rotated(Vector3.UP, -deg_to_rad(deg))
 func gate(m: Mount, _dir: float) -> float: return m.rest
 func most() -> int: return 3
-func dress(r, ground := Color(0.022, 0.020, 0.016)) -> void: r.around(_col("horizon"), _col("zenith"), ground)
+## what is round them, for what shines on them (`day`: how light it has got, the 비호 in the last of it)
+func dress(r, ground := Color(0.022, 0.020, 0.016), day := 0.0) -> void: r.around(_col("horizon").lerp(Color(0.44, 0.36, 0.34), day), _col("zenith").lerp(Color(0.16, 0.19, 0.245), day), ground)
 func standing() -> float: return 1.0
 func strike(_k: float, _since := 0.0) -> void: pass
 ## out of one ring by its back, along behind them, and in by the back of the other
@@ -182,7 +183,12 @@ func _solid() -> void:
 # ---------------- the guns and the men ----------------
 func man() -> void:
 	for m in posts: m.make(G); dress(m.rig); m.light.omni_range = 34.0
-	gun = posts[0].rig; crew = SingungArt.make(G, Vector3(plan.block[0], ROOF, plan.block[1]), PI); dress(crew); men = RidgeCrew.new(self)
+	gun = posts[0].rig; crew = SingungArt.make(G, Vector3(plan.block[0], ROOF, plan.block[1]), PI); dress(crew); men = RidgeCrew.new(self); relief()
+## the four 비호 that come at the end (Rescue), made with the stage as the guns are and out of sight till then: in the middle of a fight it would hold the picture up
+func relief() -> Array[BihoArt.Rig]:
+	if vans.is_empty():
+		for i in Rescue.WAYS.size(): var r := BihoArt.make(G, Transform3D.IDENTITY, i); r.root.visible = false; vans.push_back(r)
+	return vans
 func film() -> FinalFilm: return NightFilm.new()
 func film_long() -> float: return NightFilm.length()
 func film_sub() -> String: return NightFilm.WHEN
@@ -206,10 +212,20 @@ func regrade() -> void:
 	CoastArt.tell("fine", 0.0 if CoastArt.low() else 1.0); _again(); _plainer(); _grass()
 func gone() -> void:
 	if night != null: night.gone()
-	night = null; _reach.clear(); _soon.clear(); _blades.clear(); _open = null; Phys.land = null; land = null; super.gone()
+	night = null; vans.clear(); _reach.clear(); _soon.clear(); _blades.clear(); _open = null; Phys.land = null; land = null; super.gone()
 func update(dt: float) -> void:
 	t += dt; boom.step(dt); night.step(dt)
 	for a: Dictionary in assets: a.hurt = maxf(0.0, a.hurt - dt * 1.4)
 	if raid != null: raid.update(dt)
 	if crew != null: crew.tick(dt)
-func idle(dt: float) -> void: super.idle(dt); night.step(dt)
+func idle(dt: float) -> void:
+	super.idle(dt); night.step(dt); var r := raid as NightRaid
+	if r != null and r.rescue != null: r.rescue.idle(dt)
+## won: the four that came, by the light of the morning, two shots of them (Main._last_look; as Cut.start_tour takes them)
+const LAST := [
+	{"dur": 4.4, "from0": Vector3(-36.0, 14.3, -14.0), "from1": Vector3(-34.3, 14.7, -12.4), "at0": Vector3(-33.6, 16.0, 1.0), "at1": Vector3(-33.9, 16.2, 1.0), "fov": [42.0, 40.0], "sub": "5분을 버텼고, 남은 적은 비호가 맡았습니다"},
+	{"dur": 5.0, "from0": Vector3(-53.0, 17.2, 21.5), "from1": Vector3(-47.5, 18.3, 18.5), "at0": Vector3(-27.0, 15.4, -14.0), "at1": Vector3(-27.6, 15.7, -15.0), "fov": [46.0, 46.0], "sub": "날이 밝았습니다 · 곧 활주로가 열립니다"}]
+func last_look() -> Array:
+	var r := raid as NightRaid
+	if r == null or r.rescue == null: return []
+	r.rescue.later(); return LAST

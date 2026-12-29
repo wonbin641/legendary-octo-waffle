@@ -561,6 +561,8 @@ def rocks(S, rng, G):
                 continue
             w = rng.uniform(7.0, 12.5)
             q = np.array([x, z]) - o * sd * w
+            if 30 < q[0] < 39.4 and q[1] > -6:
+                q[0] = 39.4 + .4 * (q[0] - 30) / 9.4                           # (울타리 동쪽의 평평한 데는 비호가 서는 자리라 비워 둠)
             put(big[rng.integers(2)], q[0], q[1], rng.uniform(.55, 1.05), .42, a + (0 if sd > 0 else PI) + rng.normal(0, .35), .10)
     for i in range(150):                       # 둘레에 흩어진 것
         s = rng.uniform(0, d[-1] + 10)

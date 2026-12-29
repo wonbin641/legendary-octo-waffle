@@ -38,7 +38,7 @@ MATS = ['skin', 'grip', 'grip2', 'fit', 'low', 'belly', 'under', 'weld', 'wheel_
         'letters', 'number', 'label']
 FAR = (0.002, 0.007, 0.016, 0.040, 0.100, 0.240)    # 멀리서 쓸 단계마다 어긋나도 되는 크기(m). 셋째부터는 새로 지음(Far)
 FINEST = 0.0005
-SHADE = 0.012                                # 그림자만 만드는 가벼운 메시
+SHADE = [(0.012, 0.03), (0.045, 0.14)]       # 그림자만 만드는 가벼운 메시와 낮음의 것: 어긋남, 이보다 작은 조각은 뺌(m)
 CLEAN = 0.40                                                          # 고무 치마에는 흙이 덜 앉음(그림의 것은 거의 검음)
 FARL = (0.0012, 0.0040, 0.0120, 0.0300)      # 궤도의 마디
 SPAN = 7.2                                   # 포탑이 드리우는 그늘을 담은 네모의 한 변(m), 포탑 축이 가운데
@@ -630,15 +630,17 @@ def step_pack(D):
         P, N, U, U2, col, code = (np.concatenate([a_, b_]) for a_, b_ in zip((P, N, U, U2, col, code), q[:6]))
     for e, x in zip(FAR, lods):
         say('어긋남 %.0f mm' % (e * 1000), len(x) // 3)
-    keep = ~m['flat'][piece] & (size[piece] > 0.03)
-    sh = tool.slim(tri[keep].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], SHADE)
-    sa, si = np.unique(sh, return_inverse=True)
-    vb = np.repeat(np.arange(len(m['start']) - 1), np.diff(m['start']))[sa]
-    bc, bt = belts()
-    SP, sc = np.vstack([co[sa], bc]), np.concatenate([m['bone'][vb], np.zeros(len(bc))]).astype(np.float32)
-    si = tool.order(np.concatenate([si.reshape(-1), bt.reshape(-1) + len(sa)]).astype(np.uint32), len(SP))
+    casts = []
+    for e, small in SHADE:
+        keep = ~m['flat'][piece] & (size[piece] > small)
+        sh = tool.slim(tri[keep].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], e)
+        sa, si = np.unique(sh, return_inverse=True)
+        vb = np.repeat(np.arange(len(m['start']) - 1), np.diff(m['start']))[sa]
+        bc, bt = belts()
+        SP, sc = np.vstack([co[sa], bc]), np.concatenate([m['bone'][vb], np.zeros(len(bc))]).astype(np.float32)
+        casts.append((SP, sc, tool.order(np.concatenate([si.reshape(-1), bt.reshape(-1) + len(sa)]).astype(np.uint32), len(SP))))
     body, n = packed(P, N, U, U2, col, code, l0, lods, FAR)
-    say('게임 점', n, '그림자 삼각형', len(si) // 3, '점', len(SP))
+    say('게임 점', n, '그림자 삼각형', [len(q[2]) // 3 for q in casts], '점', [len(q[0]) for q in casts])
     lo, hi = np.full(3, 99.0), np.full(3, -99.0)
     its, ps = At(m).items, []
     for t in range(0, 360, 20):
@@ -668,7 +670,8 @@ def step_pack(D):
     link = open(D + '/link.part', 'rb').read()
     with open(D + '/biho.bin', 'wb') as fo:
         fo.write(b'BIHO' + struct.pack('<I', len(js)) + js + body)
-        fo.write(struct.pack('<II', len(SP), len(si)) + SP.astype('<f4').tobytes() + sc.astype('<f4').tobytes() + turned(si))
+        for SP, sc, si in casts:
+            fo.write(struct.pack('<II', len(SP), len(si)) + SP.astype('<f4').tobytes() + sc.astype('<f4').tobytes() + turned(si))
         fo.write(link)
     say('파일', os.path.getsize(D + '/biho.bin') / 1e6, 'MB')
 

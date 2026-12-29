@@ -15,7 +15,7 @@ import props
 import signs
 import stuff
 from bake import EDGE, bake, lin, split
-from land import BLOCK, GUNS, PAD, TOP, fbm, ramp
+from land import BLOCK, GUNS, PAD, TOP, along, fbm, ramp
 from stuff import GLASS
 
 LUM = np.array([.30, .59, .11])
@@ -108,6 +108,8 @@ def main(work, out, only=None, rough=False):
     for a in ((-13, 11.5, 13, 11.5, 1.5), (0, 11.5, 0, 16.5, 1.7), (-3.4, 24.5, 0, 24.6, 1.9), (0, 24, 0, 31, 2.6), (-13, 11.5, -16.5, 13, 1.6), (12, 11.5, 14, 12, 1.4), (-4.4, 14.5, -4.4, 24, 1.5), (13, 12, 18, 20, 1.2)):
         d = np.minimum(d, seg(X, Z, *a[:4]) - a[4])
     d = np.minimum(d, np.maximum(np.abs(X - BLOCK[0]) - 4.4, np.abs(Z - BLOCK[1]) - 4.4))
+    r = along(G.drive, X.ravel(), Z.ravel())[0].reshape(N, N)
+    d = np.minimum(d, np.where(Z > 27.6, r - 2.0, 1e9))                                 # (길에서 문 앞으로 오르는 흙길)
     near[..., 3] = ramp(1.5, -1.0, d + 1.9 * (fbm(X, Z, 3.2, 3, 21) - .5) + 1.2 * (fbm(X, Z, .7, 2, 22) - .5))
     save(f'{out}/near.webp', np.clip(near * 255 + .5, 0, 255).astype(np.uint8))
     log('가까운 땅의 그림', N)

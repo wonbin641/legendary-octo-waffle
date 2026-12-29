@@ -1,6 +1,6 @@
 extends SceneTree
 ## 비호의 메시(build.py의 biho.bin)를 Godot의 메시 파일로 옮깁니다:
-## godot --headless --path godot -s ../tools/biho/pack.gd -- <biho.bin>   (res://art/biho/biho.res, biho_shade.res, biho_link.res)
+## godot --headless --path godot -s ../tools/biho/pack.gd -- <biho.bin>   (res://art/biho/biho.res, biho_shade.res, biho_shade_low.res, biho_link.res)
 const ONE := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 var f: FileAccess
 
@@ -21,9 +21,10 @@ func _init() -> void:
 	var kn := PackedFloat32Array([info.ends[0]]); kn.append_array(PackedFloat32Array(info.wheels)); kn.push_back(info.ends[1]); m.set_meta("knots", kn)
 	var refs := []; for r: Dictionary in info.ref: refs.push_back({"at": r.at, "rows": PackedFloat32Array(r.rows)})
 	m.set_meta("ref", refs); save(m, "biho")
-	var n := f.get_32(); var ni := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_CUSTOM0] = f.get_buffer(n * 4).to_float32_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(ni * 4).to_int32_array()
-	m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, ONE); print("points ", n, " triangles ", ni / 3); save(m, "biho_shade")
+	for to: String in ["biho_shade", "biho_shade_low"]:
+		var n := f.get_32(); var ni := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_CUSTOM0] = f.get_buffer(n * 4).to_float32_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(ni * 4).to_int32_array()
+		m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, ONE); print("points ", n, " triangles ", ni / 3); save(m, to)
 	save(surface(), "biho_link")
 	quit()
 

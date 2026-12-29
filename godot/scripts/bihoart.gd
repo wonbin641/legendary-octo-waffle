@@ -253,6 +253,17 @@ static func make(parent: Node3D, where := Transform3D.IDENTITY, number := 0) -> 
 	r.setup(m); r.pose()
 	return r
 
+## what there is to be drawn of one, too small to be seen: for a stage to draw once before the first of them comes into sight (Fx.unseen)
+static func warm(r: Rig) -> Array:
+	var out := RhinoArt.tiny([[r.mi.mesh, r.mi, r.mi.layers], [r.stand.mesh, r.stand, r.stand.layers], [r.under.mesh, r.under, r.under.layers]])
+	for lit: bool in [true, false]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = r.belts.multimesh.mesh; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D.IDENTITY)
+		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = r.bmat; m.layers = r.belts.layers; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.scale = Vector3.ONE * 0.001
+		if lit: m.extra_cull_margin = 16384.0
+		else: m.position.y = -600.0; RenderingServer.instance_set_ignore_culling(m.get_instance(), true)
+		out.push_back(m)
+	return out
+
 class Rig:
 	var root: Node3D; var mi: MeshInstance3D; var mat: ShaderMaterial; var belts: MultiMeshInstance3D; var bmat: ShaderMaterial; var stand: MeshInstance3D; var smat: ShaderMaterial; var under: MeshInstance3D; var umat: ShaderMaterial
 	# where its parts stand: degrees, but where it says otherwise. A pair is the left's, then the right's

@@ -48,7 +48,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "grades", "coastal", "nightraid", "nfilm", "nscreens", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "grades", "coastal", "nightraid", "nfilm", "nscreens", "biho", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -331,6 +331,7 @@ func _only(names: String) -> void:
 			"nightraid": await _nightraid()   # (its five minutes: the command post's briefings, the dark and the flares, what is struck, the relief)
 			"nfilm": await _nfilm()   # (its opening film)
 			"nscreens": await _nscreens()   # (its screen, its sounds and music)
+			"biho": await _biho()   # (the 비호 복합 and the four of them that end 최종장2)
 			"coop": await _coop(); await _co_fruit(); await _co_unseen(); await _co_camp(); await _co_guns()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
 			"coopmany": await _co_many()
 			"cooproom": await _co_room()
@@ -5800,6 +5801,7 @@ func _ready() -> void:
 	await _co_camp()   # (1.118.0: 협동 between two stages, in the 내무반)
 	await _co_guns()   # (1.119.0: 협동 with everybody's own guns)
 	await _coastal(); await _nightraid(); await _nfilm(); await _nscreens()   # ((다음 버전): 최종장2, the night by the sea: its coast, its five minutes, its film, its screen)
+	await _biho()   # ((다음 버전): the four 비호 that end that night: their body, their way up the hill, whom they fire at, the closing look)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -23965,7 +23967,7 @@ func _packs() -> void:
 	# 2-2's giant too, each a pack of its own (PackList)
 	# (1.106.0: your own arms' fine meshes and pictures, which the web version goes without, ArmArt.fine; 1.107.0: the drone's, stage 4's robot's and the ship's pictures and the robot's finest mesh too, and the app as well)
 	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp",
-		"art/vulcan/vulcan.res", "art/vulcan/vulcan_shade.res", "art/vulcan/vulcan_mask.webp", "art/vulcan/vulcan_label.webp", "art/an2/an2.res", "art/an2/an2_mask.webp", "art/an2/an2_camo.webp", "art/an2/an2_mark.webp", "art/saetbyol/s4.res", "art/saetbyol/s9.res", "art/saetbyol/s4_mask.webp", "art/saetbyol/s9_mask.webp", "art/saetbyol/mark.webp", "art/singung/singung.res", "art/singung/gunner.res", "art/singung/helper.res", "art/singung/singung_mask.webp", "art/singung/singung_label.webp", "art/singung/gunner_mask.webp", "art/singung/gunner_skin.webp", "art/singung/helper_mask.webp", "art/singung/helper_skin.webp", "art/troops/airman.res", "art/troops/para.res", "art/troops/airman_mask.webp", "art/troops/airman_skin.webp", "art/troops/para_mask.webp", "art/troops/para_skin.webp", "art/airbase/sky.webp"]      # (the last twenty-nine: the final chapter's, 1.110.0; the Vulcan's own shadow, 다음 버전)
+		"art/vulcan/vulcan.res", "art/vulcan/vulcan_shade.res", "art/vulcan/vulcan_mask.webp", "art/vulcan/vulcan_label.webp", "art/an2/an2.res", "art/an2/an2_mask.webp", "art/an2/an2_camo.webp", "art/an2/an2_mark.webp", "art/saetbyol/s4.res", "art/saetbyol/s9.res", "art/saetbyol/s4_mask.webp", "art/saetbyol/s9_mask.webp", "art/saetbyol/mark.webp", "art/singung/singung.res", "art/singung/gunner.res", "art/singung/helper.res", "art/singung/singung_mask.webp", "art/singung/singung_label.webp", "art/singung/gunner_mask.webp", "art/singung/gunner_skin.webp", "art/singung/helper_mask.webp", "art/singung/helper_skin.webp", "art/troops/airman.res", "art/troops/para.res", "art/troops/airman_mask.webp", "art/troops/airman_skin.webp", "art/troops/para_mask.webp", "art/troops/para_skin.webp", "art/airbase/sky.webp", "art/biho/biho.res", "art/biho/biho_link.res", "art/biho/biho_shade.res", "art/biho/biho_mask.webp", "art/biho/biho_camo.webp", "art/biho/biho_mark.webp"]      # (the last twenty-nine: the final chapter's, 1.110.0; the Vulcan's own shadow, 다음 버전)
 	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := {}; var REST := ["tests/*", "*.txt"] + PackList.KEPT   # (KEPT: the base to be walked and the paratroopers, 33 MB for a later stage and shipped with none, 다음 버전)
 	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters[str(cfg.get_value(sec, "name"))] = Array(str(cfg.get_value(sec, "exclude_filter")).split(", "))
 	var web_too: bool = ["Web", "Android"].all(func(k: String) -> bool: return filters.has(k) and (filters[k] as Array).slice(-LIGHT.size()) == LIGHT); if web_too: for k: String in ["Web", "Android"]: filters[k] = (filters[k] as Array).slice(0, -LIGHT.size())
@@ -23984,7 +23986,7 @@ func _packs() -> void:
 		for q in DirAccess.get_directories_at(d): dirs.push_back(d + "/" + q)
 		for f in DirAccess.get_files_at(d): if f.ends_with(".gd"): scripts[(d + "/" + f).trim_prefix("res://scripts/")] = FileAccess.get_file_as_string(d + "/" + f)
 	scripts["snd.gd"] = str(scripts["snd.gd"]).replace("\"f1_siren\", \"f1_klaxon\"]", "]")      # (its list of what is always played at its own pitch only names these two)
-	var mine := {"final": ["stagepack.gd", "vulcanart.gd", "an2art.gd", "saetbyolart.gd", "jetvoice.gd", "singungart.gd", "soldierart.gd"], "korea": ["leaderart.gd", "war.gd", "warair.gd", "warsea.gd", "warui.gd", "warmusic.gd"], "giant": ["colossusart.gd"]}
+	var mine := {"final": ["stagepack.gd", "vulcanart.gd", "an2art.gd", "saetbyolart.gd", "jetvoice.gd", "singungart.gd", "soldierart.gd", "bihoart.gd"], "korea": ["leaderart.gd", "war.gd", "warair.gd", "warsea.gd", "warui.gd", "warmusic.gd"], "giant": ["colossusart.gd"]}
 	var asked := []; var early := []; var stale := []; scripts.erase("packlist.gd"); var twice := {}
 	for k: String in PackList.ALL:
 		for s: int in PackList.ALL[k].st: if twice.has(s) or PackList.of(s) != k or not Store.STAGE_ORDER.has(s): stale.push_back([k, s]); twice[s] = true
@@ -26147,12 +26149,12 @@ func _nt_five() -> void:
 		n += 1; for q: Mount in c.posts: q.out = 9.0      # (the battery's own guns still: what falls from here on falls to the relief)
 		r.crew_t = 9.0; m.tick(dt); if n == 60: paid = g.kills; there = r.list.filter(func(f) -> bool: return f.live).size()
 		if r.rescue == null: continue
-		for q: Dictionary in r.rescue.trucks:
-			if q.on != null: streams += 1; if not r.rescue.past(r.rescue.trucks.find(q), q.on.at - q.on.vel * dt): pit += 1
+		for q: Rescue.Van in r.rescue.trucks:
+			if q.on != null: streams += 1; if not r.rescue.past(q.i, q.on.at - q.on.vel * dt): pit += 1
 		if clear < 0.0 and r.rescue.clear >= 0.0: clear = r.rescue.t
 		jets = maxf(jets, float(r.rescue.jets.size()))
 	var end := [r.list.filter(func(f) -> bool: return f.live).size(), m.state, Store.save.cleared.has(30), snappedf(r.night.day, 0.01), g.kills]
-	check(NT + "after five minutes the relief is there (the owner's: \"5분 버티면 비호 여러대가 와서 지원해준다. 그러면서 스테이지가 끝난다\"): four of them behind the hill take what is left without firing through the battery, nobody is paid for those, it grows light, our four jets go out over you, and it is won",
+	check(NT + "after five minutes the relief is there (the owner's: \"5분 버티면 비호 여러대가 와서 지원해준다. 그러면서 스테이지가 끝난다\"): four of them beside the battery take what is left without firing through it, nobody is paid for those, it grows light, our four jets go out over you, and it is won",
 		was == [true, true] and streams > 20 and pit == 0 and clear > 0.0 and clear < 15.0 and jets == 4.0 and there > 3 and end[0] == 0 and end[2] and end[3] > 0.6 and end[4] == paid, [was, streams, pit, clear, jets, end, paid, there, n])
 	Snd.keep_log = false; _ab_done(m); await get_tree().process_frame
 
@@ -26273,6 +26275,276 @@ func _nt_sounds() -> void:
 
 # ---- (1.110.0) the final chapter at both ends of the ladder: at 낮음 its light shapes and pictures, its thin grass, its things drawn less far; at 최고, chosen by hand, its thick grass
 const GD := "the final chapter at 낮음 and at 최고 (1.110.0): "
+
+# ---------------- the final chapter's 비호 복합 ((다음 버전); BihoArt, tools/biho), and the four of them that end 최종장2 (Rescue, BihoDrive) ----------------
+## the owner's: "이걸보고 비호복합대공포를 최고화질3d모델로 만들어줘.", with ten pictures and a film, and of what they are for: "5분 버티면 비호(국군 30mm
+## 이동식 대공포)여러대가 와서 지원해준다. 그러면서 스테이지가 끝난다." Alone too ("-- --only=biho"): its body, its way up the hill, whom it fires at, the closing look
+const BH := "the final chapter's 비호 복합 ((다음 버전)): "
+func _biho() -> void: await _bh_body(); await _bh_ways(); await _bh_end()
+
+## a light shape against the whole one it is of, which is without its k finest grades and otherwise the same to a point: [what is amiss, its triangles, both files' KB]
+func _twin(n: String, k: int) -> Array:
+	var odd := []; var a: ArrayMesh = load("res://art/%s.res" % n); var b: ArrayMesh = load("res://art/%s_low.res" % n); var A: Dictionary = a.get("_surfaces")[0]; var B: Dictionary = b.get("_surfaces")[0]; var kb := []
+	var ia: PackedByteArray = A.lods[k * 2 - 1]; var ib: PackedByteArray = B.index_data; var wa := 4 if int(A.vertex_count) > 65536 else 2; var wb := 4 if int(B.vertex_count) > 65536 else 2; var c := ia.size() / wa; var pa: PackedByteArray = A.vertex_data; var pb: PackedByteArray = B.vertex_data
+	var st: int = RenderingServer.mesh_surface_get_format_vertex_stride(A.format, 1); var ta: PackedByteArray = A.attribute_data; var tb: PackedByteArray = B.attribute_data; var sa: int = ta.size() / A.vertex_count; var bad := 0
+	for i in 2: kb.push_back(FileAccess.open("res://art/%s%s.res" % [n, ["", "_low"][i]], FileAccess.READ).get_length() / 1024)
+	if c != ib.size() / wb or A.format != B.format or A.aabb != B.aabb or tb.size() / int(B.vertex_count) != sa: return [[[n, "another make", c, ib.size() / wb]], B.index_count / 3, kb]
+	for i in range(0, c, 5):
+		var u := ia.decode_u32(i * 4) if wa == 4 else ia.decode_u16(i * 2); var v := ib.decode_u32(i * 4) if wb == 4 else ib.decode_u16(i * 2)
+		if pa.decode_u32(u * st) != pb.decode_u32(v * st) or pa.decode_u16(u * st + 4) != pb.decode_u16(v * st + 4) or ta.decode_u32(u * sa) != tb.decode_u32(v * sa): bad += 1
+	if bad > 0 or (B.get("lods", []) as Array).size() != (A.lods as Array).size() - k * 2: odd.push_back([n, bad, "points astray"])
+	for q in a.get_meta_list(): if not b.has_meta(q) or var_to_bytes(a.get_meta(q)) != var_to_bytes(b.get_meta(q)): odd.push_back([n, q])
+	return [odd, B.index_count / 3, kb]
+## two shapes that cast one thing's shadow, its parts standing as g says: how many triangles each, how many of them hang between two parts, and how much of their
+## shadows is not the same (0..1), as it falls on the ground from above and from the side, in cells as large as the dots of the shadow's picture at 낮음 (7.8 cm)
+func _fell(files: Array, g: Array[Transform3D]) -> Array:
+	var fell := []; var many := []; var stray := 0; var off := []
+	for f: String in files:
+		var A := (load(f) as ArrayMesh).surface_get_arrays(0); var P: PackedVector3Array = (A[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate(); var C: PackedFloat32Array = A[Mesh.ARRAY_CUSTOM0]; var I: PackedInt32Array = A[Mesh.ARRAY_INDEX]; var on := [{}, {}]
+		for i in P.size(): P[i] = g[int(C[i]) & 63] * P[i]
+		for i in range(0, I.size(), 3):
+			var a := P[I[i]]; var b := P[I[i + 1]] - a; var c := P[I[i + 2]] - a; var k := clampi(ceili(maxf(b.length(), c.length()) / 0.04), 1, 60)
+			if int(C[I[i]]) & 63 != int(C[I[i + 1]]) & 63 or int(C[I[i]]) & 63 != int(C[I[i + 2]]) & 63: stray += 1
+			for u in k + 1: for v in k + 1 - u: var q := a + b * (float(u) / k) + c * (float(v) / k); on[0][Vector2i(floori(q.x / 0.078), floori(q.z / 0.078))] = true; on[1][Vector2i(floori(q.z / 0.078), floori(q.y / 0.078))] = true
+		fell.push_back(on); many.push_back(I.size() / 3)
+	for i in 2: var A: Dictionary = fell[0][i]; var B: Dictionary = fell[1][i]; var both := A.keys().filter(func(q: Vector2i) -> bool: return B.has(q)).size(); off.push_back(snappedf(1.0 - float(both) / (A.size() + B.size() - both), 0.001))
+	return [many, stray, off, fell[0][0].size()]
+
+func _bh_body() -> void:
+	reset_test_state(); var BA := BihoArt; var m := BA.mesh(); var sh := BA.shade_mesh(); var lk := BA.link_mesh(); var was := [Gfx.fplus, Gfx.light_pics]
+	# ---- its meshes: every corner on a bone and of a stuff that are there, one surface each, lighter by distance
+	var bad := []; var said := {}; var mats: PackedStringArray = m.get_meta("mats"); var names: PackedStringArray = m.get_meta("names"); var used := {}; var rode := {}      # (its boxes at the sides of the turret are empty, as in the owner's pictures: what would lie in them has its stuff, but nothing of it yet)
+	for k: ArrayMesh in [m, sh, lk]:
+		var a := k.surface_get_arrays(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var off := 0
+		for c in c0:      # (the body: its bone, its stuff; the shadow's: its bone; a link of the tracks: its stuff, and which of its two parts)
+			var q := int(c); var b := 0 if k == lk else q & 63; var s := q & 63 if k == lk else (q >> 6) & 63
+			if c != floorf(c) or b >= BA.NB or s >= mats.size() or (k == sh and q >= 64) or q >= 4096: off += 1
+			if k == m: rode[b] = true
+			if k != sh: used[s] = true
+		if off > 0 or c0.size() != n or k.get_surface_count() != 1 or (k.surface_get_format(0) >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK != Mesh.ARRAY_CUSTOM_R_FLOAT: bad.push_back([k.resource_path, off, c0.size(), n])
+		said[k.resource_path.get_file()] = [n, (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3]
+	var lods: Array = (m.get("_surfaces")[0] as Dictionary).get("lods", []); var tri := [said["biho.res"][1]]; var idx: int = 4 if int(said["biho.res"][0]) > 65535 else 2; var less := true
+	for i in range(1, lods.size(), 2): tri.push_back((lods[i] as PackedByteArray).size() / idx / 3)
+	for i in range(1, tri.size()): less = less and int(tri[i]) < int(tri[i - 1]) * 0.7
+	said["by distance"] = tri; var box := m.get_aabb(); said["box"] = [box.position.snapped(Vector3.ONE * 0.01), box.size.snapped(Vector3.ONE * 0.01)]
+	var order := {"hull": BA.HULL, "tur": BA.TUR, "guns": BA.GUNS, "bar_l": BA.BAR, "pods": BA.PODS, "radar": BA.RADAR, "look": BA.LOOK, "whip_l": BA.WHIP, "arm0_l": BA.ARM, "arm0_r": BA.ARM + 6, "wheel0_l": BA.WHEEL, "wheel0_r": BA.WHEEL + 6, "spr_l": BA.SPR, "idl_l": BA.IDL, "rol0_l": BA.ROL, "rol0_r": BA.ROL + 3}
+	for k: String in order: if not names.has(k) or names[order[k]] != k: bad.push_back([k, names[order[k]]])
+	for k: String in mats: if not BA.MATS.has(k): bad.push_back("no stuff " + k)
+	check(BH + "its mesh of some 380,000 triangles in one surface (one call), six lighter ones by distance in it, each well under the one before (the last under 3,000), one link of its two tracks, and the light one that casts its shadow; every corner on one of the 44 bones and of one of the stuffs in MATS, the shaders' tables as long; 7.1 m long and 3.7 m wide as it is with its guns and its mirrors",
+		bad.is_empty() and names.size() == BA.NB and rode.size() == BA.NB and Array(mats).filter(func(q: String) -> bool: return not used.has(Array(mats).find(q))) == ["crate", "tarp", "strap"] and mats.size() <= 52 and tri.size() == 7 and int(tri[0]) > 330000 and int(tri[0]) < 420000 and less and int(tri[6]) < 3000 and int(said["biho_shade.res"][1]) < 30000 and int(said["biho_link.res"][1]) < 1600
+		and [BA.BODY_SHADER, BA.SHADE_SHADER].all(func(c: String) -> bool: return c.contains("uniform vec4 bones[%d];" % (BA.NB * 3))) and BA.BODY_SHADER.contains("uniform vec4 mat_a[52];")
+		and absf(box.size.z - 7.06) < 0.08 and absf(box.size.x - 3.65) < 0.08 and absf(box.position.x + box.size.x * 0.5) < 0.01, [bad, said, used.size(), mats.size()])
+	# ---- its pictures, the four numbers they wear, and what it all weighs
+	var pics := []; var kb := 0
+	for q: String in ["mask", "camo", "mark", "ground"]: var t: Texture2D = load(BA.DIR + "biho_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	for q: String in ["biho.res", "biho_link.res", "biho_shade.res", "biho_mask.webp", "biho_camo.webp", "biho_mark.webp", "biho_ground.webp"]: kb += FileAccess.open(BA.DIR + q, FileAccess.READ).get_length() / 1000
+	var arr := m.surface_get_arrays(0); var c0: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]; var u2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]; var lo := Vector2.ONE * 9.0; var hi := -lo; var no := Array(mats).find("number")
+	for i in c0.size(): if (int(c0[i]) >> 6) & 63 == no: lo = lo.min(u2[i]); hi = hi.max(u2[i])
+	var mark: Image = (load(BA.DIR + "biho_mark.webp") as Texture2D).get_image(); mark.decompress(); var worn := []; var ink := []
+	for k in 4:
+		var row := PackedByteArray(); var on := 0
+		for y in 60: for x in 60: var a := mark.get_pixel(clampi(int(lerpf(lo.x, hi.x, (x + 0.5) / 60.0) * mark.get_width()), 0, mark.get_width() - 1), clampi(int((lerpf(lo.y, hi.y, (y + 0.5) / 60.0) + k * float(m.get_meta("num"))) * mark.get_height()), 0, mark.get_height() - 1)).a; row.push_back(int(a > 0.5)); on += int(a > 0.5)
+		worn.push_back(row); ink.push_back(on)
+	var alike := 3600
+	for i in 4: for j in i:
+		var d := 0; for k in 3600: d += int(worn[i][k] != worn[j][k])
+		alike = mini(alike, d)
+	check(BH + "its pictures shrink without shimmering: the shade, wear and dirt of the whole of it 4096 pixels square, how its four paints lie, what is written on it, its shade on the ground; the four that come each wear a number of their own; all it is made of comes to less than 13 MB",
+		pics[0] == [4096, 4096, true] and pics.all(func(q: Array) -> bool: return q[2]) and ink.min() > 200 and ink.max() < 1200 and alike > ink.min() * 0.08 and kb < 13000, [pics, ink, alike, kb])
+	# ---- its parts where the maker's own rig puts them (tools/biho/rig.py worked these stances out)
+	var root := Node3D.new(); add_child(root); var far := []; var r: BihoArt.Rig
+	for q: Dictionary in m.get_meta("ref"):
+		r = BA.make(root)
+		for k: String in q.at: var v: Variant = q.at[k]; r.set(k.trim_suffix("_"), (Vector2(v[0], v[1]) if v.size() == 2 else PackedFloat32Array(v)) if v is Array else v)
+		r.pose(); var w: PackedFloat32Array = q.rows; var d := 0.0; var worst := ""
+		for i in BA.NB * 3:
+			var e := (r.rows[i] - Vector4(w[i * 4], w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3])).abs(); var x := maxf(maxf(e.x, e.y), maxf(e.z, e.w))
+			if x > d: d = x; worst = names[i / 3]
+		far.push_back([snappedf(d, 0.00001), worst]); r.root.free()
+	check(BH + "in every stance its maker worked out (at rest; every part of it moved one way; and the other) all 44 of its parts stand where the maker's rig puts them, within a fifth of a millimetre", far.size() >= 3 and far.all(func(q: Array) -> bool: return q[0] < 0.0002), far)
+	# ---- how it aims: no lower and no higher than its guns go; and set as it says it must stand to look at a place, it looks at that place, wherever it stands and however it lies
+	r = BA.make(root, Transform3D(Basis.from_euler(Vector3(-0.09, 2.2, 0.06)), Vector3(12, 3, -40))); var ends := []; var miss := 0.0; var wide := []; var R := RandomNumberGenerator.new(); R.seed = 5; var a: PackedFloat32Array = m.get_meta("axes"); var pin := func(b: int) -> Vector3: return Vector3(a[b * 6], a[b * 6 + 1], a[b * 6 + 2])
+	for e: float in [-60.0, 200.0]: r.up = e; r.pod = e; r.pose(); ends.push_back([r.up, r.pod])
+	for i in 60:
+		var to := r.root.global_position + Basis.from_euler(Vector3(R.randf_range(0.1, 0.6), R.randf_range(-PI, PI), 0)) * Vector3(0, 0, -R.randf_range(60.0, 2500.0)); var t := r.toward(to); if t.y < r.low or t.y > r.high: continue
+		r.turn = t.x; r.up = t.y; r.kick = Vector2.ZERO; r.pose(); var o := r.at(BA.GUNS, pin.call(BA.GUNS)); miss = maxf(miss, rad_to_deg(r.aim().angle_to(to - o))); var L := r.mouth(0) - o; var S := r.mouth(1) - o; wide.push_back([L.distance_to(S), (L - r.aim() * L.dot(r.aim())).length(), L.dot(r.aim())])
+		if i % 7 == 0: r.kick = Vector2(0.05, 0.02); r.pose(); miss = maxf(miss, absf((r.mouth(0) - o - L).dot(r.aim()) + 0.05) + absf((r.mouth(1) - o - S).dot(r.aim()) + 0.02))
+	check(BH + "its guns go from 5 degrees below level to 47 above and no further, the boxes beside them too; turned as it says it must be to look at a place, it looks straight at it, however its hull lies (%d places); its two mouths lie either side of that line, and jolt back along it" % wide.size(),
+		ends == [[-5.0, -5.0], [47.0, 47.0]] and wide.size() > 30 and miss < 0.02 and wide.all(func(q: Array) -> bool: return absf(q[0] - 1.72) < 0.002 and absf(q[1] - 0.86) < 0.12 and q[2] > 2.5), [ends, snappedf(miss, 0.0001), wide.slice(0, 2)])
+	# ---- what it rolls on: a wheel on its arm goes up as far as it is told, the track runs round all of them and its links meet
+	r.root.transform = Transform3D.IDENTITY; var W: Dictionary = m.get_meta("wheel"); var rolls := []
+	for s: float in [-0.10, 0.0, 0.08, 0.17]:
+		for i in 12: r.sag[i] = s
+		r.roll = Vector2(1.0, -0.5); r.pose()
+		for i in 12: var c := r.at(BA.WHEEL + i, pin.call(BA.WHEEL + i)); var h: Vector3 = pin.call(BA.ARM + i); rolls.push_back(maxf(absf(c.y - float(W.y) - s), absf(c.distance_to(h) - (pin.call(BA.WHEEL + i) as Vector3).distance_to(h))))
+	for i in 12: r.sag[i] = 0.0
+	r.roll = Vector2(TAU * float(W.r) * 0.25, 0.0); r.pose(); var quarter := (r.g[BA.WHEEL].basis * Vector3.UP).angle_to(Vector3.UP); var still := (r.g[BA.WHEEL + 6].basis * Vector3.UP).angle_to(Vector3.UP); var way: PackedVector4Array = m.get_meta("path"); var ring := PackedVector2Array(); var long := 0.0; var gaps := []
+	for q in way: ring.push_back(Vector2(q.x, q.y)); ring.push_back(Vector2(q.z, q.w))
+	for i in ring.size(): long += ring[i].distance_to(ring[(i + 1) % ring.size()])
+	for q: Array in [[BA.WHEEL, 6, "r"], [BA.SPR, 1, "spr"], [BA.IDL, 1, "idl"], [BA.ROL, 3, "rol"]]:
+		for i in int(q[1]):
+			var p: Vector3 = pin.call(int(q[0]) + i); var near := 9.0; for j in ring.size(): near = minf(near, Vector2(p.z, p.y).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(p.z, p.y), ring[j], ring[(j + 1) % ring.size()])))
+			gaps.push_back(snappedf(near - float(W[q[2]]), 0.001))
+	var half: Vector2 = m.get_meta("half"); var links: int = m.get_meta("links"); var pitch := float(m.get_meta("length")) / links
+	check(BH + "each of its twelve wheels goes up and down on its own arm as far as it is told and rolls as far as its track has gone; the track runs round wheels, sprocket, idler and rollers, close to every one of them and through none, and its 88 links a side meet all the way",
+		rolls.max() < 0.0008 and absf(quarter - PI / 2.0) < 0.001 and still < 0.001 and gaps.size() == 11 and gaps.min() > 0.0 and gaps.max() < 0.06 and absf(long - float(m.get_meta("length"))) < 0.03 and absf(pitch - 2.0 * (half.x + half.y)) < 0.002 and (r.belts.multimesh as MultiMesh).instance_count == links * 2, [snappedf(rolls.max(), 0.00001), quarter, still, gaps, long, pitch, half])
+	# ---- nothing of it under the ground, and nothing that turns goes through its deck
+	var sa := sh.surface_get_arrays(0); var vs: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]; var cs: PackedFloat32Array = sa[Mesh.ARRAY_CUSTOM0]; var low := []; var into := {}; var deck := {}; const CELL := 0.12
+	r.roll = Vector2.ZERO; r.turn = 0.0; r.up = 0.0; r.pod = 0.0; r.pose()
+	for i in vs.size(): if int(cs[i]) == BA.HULL: var k := Vector2i(floori(vs[i].x / CELL), floori(vs[i].z / CELL)); deck[k] = maxf(deck.get(k, 0.0), vs[i].y)
+	for t: float in [0.0, 24.0, 48.0, 72.0, 90.0, 118.0, 150.0, 180.0, -31.0, -64.0, -90.0, -125.0, -160.0]:
+		r.turn = t; r.up = -5.0; r.pod = -5.0; r.pose(); var y := 9.0
+		for i in vs.size():
+			var b := int(cs[i]); if b == BA.HULL or b >= BA.ARM: if t == 0.0: y = minf(y, (r.g[b] * vs[i]).y)
+			elif b in [BA.GUNS, BA.BAR, BA.BAR + 1, BA.PODS]:
+				var p := r.g[b] * vs[i]; var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL)); if p.y < float(deck.get(k, 0.0)) - 0.01: into[[t, names[b]]] = int(into.get([t, names[b]], 0)) + 1
+		if t == 0.0: low.push_back(snappedf(y, 0.001))
+	check(BH + "nothing of it goes under the ground it stands on, and its guns and boxes, as low as they go, turn all the way round over its deck and through nothing on it", low[0] > -0.005 and low[0] < 0.02 and into.is_empty(), [low, into])
+	# ---- how it is drawn: by two renderers, a body that casts nothing and the light mesh that does; its tracks one call; its shade on the ground
+	var drawn := []
+	for f: bool in [true, false]:
+		Gfx.fplus = f; BihoArt._shader = [null, null]; var q := BA.make(root, Transform3D.IDENTITY, 2); var held := "stencil_mode write, compare_always, %d;" % MoonShadow.HAND
+		drawn.push_back([q.mi.cast_shadow, q.belts.cast_shadow, q.stand.cast_shadow, q.stand.layers, q.root.get_child_count(), held in q.mat.shader.code and held in q.bmat.shader.code, float(q.mat.get_shader_parameter("eased") if q.mat.get_shader_parameter("eased") != null else 0.0), q.mat.get_shader_parameter("number")]); q.root.free()
+	Gfx.fplus = was[0]; BihoArt._shader = [null, null]; const OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	check(BH + "four things to draw: its body, its tracks, the light mesh that casts its shadow (on the computer the engine's own shadow, on the web in the layer the game's own shadow picture is taken from) and its shade on the ground; the game's occlusion does not darken its corners twice; and it wears the number it is given",
+		drawn == [[OFF, OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), 4, true, 0.0, 2.0], [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, OFF, OFF, 1 << (Gfx.STAND_IN - 1), 4, false, 0.6, 2.0]], drawn)
+	# ---- 낮음's light shapes and pictures
+	var A := _twin("biho/biho", 2); var B := _twin("biho/biho_link", 2); r.turn = 35.0; r.up = 30.0; r.pod = 30.0; r.pose(); var F := _fell([BA.DIR + "biho_shade.res", BA.DIR + "biho_shade_low.res"], r.g); Gfx.light_pics = true; var asked := [BA.mesh(), BA.link_mesh(), BA.shade_mesh()].map(func(q: Mesh) -> String: return q.resource_path.get_file()) + [Gfx.pic(BA.DIR + "biho_mask.webp").resource_path.get_file()]; Gfx.light_pics = was[1]
+	check(BH + "at 낮음 it is asked for by its light shapes and pictures: the whole one's without its two finest grades, not a point of it moved; its shadow of under a third of the triangles, the same from above and from the side but for a few dots at its rim (under 6 of 100)", A[0].is_empty() and B[0].is_empty() and int(A[1]) < 130000 and int(A[2][1]) * 3 < int(A[2][0]) and F[0][1] * 3 < F[0][0] and F[1] == 0 and (F[2] as Array).max() < 0.06 and asked == ["biho_low.res", "biho_link_low.res", "biho_shade_low.res", "biho_mask_s.webp"], [A, B, F, asked])
+	root.free(); await get_tree().process_frame
+
+## what stands on the coast higher than so much over the ground, by the quarter of a metre it stands on: {place: what}. (What is solid up there, and beyond the fence the rocks
+## as they are drawn and the trunks of the pines.) near: only within so far of these lines
+func _bh_stands(c: Coast, over: float, near: Array) -> Dictionary:
+	var by := {}; var put := func(x: float, z: float, what: String) -> void: by[Vector2i(floori(x * 4.0), floori(z * 4.0))] = what
+	var close := func(p: Vector2, d: float) -> bool:
+		for L: PackedVector2Array in near:
+			for i in range(0, L.size(), 8): if L[i].distance_to(p) < d + 4.0: return true
+		return false
+	for b in Phys.colliders:
+		if b.air or b.maxy < c.lay((b.minx + b.maxx) * 0.5, (b.minz + b.maxz) * 0.5) + over: continue      # (air: where the place ends for you, over the fence; nothing stands there)
+		var x := b.minx; while x < b.maxx + 0.24:
+			var z := b.minz; while z < b.maxz + 0.24: put.call(minf(x, b.maxx), minf(z, b.maxz), b.kind); z += 0.24
+			x += 0.24
+	for k: String in c.plan.props:
+		if not (k.begins_with("rock") or k.begins_with("cliff")): continue
+		var vs := PackedVector3Array(); var me: Mesh = load(CoastArt.DIR + "prop_" + k + ".res"); for s in me.get_surface_count(): vs.append_array(me.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+		for q: Dictionary in c.plan.props[k]:
+			var t := Transform3D(Vector3(q.m[0], q.m[1], q.m[2]), Vector3(q.m[3], q.m[4], q.m[5]), Vector3(q.m[6], q.m[7], q.m[8]), Vector3(q.m[9], q.m[10], q.m[11])); if not close.call(Vector2(t.origin.x, t.origin.z), 12.0): continue
+			for v in vs: var p := t * v; if p.y > c.lay(p.x, p.z) + over: put.call(p.x, p.z, k)
+	var tr: PackedFloat32Array = c.sown.get_meta("trees")
+	for i in range(0, tr.size(), 5): for u in 8: put.call(tr[i] + 0.4 * cos(u * PI / 4.0), tr[i + 2] + 0.4 * sin(u * PI / 4.0), "pine")
+	return by
+
+func _bh_ways() -> void:
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; seed(3100); var m := _ab_main("easy", "start 30"); var c: Coast = m.world.airbase; var r := _nt_alone(m, NightRaid.LAST - Rescue.COME); var hid := c.vans.map(func(q: BihoArt.Rig) -> bool: return q.root.visible); var warm := r.warm().filter(func(q: Node) -> bool: return (q is MeshInstance3D and q.mesh in [BihoArt.mesh(), BihoArt.shade_mesh()]) or (q is MultiMeshInstance3D and q.multimesh.mesh == BihoArt.link_mesh())); var ready := warm.size(); var boxes := Phys.colliders.size()
+	# ---- up the road and the hill, by the clock: where each of them is, how it lies, what it passes
+	var q := Rescue.new(r); var lines := q.trucks.map(func(v: Rescue.Van) -> PackedVector2Array: return v.d.line); var stood := _bh_stands(c, 0.30, lines); var hit := {}; var first := {}; var tilt := [0.0, 0.0]; var gap := [9.0, -9.0]; var near := 99.0; var late := []; var seat: Vector3 = m.player.seat.gun.at; var at := {}; var axis := q.trucks[0].rig; var pin: Array[Vector3] = []; for e in 12: pin.push_back(axis._p[BihoArt.WHEEL + e])
+	var rim: Array[Vector3] = []; for z in 19: for x: float in [-1.83, 1.83]: rim.push_back(Vector3(x, 0, -3.70 + z * 0.395))      # (as wide as it is at its mirrors)
+	var sunk := 0; var trod := 0; var wire := 9.0
+	for x in 8: for z: float in [-3.70, 3.42]: rim.push_back(Vector3(-1.6 + x * 0.457, 0, z))
+	var n := 0; const DT := 1.0 / 60.0; var there := [false, false, false, false]; var fast := 0.0; var tick := Time.get_ticks_usec(); var used := 0
+	while q.t < 3.0:
+		var t0 := Time.get_ticks_usec(); q.t += DT; q._move(DT); q._guns(DT); used += Time.get_ticks_usec() - t0; n += 1
+		for v in q.trucks:
+			if not v.d.on: continue
+			if not first.has(v.i): first[v.i] = [snappedf(q.t, 0.1), roundi(v.n.position.distance_to(seat))]
+			if v.d.there != there[v.i]: there[v.i] = v.d.there; late.push_back(absf(q.t - float(Rescue.THERE[v.i])))
+			var T := v.n.global_transform; tilt = [maxf(tilt[0], absf(rad_to_deg(asin(T.basis.z.y)))), maxf(tilt[1], absf(rad_to_deg(asin(T.basis.x.y))))]; fast = maxf(fast, v.d.v)
+			for k in q.trucks: if k.i < v.i and k.d.on: near = minf(near, k.n.position.distance_to(v.n.position))
+			if n % 3 != 0: continue
+			for e in 12: var w := T * (v.rig.g[BihoArt.WHEEL + e] * pin[e]) - T.basis.y * 0.3875; var d := w.y - c.lay(w.x, w.z); gap = [minf(gap[0], d), maxf(gap[1], d)]; trod += 1; sunk += int(absf(d) > 0.12)
+			for p in rim: var o := T * p; wire = minf(wire, Vector2(o.x, o.z).distance_to(Vector2(clampf(o.x, Rescue.SIDES[0], Rescue.SIDES[1]), clampf(o.z, -6.4, 27.0)))); var k: String = stood.get(Vector2i(floori(o.x * 4.0), floori(o.z * 4.0)), ""); if k != "": hit[[v.i, k, roundi(o.x), roundi(o.z)]] = true
+		if n % 300 == 0: for v in q.trucks: at[[n / 300, v.i]] = Vector2(v.n.position.x, v.n.position.z)
+	var lies := q.trucks.map(func(v: Rescue.Van) -> Array: return [snappedf(v.n.position.x, 0.1), snappedf(v.n.position.y, 0.1), snappedf(v.n.position.z, 0.1), snappedf(rad_to_deg(v.n.global_basis.y.angle_to(Vector3.UP)), 0.1), snappedf(rad_to_deg(v.n.global_basis.z.angle_to(Vector3(0, 0, -1))), 0.1)])
+	check(BH + "four of them are made with the stage, out of sight, and what they are drawn with is drawn once before the fight begins: nothing of them is built or looked at for the first time in the middle of it", hid == [false, false, false, false] and ready == 6 and c.vans.size() == 4 and q.trucks.map(func(v: Rescue.Van) -> BihoArt.Rig: return v.rig) == c.vans, [hid, ready])
+	check(BH + "they come by the road from far off (%s: when each sets out, how far from your gun), each is at its place to the moment, two at either side of the battery and outside its fence, level and looking out to sea; on the way none leans more than 17 degrees, its wheels go over the ground (99 of 100 within 12 cm of it; one hangs in the air for a moment only as it noses over the top), it is off every pine, rock and post, clear of the wire that leans out over the fence, and never on another's heels" % [first.values()],
+		first.size() == 4 and first.values().all(func(e: Array) -> bool: return e[0] < -15.0 and e[0] > -Rescue.COME + 1.0 and e[1] > 240) and late.size() == 4 and late.max() < 0.02 and tilt.max() < 17.0 and gap[0] > -0.25 and gap[1] < 0.45 and sunk * 100 < trod and wire > 0.5 and hit.is_empty() and near > 9.0 and fast < 45.0 / 3.6 + 0.1
+		and lies.all(func(e: Array) -> bool: return e[3] < 6.0 and e[4] < 14.0) and lies[0][0] < Rescue.SIDES[0] - 3.0 and lies[1][0] < Rescue.SIDES[0] - 3.0 and lies[2][0] > Rescue.SIDES[1] + 3.0 and lies[3][0] > Rescue.SIDES[1] + 3.0, [first, late, tilt, gap, snappedf(100.0 * sunk / trod, 0.01), snappedf(wire, 0.01), hit.keys().slice(0, 12), snappedf(near, 0.1), snappedf(fast, 0.1), lies])
+	# ---- once there, whichever way its turret looks it is clear of the wire that leans out over the fence, and it is solid
+	var most := 0.0; var sa := BihoArt.shade_mesh().surface_get_arrays(0); var vs: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]; var cs: PackedFloat32Array = sa[Mesh.ARRAY_CUSTOM0]; var o0: Vector3 = axis._p[BihoArt.TUR]
+	for up: float in [-5.0, 12.0, 30.0, 47.0]: axis.turn = 0.0; axis.up = up; axis.pod = up; axis.pose(); for i in vs.size(): if int(cs[i]) > 0 and int(cs[i]) < BihoArt.ARM and not int(cs[i]) in [BihoArt.WHIP, BihoArt.WHIP + 1]: var p := axis.g[int(cs[i])] * vs[i]; if p.y < 3.1: most = maxf(most, Vector2(p.x, p.z - o0.z).length())
+	var room := q.trucks.map(func(v: Rescue.Van) -> float: var p := v.n.global_transform * Vector3(0, 2.5, o0.z); return snappedf(minf(absf(p.x - (Rescue.SIDES[0] - 0.42)), absf(p.x - (Rescue.SIDES[1] + 0.42))) - most if p.z > -10.0 and p.z < 30.0 else 9.0, 0.01))
+	var solid := q.trucks.map(func(v: Rescue.Van) -> bool: return Phys.raycast_static(v.at + Vector3(0.6, 14.0, 0.3), Vector3.DOWN, 13.0) and Phys.rh_box in v.boxes)
+	check(BH + "standing, its turret can look any way without touching the fence's wire (its longest part turns %s m round), and a round that meets it is stopped by it" % snappedf(most, 0.01), room.min() > 0.08 and solid == [true, true, true, true] and Phys.colliders.size() == boxes + 8, [most, room, solid, Phys.colliders.size() - boxes])
+	# ---- what they may fire at: not through the battery, its fence, its men, the hill or one another; and out over the sea nearly everything
+	var bad := []; var free := [0, 0, 0, 0]; var all := 0; var things := []      # (each: where, how far round it, up to how high)
+	for g: Mount in c.posts: things.push_back([Vector2(g.at.x, g.at.z), 2.4, 18.2])
+	things.push_back([Vector2(0, 20), 3.6, 24.6])
+	for az in range(0, 360, 6):
+		for el in range(2, 47, 4):
+			var d := Basis.from_euler(Vector3(deg_to_rad(el), deg_to_rad(az), 0)) * Vector3(0, 0, -1); var sea := d.z < -0.25 and el >= 6; all += int(sea)
+			for v in q.trucks:
+				var to := v.at + Vector3(0, 2.4, 0) + d * 700.0; if not q.past(v.i, to): continue
+				free[v.i] += int(sea); var a := v.rig.toward(to); v.rig.turn = a.x; v.rig.up = a.y; v.rig.pod = a.y; v.rig.kick = Vector2.ZERO; v.rig.pose()
+				for side in 2:
+					var o := q.mouth(v.i, side); var e := (to - o).normalized()
+					for s in range(0, 110):
+						var p := o + e * (s * 0.5); var what := ""
+						if p.y < c.lay(p.x, p.z) + 0.1: what = "the ground"
+						for g: Array in things: if Vector2(p.x, p.z).distance_to(g[0]) < float(g[1]) and p.y < float(g[2]): what = "the battery"
+						for x: float in Rescue.SIDES: if absf(p.x - x) < 0.45 and p.z > -6.6 and p.z < 27.2 and p.y < 17.75: what = "the wire"
+						for k in q.trucks: if k.i != v.i: var l := k.n.global_transform.affine_inverse() * p; if absf(l.x) < 1.9 and l.z > -3.8 and l.z < 3.6 and l.y < 4.2: what = "another of them"
+						if what != "": bad.push_back([v.i, what, az, el, side]); break
+	check(BH + "none of them ever fires through the battery, its men, its fence, the hill or another of them, from either of its mouths, whichever way it may; and out over the sea each can reach nearly everything", bad.is_empty() and free.min() > all * 0.8, [bad.slice(0, 8), bad.size(), free, all])
+	# ---- a dozen come in: each takes one nobody else has, turns to it no faster than it can, and fires only when it looks at it
+	q.t = 1.0; for v in q.trucks: v.rig.turn = 0.0; v.rig.up = 6.0; v.tv = 0.0; v.uv = 0.0
+	for i in 12: var f := r.send("dart", 0.0); f.at = Vector3(-260 + i * 46, 60 + (i * 37) % 90, -330 - (i * 53) % 160); f.vel = Vector3(4.0 - (i % 3) * 4.0, 0, 26.0)
+	var shot := 0; var off := 0.0; var twice := 0; var quick := 0.0; var told := r.passed; n = 0; var kills: int = m.game.kills; var downed := func() -> int: return r.list.filter(func(f) -> bool: return not f.live).size()
+	while n < 900 and r.list.any(func(f) -> bool: return f.live):
+		n += 1; var was := q.trucks.map(func(v: Rescue.Van) -> Vector2: return Vector2(v.rig.turn, v.rig.up)); for f in r.list: if f.live: f.at += f.vel * DT
+		q.step(DT); var on := q.trucks.filter(func(v: Rescue.Van) -> bool: return v.on != null).map(func(v: Rescue.Van) -> AirRaid.Flyer: return v.on); for i in on.size(): for j in i: if is_same(on[i], on[j]): twice += 1
+		for v in q.trucks:
+			quick = maxf(quick, maxf(absf(wrapf(v.rig.turn - was[v.i].x, -180.0, 180.0)) / Rescue.TURN, absf(v.rig.up - was[v.i].y) / Rescue.RISE) / DT)
+			if v.on != null and v.hot == 1.0: shot += 1; var o := v.rig.at(BihoArt.GUNS, axis._p[BihoArt.GUNS]); var to: Vector3 = v.on.at + v.on.vel * (o.distance_to(v.on.at) / Rescue.V); off = maxf(off, rad_to_deg(v.rig.aim().angle_to(to - o)))
+	check(BH + "a dozen sent at them at once are down %.0f seconds later: each takes one that no other has, turns to it no faster than it can and fires only while it looks at it; and nobody is paid for those" % (n * DT), not r.list.any(func(f) -> bool: return f.live) and n < 840 and shot > 60 and off < 3.0 and twice == 0 and quick <= 1.001 and r.passed == told and m.game.kills == kills, [n, shot, snappedf(off, 0.01), twice, snappedf(quick, 0.001), downed.call(), m.game.kills - kills])
+	# ---- the same way at any frame rate, for it goes by the clock (and so on every screen in 협동); and what held them lets go
+	q.gone(); var solid_left := Phys.colliders.size() - boxes; var apart := 0.0
+	for fps: float in [30.0, 144.0]:
+		q = Rescue.new(r)
+		for k in range(1, 9):
+			while q.t < -Rescue.COME + k * 5.0 - 1e-4: var dt := minf(1.0 / fps, -Rescue.COME + k * 5.0 - q.t); q.t += dt; q._move(dt)
+			for v in q.trucks: apart = maxf(apart, Vector2(v.n.position.x, v.n.position.z).distance_to(at[[k, v.i]]))
+		q.gone()
+	check(BH + "at 30, 60 and 144 frames a second each is at the same place at the same time, to a centimetre or two; let go of, they are out of sight and nothing solid is left of them", apart < 0.03 and solid_left == 0 and not c.vans.any(func(v: BihoArt.Rig) -> bool: return v.root.visible), [snappedf(apart, 0.0001), solid_left, snappedf(used / 1000.0 / maxi(1, n), 0.001), (Time.get_ticks_usec() - tick) / 1000])
+	for w: Node in warm: w.free()
+	r.rescue = null; _ab_done(m); await get_tree().process_frame
+
+# ---- the closing look: won, the four by the light of the morning, then the result, behind which they go on living
+## where a place is on a screen of 16:9, as this camera sees it (0..1 from its left and from its top; INF: behind it)
+func _bh_on(cam: Camera3D, p: Vector3) -> Vector2:
+	var q := cam.global_transform.affine_inverse() * p; if q.z > -0.1: return Vector2.INF
+	var k := 1.0 / tan(deg_to_rad(cam.fov * 0.5)); return Vector2(0.5 + 0.5 * k * q.x / -q.z * 9.0 / 16.0, 0.5 - 0.5 * k * q.y / -q.z)
+func _bh_end() -> void:
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; seed(3101); var m := _ab_main("easy", "start 30"); var c: Coast = m.world.airbase; var r := _nt_alone(m, NightRaid.LAST); var p: Player = m.player; p.invuln = 1e9
+	var win := func(raid: NightRaid) -> float:
+		raid.relieved(); var s := 0.0
+		while m.state == "playing" and s < 40.0: m.tick(1.0 / 30.0); s += 1.0 / 30.0
+		return s
+	var s0: float = win.call(r); var got := [m.state, m.cut.kind(), snappedf(s0, 0.1), Store.save.cleared.has(30)]; var q: Rescue = r.rescue; var sec := 0.0; var bad := []; var seen := {}; var cam: Camera3D = m.cam; var dim := 9.0; var over := 0; var subs := {}
+	while m.state == "cutscene" and sec < 30.0:
+		var i := int(m.cut.C.i); m._process(1.0 / 30.0); sec += 1.0 / 30.0; if m.state != "cutscene": break
+		i = int(m.cut.C.i); var e := cam.global_position; dim = minf(dim, r.night.day); subs[str(m.cut.C.shots[i].sub)] = true
+		if e.y < c.lay(e.x, e.z) + 0.9 or Phys.box_at(e.x, e.z, 0.5, e.y - 0.5, e.y + 0.5): bad.push_back(["in something", i, e])
+		for v in q.trucks:
+			var l := v.n.global_transform.affine_inverse() * e; if absf(l.x) < 3.4 and absf(l.z) < 5.0: bad.push_back(["too near", i, v.i])
+			var at := _bh_on(cam, v.n.global_transform * Vector3(0, 1.8, 0)); if not v.n.visible or at.x < 0.05 or at.x > 0.95 or at.y < 0.14 or at.y > 0.86 or e.distance_to(v.at) > 45.0: continue
+			if not seen.has([i, v.i]): seen[[i, v.i]] = 0
+			seen[[i, v.i]] += 1
+			for x: float in [-1.7, 1.7]: for z: float in [-3.5, 3.3]: for y: float in [0.2, 1.8]: var o := _bh_on(cam, v.n.global_transform * Vector3(x, y, z)); over += int(o.x < 0.30 and o.y > 0.63)      # (what the film says stands at the bottom left, 0.31 wide and from 0.62 down: none of them behind it)
+	var long := 0.0; for e: Dictionary in Coast.LAST: long += float(e.dur)
+	check(BH + "won, the four are shown by the light of the morning, %.0f seconds long, and then comes the result: in either of its two shots two of them are in the picture all the while, none so near that it fills it, the camera in nothing, and what it says is not written across one of them" % long,
+		got[0] == "cutscene" and got[1] == "tour" and got[3] and got[2] > 11.0 and got[2] < 32.0 and long > 6.0 and long < 11.0 and absf(sec - long) < 0.2 and bad.is_empty() and seen.values().filter(func(k: int) -> bool: return k > 110).size() >= 4 and over == 0 and dim >= Rescue.LATER and subs.size() == 2 and m.state == "gameover", [got, sec, bad.slice(0, 4), seen, over, dim, subs.keys(), m.state])
+	# ---- behind the result sheet
+	var was := q.trucks.map(func(v: Rescue.Van) -> Array: return [v.rig.radar, v.rig.turn]); var jets := q.jets.size()
+	for i in 20 * 40: m._process(1.0 / 20.0)
+	var now := q.trucks.map(func(v: Rescue.Van) -> Array: return [v.rig.radar, v.rig.turn, v.n.visible]); var moved := range(4).all(func(i: int) -> bool: return now[i][0] != was[i][0] and absf(now[i][1] - was[i][1]) > 0.01 and now[i][2])
+	check(BH + "behind the result sheet they go on: their radars go round, their guns look about over the sea, it grows light and no lighter than morning", m.state == "gameover" and moved and absf(r.night.day - Rescue.MORNING) < 0.001 and jets == 4, [m.state, was, now, r.night.day, jets])
+	# ---- it is skipped as every scene is; and what is lost has none
+	m.command("start 30"); _ab_in(m); c = m.world.airbase; r = _nt_alone(m, NightRaid.LAST); p.invuln = 1e9; win.call(r); var skip := [m.state]; m.cut.skip(); skip.push_back(m.state); m.command("start 30"); _ab_in(m); c = m.world.airbase; r = _nt_alone(m, 100.0); m._on_result("lose"); skip.push_back(m.state)
+	check(BH + "a press skips it, straight to the result; and a night that is lost ends without it", skip == ["cutscene", "gameover", "gameover"], skip)
+	_ab_done(m); await get_tree().process_frame; reset_test_state()
+
 func _grades() -> void:
 	reset_test_state(); var was := [Gfx.step, Gfx.light_pics, World.shadow_map_size, Gfx.fplus, Finest.on]; var RS := RenderingServer
 	# ---- the light shapes: each the whole one without its finest grades, not a point of it moved
@@ -28996,7 +29268,7 @@ func _co_dark(M: CoMain, gm: Game) -> void:
 		var c := _co_crew(M, 2, Store.ST_FINAL2, host); gm.begin(Store.ST_FINAL2); var w: NoWire = Coop.wire; var r: NightRaid = gm.world.airbase.raid; var o: CrewNight = c.own; c.live = true; r.wt = NightRaid.LAST; r.relieved(); var f: AirRaid.Flyer; var l := []
 		if host: f = r.send("dart", 0.0); f.at = Vector3(30, 110, -420); f.vel = Vector3(0, 0, 0.01); what = o._what(f, 0).slice(1); here.call(r, 3.0); l = [f.live, r.downed.duplicate()]
 		else:
-			o.word(0, "new", what); f = o.of(int(what[0])); here.call(r, 2.0); l = [[f.live, r.rescue.trucks.any(func(q: Dictionary) -> bool: return q.on != null)]]
+			o.word(0, "new", what); f = o.of(int(what[0])); here.call(r, 2.0); l = [[f.live, r.rescue.trucks.any(func(q: Rescue.Van) -> bool: return q.on != null)]]
 			o.word(0, "aim", [2, f.id]); here.call(r, 2.0); l.push_back([f.live, is_same(r.rescue.trucks[2].on, f)]); o.word(1, "swat", [f.id]); l.push_back(f.live); o.word(0, "swat", [f.id]); l.append_array([f.live, r.downed.duplicate()])
 		Coop._flush(); got[host] = [l, w.letters().filter(func(q: Array) -> bool: return q[1][0] == Crew.OWN and q[1][1] in ["aim", "swat"]).map(func(q: Array) -> Array: return q[1].slice(1))]; c.end()
 	check(CO + "최종장2's relief: what each 비호 fires at and what it brings down is said by one copy, the host's; another's own bring nothing down by themselves, fire at what they are told to, and it falls there too when that is told (by the host, nobody else)", got[true][0] == [false, {"dart": 1}] and got[true][1].size() == 2 and got[true][1][0][0] == "aim" and got[true][1][0][2] == what[0] and got[true][1][1] == ["swat", what[0]] and got[false] == [[[true, false], [true, true], true, false, {"dart": 1}], []], [got, what.slice(0, 2)])

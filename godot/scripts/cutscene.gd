@@ -426,7 +426,8 @@ func _tour(_dt: float, t: float) -> void:
 		if int(C.i) >= 0: set_fade(0.7, 0.0); _sub(str(s.get("sub", "")))
 		C.i = i
 	var k := ease_(clampf((t - t0) / float(s.dur), 0, 1))
-	_look_from((s.from0 as Vector3).lerp(s.from1, k), (s.at0 as Vector3).lerp(s.at1, k))
+	_look_from((s.from0 as Vector3).lerp(s.from1, k), (s.at0 as Vector3).lerp(s.at1, k)); if s.has("fov"): cam.fov = lerpf(s.fov[0], s.fov[1], k)
+	if world.airbase != null: world.airbase.idle(_dt)   # (최종장2's closing look: the four standing there, the morning coming, (다음 버전))
 	if world.rampart != null: world.rampart.horde.sway(_dt, cam.global_transform)   # (2-1: those who wait, seen from where the camera is)
 	if world.ruins != null: world.ruins.scene(_dt, cam.global_transform)   # (2-2: the storm, the heap of them breathing)
 	if t >= C.dur: finish()

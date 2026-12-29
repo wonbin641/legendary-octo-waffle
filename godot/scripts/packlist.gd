@@ -13,8 +13,8 @@ extends RefCounted
 ## paratroopers of the fight on foot that 최종장2 was from 1.110.0 to 1.119.0 (Store.ST_FIELD)
 const KEPT := ["art/field/*", "art/troops/para*"]
 const ALL := {
-	# 최종장1 and 최종장2: some fifty-seven megabytes of models, pictures, sounds and songs
-	"final": {"st": [25, 30], "own": ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "art/coast/*", "art/troops/airman*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "sounds/f3_*", "music/f1_*", "music/f3_*"],
+	# 최종장1 and 최종장2: some sixty-one megabytes of models, pictures, sounds and songs
+	"final": {"st": [25, 30], "own": ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/biho/*", "art/airbase/*", "art/coast/*", "art/troops/airman*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "sounds/f3_*", "music/f1_*", "music/f3_*"],
 		"probe": "art/vulcan/vulcan_low.res", "name": ["최종장", "최종장을"]},
 	# 8 and 8-1 (C-39): the man on the throne and his two statues, the war's sounds and songs. 8-2 has nothing of it, and the two hundred's stories
 	# (data/) stay with the game, for the roster opens from the main menu

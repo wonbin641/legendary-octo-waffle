@@ -4,6 +4,7 @@ extends Node
 ## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (no gun drawn, nor the men at them) --time
 ## --stage=30: 최종장2's coast at night (Coast, (다음 버전)), with --flares=x,y,z,power,age;… hung over it and --tide=<s> (its clock), --day=0..1, --lit=x,y,z,power;… (what else burns), --raider=x,y,z,yaw,bank,power;… (the enemy's jet, RaiderArt)
+## --relief=<s>: ...and the four 비호 on their way or there, at so many seconds from the fifth minute (--turn= --up= --at=x,z;…)
 ## --stage=26: the base to be walked instead, which no stage has now (Field, Store.ST_FIELD).  --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
 ## --tarps (the guns not bought yet under their tarpaulins, also with --nogun)  --pulled=0..1 (how far these have been pulled off)
 const VIEWS := {
@@ -45,6 +46,7 @@ func _go() -> void:
 		ab.night.tide = float(args.get("tide", "40")); ab.night.day = float(args.get("day", "0"))
 		for q: String in (args.get("flares", "") as String).split(";", false): var v := q.split_floats(","); ab.night.pop(Vector3(v[0], v[1], v[2]), v[3] if v.size() > 3 else 1.0, v[4] if v.size() > 4 else 8.0)
 		for q: String in (args.get("raider", "") as String).split(";", false): var v := q.split_floats(","); var r := RaiderArt.make(ab.G, Transform3D(Basis(Vector3.UP, deg_to_rad(v[3])) * Basis(Vector3.BACK, deg_to_rad(v[4] if v.size() > 4 else 0.0)), Vector3(v[0], v[1], v[2]))); r.power = v[5] if v.size() > 5 else 0.8; r.pose(); NightRaid._aloft(r.root)
+	if args.has("relief") and ab is Coast: _relief(ab as Coast)
 	var cam: Camera3D = main.cam; cam.far = 3000.0; var list: Array = []
 	if args.has("cam"): list.push_back(["cam", Array((args.cam as String).split_floats(","))])
 	for q: String in (args.get("spots", "") as String).split(";", false): var w := q.split(":"); list.push_back([w[0], Array(w[1].split_floats(","))])
@@ -112,6 +114,14 @@ func _parade(ab: Airbase, S: Dictionary) -> void:
 	for c: Color in [Color(0, 0.6, 0, 1), Color(0, 0.8, 1, 1), Color(0, 2.4, 1, 1), Color(0, 0, 2, 1), Color(0, 0, 3, 0.5)]: one.call(RaidArt.man(), true, false, Transform3D(Basis(Vector3.UP, 0.5), Vector3(x, 60, -20)), c); x += 1.9
 	one.call(RaidArt.canopy(), false, true, Transform3D(Basis.IDENTITY, Vector3(-4, 60, -20)), Color(0, 0, 0, 1))
 func _quad() -> QuadMesh: var q := QuadMesh.new(); q.size = Vector2(2, 2); return q
+## the four 비호 where they are at that second (--relief=<s from the fifth minute>, + after it; --turn=, --up=: where they look, --at=x,z;x,z;…: put there instead)
+func _relief(c: Coast) -> void:
+	var at := (args.get("at", "") as String).split(";", false); var rigs := c.relief()
+	for i in rigs.size():
+		var r := rigs[i]; c.dress(r, Color(0.022, 0.020, 0.016).lerp(Color(0.075, 0.072, 0.058), c.night.day), c.night.day); r.turn = float(args.get("turn", "0")); r.up = float(args.get("up", "14")); r.pod = r.up; r.radar = 40.0 + 70.0 * i; r.root.visible = true; r.dress("lamps", 1.0 - c.night.day)
+		if i < at.size(): var v := at[i].split_floats(","); r.root.transform = BihoDrive.new(r, [[v[0], v[1] + 1.0], [v[0], v[1]]], c.lay).lie(1.0)
+		else: BihoDrive.new(r, Rescue.WAYS[i], c.lay).step(float(Rescue.THERE[i]) - float(args.relief), 0.0)
+		r.pose()
 
 ## the film played through as the game plays it (thirty steps a second), its picture kept at the seconds asked for
 func _film(out: String) -> void:

@@ -486,5 +486,7 @@ func update(dt: float) -> void:
 ## the fight held still (you have fallen; the continue screen): what burns goes on burning
 func idle(dt: float) -> void:
 	t += dt; boom.step(dt); if raid != null: raid.voice.come(dt)
+## what is shown once more after it is won, before the result sheet (최종장2: Coast), as Cut.start_tour takes it
+func last_look() -> Array: return []
 ## out of the fight: its loops quiet (Main._set_state)
 func hush() -> void: if raid != null: raid.voice.hush()

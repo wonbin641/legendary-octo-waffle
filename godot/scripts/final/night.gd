@@ -37,7 +37,7 @@ var flares: Array[Flare] = []
 var sparks: Array = []                 # what flashes and is over: [at, colour, its age, its life]
 var fires := {}                        # what burns on as long as it is told each step (burn): key -> [at, colour, told in this step]
 var tide := 0.0                        # the clock of the sea, the clouds and the snow: it stands while the fight does
-var day := 0.0; var much := 0.8        # the first light (0..1); how much it snows
+var day := 0.0; var much := 0.8        # the first light (0..1, and on to 2: the morning after it); how much it snows
 var list: Array = []                   # this step's lights, the first the shadows' own: [at, colour, how bright at the guns, who]
 var most := CoastArt.MOST
 var at_guns := Vector3(0, 17, 0)       # where "at the guns" is
@@ -112,8 +112,8 @@ func _tell(dt: float) -> void:
 	var n := at.size(); glow = far * GLOW
 	while at.size() < CoastArt.MOST: at.push_back(Vector3(0, -1e4, 0)); col.push_back(Vector3.ZERO)
 	var there := maxf(sum.x, maxf(sum.y, sum.z)); used = move_toward(used, clampf(1.0 - there / DARK_AT, 0.0, 1.0), dt / (DARK_T if there < DARK_AT * (1.0 - used) else LIT_T))
-	var dawn := Vector3(0.185, 0.215, 0.275) * day; up = SKY * lerpf(1.0, DARK * wide, used) * (1.0 - day) + dawn + glow
-	CoastArt.tell("l_at", at); CoastArt.tell("l_col", col); CoastArt.tell("l_n", n); CoastArt.tell("sky_now", up); CoastArt.tell("lamp_now", LAMP * (1.0 - 0.8 * day)); CoastArt.tell("back_now", sum); CoastArt.tell("tide", tide); CoastArt.tell("day", day); CoastArt.tell("much", much)
+	var dawn := Vector3(0.185, 0.215, 0.275) * day; up = SKY * lerpf(1.0, DARK * wide, used) * maxf(0.0, 1.0 - day) + dawn + glow
+	CoastArt.tell("l_at", at); CoastArt.tell("l_col", col); CoastArt.tell("l_n", n); CoastArt.tell("sky_now", up); CoastArt.tell("lamp_now", LAMP * maxf(0.0, 1.0 - 0.8 * day)); CoastArt.tell("back_now", sum); CoastArt.tell("tide", tide); CoastArt.tell("day", day); CoastArt.tell("much", much)
 	CoastArt.tell("dawn_now", Vector3(0.42, 0.17, 0.06) * day)
 	coast.boom.lights(at, col, n, up)
 	# the stage's own lamps, for the guns, the men and what is in your hand

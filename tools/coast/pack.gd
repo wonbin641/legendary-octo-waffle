@@ -17,7 +17,7 @@ func _init() -> void:
 		var fl := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT      # (numbers of 24 bits, taken apart in the shader: of four bytes the Compatibility renderer hands it the first alone)
 		if nm.begins_with("land_") or nm.begins_with("prop_") or nm.begins_with("plant_"): a[Mesh.ARRAY_CUSTOM0] = null; a[Mesh.ARRAY_CUSTOM1] = null; fl = 0
 		var im := ImporterMesh.new(); var m := ArrayMesh.new()
-		if said.has(nm + "_far"): rock = a; e.erase("n"); e.erase("ni"); kept.push_back(e); e.file = nm.to_lower(); continue
+		if nm.begins_with("prop_") and said.has(nm + "_far"): rock = a; e.erase("n"); e.erase("ni"); kept.push_back(e); e.file = nm.to_lower(); continue
 		if nm.begins_with("prop_") and nm.ends_with("_far"):      # (a rock's plainer shape for further off, made of the same source: the two in one mesh, the game shows the one that will do)
 			var n0 := (rock[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var ix := PackedInt32Array(); nm = nm.trim_suffix("_far")
 			for i in (a[Mesh.ARRAY_INDEX] as PackedInt32Array): ix.push_back(i + n0)
