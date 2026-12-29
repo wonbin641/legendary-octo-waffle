@@ -8,6 +8,7 @@ from scipy.spatial import cKDTree
 from place import *
 cv2.setNumThreads(0); K, GROUND = 25.5, .8712; FILM = lambda n: W + '../vid/%s.mp4' % n
 LEGS = [0, 1, 2, 26, 27, 28, 50, 51, 52]   # (hips, back; thigh, shin, foot of each side: the toes go with the foot)
+ARMS = [1, 2, 3, 6, 7, 8, 30, 31, 32]   # (back, neck; collar, upper arm, forearm of each side)
 def dark(a, hems=None):
     """the suit: without colour and darker than the ground behind it (the pale tapes and what is blurred too; by the shoes only what is black), in one piece with what stands on the ground"""
     g = a.astype(np.int32); mx, mn = g.max(2), g.min(2); lim = np.full(mx.shape, 168)
@@ -31,12 +32,15 @@ class Outline:
         s.lain = {}; s.g = [D['%s:%d' % (film, i)] for i in range(F)]; M = s.M = PD.Model(lv, (0, 1, 4)); mix = np.zeros(62); s.kind = M.kind; s.suit = M.surf == 4; low = M.V[:, 1] / K < 1.30; keep = low[M.F].all(1); s.Fa = M.F[keep][:, ::-1]; s.of = np.full(len(s.Fa), 2, np.uint8); k = s.kind[s.Fa]; cl = s.suit[s.Fa].all(1); s.of[cl & (k <= 9).all(1)] = 1; s.of[cl & (k >= 10).all(1)] = 3   # (1 the suit, 2 skin, 3 socks and shoes)
         s.tape = np.flatnonzero(s.suit & ((s.kind == 8) | (s.kind == 9)) & (M.V[:, 1] / K < 1.22)); s.shift = []
         for g in s.g: m = np.zeros(62); L = g['looks']; m[:8] = L[:8]; m[8:52] = g['f'][:44]; m[52:60] = L[8:16]; m[60:62] = M.raised(g); s.shift.append(m)
-        Bm = np.zeros((77, len(LEGS))); at = {b: i for i, b in enumerate(LEGS)}
-        for b in LEGS: Bm[b, at[b]] = 1
-        for t_, f_ in ((29, 28), (53, 52)): Bm[t_, at[f_]] = 1
+        s.share(LEGS, ((29, 28), (53, 52)))
+    def share(s, bones, more=()):
+        """how much of each point goes with each of these bones"""
+        M, S = s.M, s.S; s.bones = bones; Bm = np.zeros((77, len(bones))); at = {b: i for i, b in enumerate(bones)}
+        for b in bones: Bm[b, at[b]] = 1
+        for t_, f_ in more: Bm[t_, at[f_]] = 1
         for h, a, c, sw, tw in S.BETW:
             if int(c) in at and int(a) in at: Bm[int(h), at[int(c)]] = sw; Bm[int(h), at[int(a)]] = 1 - sw
-        s.Bm = Bm; W7 = np.zeros((len(M.V), 77)); np.put_along_axis(W7, M.b, M.w, 1); w = W7 @ Bm; s.w = w / np.maximum(w.sum(1, keepdims=True), 1e-9); s.mine = w.sum(1) > .9; s.rest = S.REST[LEGS] / K
+        s.Bm = Bm; W7 = np.zeros((len(M.V), 77)); np.put_along_axis(W7, M.b, M.w, 1); w = W7 @ Bm; s.w = w / np.maximum(w.sum(1, keepdims=True), 1e-9); s.mine = w.sum(1) > .9; s.rest = S.REST[bones] / K
     def read(s):
         """the film's own side"""
         p = W + 'outline_%s.pkl' % s.film
@@ -73,10 +77,36 @@ class Outline:
                 R.append((f[j[k]], w[j[k]], a[k], an[k]) if turn else (f[k], w[k], b[j[k]], bn[j[k]]))
             nout = sum(len(r[0]) for r in R); tq = q[s.tape]; ty, tx = np.clip(tq[:, 1].round().astype(int), 0, 1279), np.clip(tq[:, 0].round().astype(int), 0, 719); eye = np.array([0, cam[2], cam[3]]); see = (tq[:, 2] < zb[ty, tx] + .006) & (tq[:, 1] > top) & (((eye - A[s.tape]) * N[s.tape]).sum(1) > .35 * np.linalg.norm(eye - A[s.tape], axis=1)); k = np.flatnonzero(see)
             if len(k) and len(t) > 20: dd, j = cKDTree(t).query(tq[k, :2]); g = dd < reach * .6; k, j = k[g], j[g]; f_ = np.repeat(s.tape[k][:, None], 3, 1); R.append((f_, np.tile([1., 0, 0], (len(k), 1)), t[j], tn[j]))
-            f, w, to, n = (np.concatenate([r[c] for r in R]) for c in range(4)); g = s.mine[f].all(1); kind = np.arange(len(f)) >= nout; f, w, to, n, kind = f[g], w[g], to[g], n[g], kind[g]; vs = np.einsum('nk,nkj->nj', w, v[f]); ws = np.einsum('nk,nkj->nj', w, s.w[f]); at = np.einsum('nk,nkj->nj', w, A[f]); Lb = np.stack([G57[b][i] for b in LEGS]); Pb = np.stack([P57[b][i] for b in LEGS]); lin = np.einsum('nb,nbj->nj', ws, np.einsum('bij,nbj->nbi', Lb, vs[:, None] - s.rest[None]) + Pb); wt = np.where(kind, .6 / max(kind.sum(), 60), 1. / max((~kind).sum(), 120)); o.append((np.full(len(f), i), vs, ws, at - lin, to, n, wt))
+            f, w, to, n = (np.concatenate([r[c] for r in R]) for c in range(4)); g = s.mine[f].all(1); kind = np.arange(len(f)) >= nout; f, w, to, n, kind = f[g], w[g], to[g], n[g], kind[g]; vs = np.einsum('nk,nkj->nj', w, v[f]); ws = np.einsum('nk,nkj->nj', w, s.w[f]); at = np.einsum('nk,nkj->nj', w, A[f]); lin = s.rigid(G57, P57, i, vs, ws); wt = np.where(kind, .6 / max(kind.sum(), 60), 1. / max((~kind).sum(), 120)); o.append((np.full(len(f), i), vs, ws, at - lin, to, n, wt))
         return o, mask
+    def rigid(s, G57, P57, i, vs, ws): Lb = np.stack([G57[b][i] for b in s.bones]); Pb = np.stack([P57[b][i] for b in s.bones]); return np.einsum('nb,nbj->nj', ws, np.einsum('bij,nbj->nbi', Lb, vs[:, None] - s.rest[None]) + Pb)
     def film_mask(s):
         cap = cv2.VideoCapture(FILM(s.film)); c = np.load(W + 'hems_%s.npz' % s.film)['c']; return [dark(cap.read()[1], c[i]) for i in range(s.F)]
+class Upper(Outline):
+    """her shoulders and arms the same way (out of an Outline of the same film): the rim of her bare skin against the grey behind her and against the suit"""
+    def __init__(s, ou):
+        s.__dict__.update({k: ou.__dict__[k] for k in ('film', 'S', 'full', 'd', 'F', 'lain', 'M', 'kind', 'suit', 'Fa', 'of', 'shift')}); s.share(ARMS); s.low = s.M.V[:, 1] / K < 1.27; s.read()
+    def read(s):
+        p = W + 'outline_arms_%s.pkl' % s.film
+        if os.path.exists(p): s.see = pickle.load(open(p, 'rb')); return
+        cap = cv2.VideoCapture(FILM(s.film)); s.see = []
+        for i in range(s.F):
+            a = cap.read()[1].astype(np.int32); m = ((a[..., 2] - a[..., 0] > 26) & (a[..., 2] > 92)).astype(np.uint8); m = cv2.medianBlur(m, 5); n, l, c, _ = cv2.connectedComponentsWithStats(m); m = np.isin(l, [k for k in range(1, n) if c[k, 4] > 400]); q, d = rim(m); o = lambda t: a[tuple(np.clip((q + d * t).round().astype(int), 0, [719, 1279]).T[::-1])]; out, in_ = o(5), o(-4); grey = (out.min(1) > 112) & (np.abs(out[:, 2] - out[:, 0]) < 22); black = out.max(1) < 84; k = (grey | black) & (in_[:, 2] - in_[:, 0] > 26); x = s.d[i]
+            if 'face' in x: f = np.array(x['face'])[:, :2]; k &= q[:, 1] > f[152, 1] + 9   # (nothing of her face: below her chin)
+            s.see.append((q[k], d[k]))
+        pickle.dump(s.see, open(p, 'wb'))
+    def _meet(s, frames):
+        G, P, G57, P57, cam, reach = s.job; o = []
+        for i in frames:
+            (A, N), v = s.body(G, P, i); A = A / K; q = s.lens(A, cam); tid, zb, bc = RA.raster(q, s.Fa, 720, 1280); of = np.where(tid >= 0, s.of[tid], 0); e, en = s.see[i]; m, mn = rim(of == 2); x, y = m[:, 0].astype(int), m[:, 1].astype(int); a_ = np.clip((m + mn * 4).round().astype(int), 0, [719, 1279]); ok = of[a_[:, 1], a_[:, 0]] < 2; m, mn, x, y = m[ok], mn[ok], x[ok], y[ok]; f = s.Fa[tid[y, x]]; w = np.c_[bc[y, x], 1 - bc[y, x].sum(1)]; R = []; L_ = 26.
+            for a, an, b, bn, turn in ((m, mn, e, en, False), (e, en, m, mn, True)):
+                if len(b) < 5 or len(a) < 5: continue
+                dd, j = cKDTree(np.c_[b, bn * L_]).query(np.c_[a, an * L_], distance_upper_bound=reach * 1.3); g = np.isfinite(dd); g[g] &= ((an[g] * bn[j[g]]).sum(1) > .8) & (np.linalg.norm(a[g] - b[j[g]], axis=1) < reach); k = np.flatnonzero(g)[::2]; R.append((f[j[k]], w[j[k]], a[k], an[k]) if turn else (f[k], w[k], b[j[k]], bn[j[k]]))
+            if not R: continue
+            f, w, to, n = (np.concatenate([r[c] for r in R]) for c in range(4)); g = s.mine[f].all(1) & s.low[f].all(1); f, w, to, n = f[g], w[g], to[g], n[g]
+            if not len(f): continue
+            vs = np.einsum('nk,nkj->nj', w, v[f]); ws = np.einsum('nk,nkj->nj', w, s.w[f]); at = np.einsum('nk,nkj->nj', w, A[f]); o.append((np.full(len(f), i), vs, ws, at - s.rigid(G57, P57, i, vs, ws), to, n, np.full(len(f), 1. / max(len(f), 200))))
+        return o, []
 import ras as RA
 OF = [None]
 def _met(k): return OF[0]._meet(k)

@@ -156,19 +156,39 @@ def runs(on, least=5):
             i = j + 1
         else: i += 1
     return o
+SOLE = {'h': (M.HEEL, .010), 'b': (M.BALL, .020)}   # (her heel and the ball of her foot are round: they roll on the ground about a place so far above it (WifeBones.HEEL, BALL))
+def sole(k, s, R):
+    """from her ankle to the lowest place of her heel or the ball of her foot, her foot turned so"""
+    r, up = SOLE[k]; return np.einsum('fab,b->fa', R, M.mir(r + np.array([0, up, 0]), s) - RR[FT[s]]) - np.array([0, up, 0])
+def bridged(on, at, F, say=''):
+    """somebody who does not leap has always a foot on the ground. Where for a moment neither is told to stand (the finder's feet wander as she turns on one of them): the place that hardly moves meanwhile is stood on; and where both feet do move, the one that stood
+    stays until the middle of it, and the other has taken its next place just before. on: (foot, heel or ball) -> runs of frames; at: where those places are"""
+    up = np.ones(F, bool); join = lambda k, a, b: on.__setitem__(k, sorted([r for r in on[k] if r[1] < a - 1 or r[0] > b + 1] + [(min([a] + [r[0] for r in on[k] if a - 1 <= r[1] <= b + 1]), max([b] + [r[1] for r in on[k] if a - 1 <= r[0] <= b + 1]))]))
+    for rs in on.values():
+        for a, b in rs: up[a:b + 1] = False
+    for a, b in runs(up, 1):
+        if a == 0 or b == F - 1: continue
+        go = {k: np.linalg.norm(at[k][b + 1] - at[k][a - 1]) for k in at if at[k][a:b + 1, 1].mean() < .012}; k = min(go, key=go.get, default=None); was = max((r[1], k_) for k_, rs in on.items() for r in rs if r[1] < a)[1]; nxt = min(((r[0], k_) for k_, rs in on.items() for r in rs if b < r[0] < b + 5 and k_[0] != was[0]), default=None)
+        if k is not None and go[k] < (.050 if nxt else .100): join(k, a, b); print(say, 'neither foot told to stand', (a, b), 'on', k, 'which moves %.0f mm' % (go[k] * 1e3)); continue
+        if nxt is None: print(say, 'nothing to stand on', (a, b)); continue
+        nxt = nxt[1]; h = (a + b + 1) // 2; print(say, 'neither foot told to stand', (a, b), 'from', was, 'to', nxt, 'at', h)
+        i = next(i for i, r in enumerate(on[was]) if r[1] == max(q[1] for q in on[was] if q[1] < a)); on[was][i] = (on[was][i][0], h + 1); i = next(i for i, r in enumerate(on[nxt]) if r[0] > b); on[nxt][i] = (h, on[nxt][i][1])
+    return on
 def feet(G, P, say=''):
     """what the film itself drifts (its lens slowly coming nearer) out of all of her; then each foot held where it stands. Returns the ankles' places and turns, how all of her is moved, and where each foot stands"""
     F = len(P[0]); q = {}; sp = {}
     for s in (0, 1):
-        for k, r in (('h', M.HEEL), ('b', M.BALL)): q[s, k] = P[FT[s]] + np.einsum('fab,b->fa', G[FT[s]], M.mir(r, s) - RR[FT[s]])
+        for k in 'hb': q[s, k] = P[FT[s]] + sole(k, s, G[FT[s]])
     keys = list(q); v = np.stack([np.gradient(gf(q[k], 1.2, axis=0), axis=0) for k in keys], 1) * [1, 0, 1]; h = np.stack([q[k][:, 1] for k in keys], 1); sp = np.linalg.norm(v, axis=2) * 24; w = np.exp(-(sp / .10) ** 2) * SM(.022, .008, h) + 1e-6; w = w ** 2; drift = (v * w[..., None]).sum(1) / w.sum(1, keepdims=True); sure = SM(.0002, .05, w.sum(1)); drift = gf(drift * sure[:, None], 2., axis=0); O = -np.cumsum(drift, axis=0); O -= O[0]; print(say, 'the film drifts (cm)', np.round(O[::24] * -100, 1)[:, [0, 2]].tolist())
-    A = {s: P[FT[s]] + O for s in (0, 1)}; R_ = {s: G[FT[s]].copy() for s in (0, 1)}; stands = {0: [], 1: []}
+    A = {s: P[FT[s]] + O for s in (0, 1)}; R_ = {s: G[FT[s]].copy() for s in (0, 1)}; stands = {0: [], 1: []}; at = {k: q[k] + O for k in keys}; down = {}
+    for k in keys: spd = np.linalg.norm(np.gradient(gf(at[k], 1.2, axis=0), axis=0) * [1, 0, 1], axis=1) * 24; down[k] = runs(binary_closing(np.pad((spd < .13) & (at[k][:, 1] < (.020 if k[1] == 'h' else .016)), 3, mode='edge'), np.ones(4))[3:-3])
+    down = bridged(down, at, F, say)
     for s in (0, 1):
-        pts = {k: q[s, k] + O for k in 'hb'}; spd = {k: np.linalg.norm(np.gradient(gf(pts[k], 1.2, axis=0), axis=0) * [1, 0, 1], axis=1) * 24 for k in 'hb'}; W_ = {}; Lk = {}
+        pts = {k: at[s, k] for k in 'hb'}; W_ = {}; Lk = {}
         for k in 'hb':
-            on = (spd[k] < .13) & (pts[k][:, 1] < (.020 if k == 'h' else .016)); on = binary_closing(np.pad(on, 3, mode='edge'), np.ones(4))[3:-3]; rs = runs(on); w_ = np.zeros(F); L_ = np.zeros((F, 3)); wl = np.zeros(F) + 1e-9
+            rs = down[s, k]; w_ = np.zeros(F); L_ = np.zeros((F, 3)); wl = np.zeros(F) + 1e-9
             for a, b in rs:
-                e = np.zeros(F); e[a:b + 1] = 1; e = np.clip(gf(e, 1.3), 0, 1); e = SM(.12, .80, e)
+                e = np.zeros(F); e[max(a - 1, 0):b + 2] = 1; e = np.clip(gf(e, 1.3), 0, 1); e = SM(.12, .80, e)   # (it is where it will stand as it comes down, and still there as it leaves)
                 if a == 0: e[:b - 2] = np.maximum(e[:b - 2], 1. * (np.arange(b - 2) < b - 4))
                 if b == F - 1: e[a + 4:] = 1
                 c = np.median(pts[k][a:b + 1], 0); c[1] = 0.; L_ += e[:, None] * c; wl += e; w_ = np.maximum(w_, e); stands[s].append((k, a, b, np.round(c, 3).tolist()))
@@ -176,9 +196,9 @@ def feet(G, P, say=''):
         flat = np.minimum(W_['h'], W_['b'])
         # flat on the ground: turned as the two places say; else as the film has it
         yaw = np.unwrap(np.arctan2(R_[s][:, 0, 2], R_[s][:, 2, 2])); dv = Lk['b'] - Lk['h']; r0 = M.mir(M.BALL - M.HEEL, s); y0 = np.arctan2(r0[0], r0[2]); yl = np.arctan2(dv[:, 0], dv[:, 2]) - y0; yl = yaw + (yl - yaw + np.pi) % (2 * np.pi) - np.pi; tilt = Ro.from_matrix(np.einsum('fba,fbc->fac', Ro.from_rotvec(np.c_[0 * yaw, yaw, 0 * yaw]).as_matrix(), R_[s])).as_rotvec(); yn = yaw + (yl - yaw) * flat; tilt = tilt * (1 - flat)[:, None]; tilt[:, 2] *= 1 - .7 * W_['b']; R2 = Ro.from_rotvec(np.c_[0 * yn, yn, 0 * yn]).as_matrix() @ Ro.from_rotvec(tilt).as_matrix()
-        off = {k: np.einsum('fab,b->fa', R2, M.mir(r, s) - RR[FT[s]]) for k, r in (('h', M.HEEL), ('b', M.BALL))}; now = {k: A[s] + off[k] for k in 'hb'}; wb, wh = W_['b'], W_['h'] * (1 - W_['b']); tot = np.maximum(wb + wh, 1e-9); d = (wb[:, None] * (Lk['b'] - now['b']) + wh[:, None] * (Lk['h'] - now['h'])) / tot[:, None] * np.minimum(wb + wh, 1)[:, None]; A2 = A[s] + d
-        lowest = np.minimum((A2 + off['h'])[:, 1], (A2 + off['b'])[:, 1]); A2[:, 1] += gf(np.maximum(-lowest, 0), .8)
-        go = np.minimum(*[np.linalg.norm(np.gradient(gf(A2 + off[k], .8, axis=0), axis=0)[:, [0, 2]], axis=1) * 24 for k in 'hb']); up = .015 * SM(.10, .60, go) * (1 - np.maximum(W_['h'], W_['b'])); lowest = np.minimum((A2 + off['h'])[:, 1], (A2 + off['b'])[:, 1]); A2[:, 1] += gf(np.maximum(up - lowest, 0), .9)   # (a foot that goes from one place to another clears the ground: the finder's are a finger's breadth out, and it brushed along it)
+        off = {k: sole(k, s, R2) for k in 'hb'}; now = {k: A[s] + off[k] for k in 'hb'}; wb, wh = W_['b'], W_['h'] * (1 - W_['b']); tot = np.maximum(wb + wh, 1e-9); d = (wb[:, None] * (Lk['b'] - now['b']) + wh[:, None] * (Lk['h'] - now['h'])) / tot[:, None] * np.minimum(wb + wh, 1)[:, None]; A2 = A[s] + d
+        go = np.minimum(*[np.linalg.norm(np.gradient(gf(A2 + off[k], .8, axis=0), axis=0)[:, [0, 2]], axis=1) * 24 for k in 'hb']); up = .011 * SM(.06, .50, go)
+        for _ in range(4): lowest = np.minimum((A2 + off['h'])[:, 1], (A2 + off['b'])[:, 1]); A2[:, 1] += gf(np.maximum(up - lowest, 0), .8)   # (a foot that goes from one place to another clears the ground: the finder's are a finger's breadth out, and it brushed along it)
         A[s], R_[s] = A2, R2; res = {k: A2 + off[k] for k in 'hb'}
         for k in 'hb': sp_ = np.linalg.norm(np.diff(res[k][:, [0, 2]], axis=0), axis=1) * 1e3; on = np.minimum(W_[k][1:], W_[k][:-1]) > .98; print(say, 'LR'[s], k, 'stands', [(a, b) for kk, a, b, _ in stands[s] if kk == k], 'slides mm a frame', np.round(sp_[on].max(), 2) if on.any() else '-', 'moved from the film mm (median, most)', np.round(np.percentile(np.linalg.norm(d, axis=1) * 1e3, [50, 100]), 1).tolist() if k == 'b' else '')
     return A, R_, O, stands

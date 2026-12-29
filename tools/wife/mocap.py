@@ -5,13 +5,14 @@ import warnings; warnings.filterwarnings('ignore')
 import sys, re, os, pickle, time, numpy as np, torch
 from scipy.ndimage import gaussian_filter1d, median_filter
 from place import *
-K = 25.5; torch.set_num_threads(2); D = torch.float32; T_ = lambda a: torch.as_tensor(np.asarray(a), dtype=D)
+K = 25.5; DOWN = .12; torch.set_num_threads(2); D = torch.float32; T_ = lambda a: torch.as_tensor(np.asarray(a), dtype=D)
 PAR = [-1, 0, 1, 2, 3, 4, 2, 6, 7, 8, 8, 10, 11, 12, 10, 14, 15, 10, 17, 18, 10, 20, 21, 10, 23, 24, 0, 26, 27, 28, 2, 30, 31, 32, 32, 34, 35, 36, 34, 38, 39, 34, 41, 42, 34, 44, 45, 34, 47, 48, 0, 50, 51, 52, 5, 5, 5]
 _s = open(W + 'wifebones.gd').read(); vec = lambda s: np.array([[float(x) for x in a.split(',')] for a in re.findall(r'Vector3\(([^)]*)\)', s)]); REST = vec(re.search(r'const REST := \[(.*?)\]\n', _s, re.S).group(1))[:57] / K; CURL = [vec(re.search(r'const CURL_%s := \[(.*?)\]\n' % c, _s, re.S).group(1)) for c in 'LR']; OFF = np.array([REST[i] - (REST[p] if p >= 0 else 0) for i, p in enumerate(PAR)])
 UA, FA, HA, TH, SH, FT, TOE, CL, FATW = (7, 31), (8, 32), (10, 34), (26, 50), (27, 51), (28, 52), (29, 53), (6, 30), (9, 33); u_ = lambda v: v / np.linalg.norm(v)
 HE = [u_(np.cross(REST[FA[s]] - REST[UA[s]], REST[HA[s]] - REST[FA[s]])) for s in (0, 1)]; HK = [np.array([1., 0, 0])] * 2; BENT = [np.arccos(u_(REST[FA[s]] - REST[UA[s]]) @ u_(REST[HA[s]] - REST[FA[s]])) for s in (0, 1)]
 HEEL, BALL, TIP = np.array([.1710, .0, -.0050]), np.array([.1585, .0, .1380]), np.array([.1415, .022, .188])   # (the left shoe's sole, down its own middle; its tip as the finder sees it)
 HEM = np.array([.1654, .1367, .0260])   # (the middle of the left trouser leg's end)
+PAD = HEEL * .54 + BALL * .46   # (where her weight comes down on the left foot as she stands)
 SOLE = [HEEL, BALL + [.034, 0, 0], BALL - [.034, 0, 0]]   # (what lies flat on the ground)
 mir = lambda v, s: v * [1 if s == 0 else -1, 1, 1]
 # which place of which bone each of the 33 is (bone, place at rest)
@@ -32,6 +33,9 @@ OFFT = T_(OFF); UP0 = [T_(u_(REST[FA[s]] - REST[UA[s]])) for s in (0, 1)]
 def rhythm(d, s):
     """the shoulder goes up and forward with the arm, as GiantPose has it (and as her flesh was solved with): d = where the upper arm points in the chest's space"""
     k = 1. if s == 0 else -1.; t = torch.clamp((d[:, 1] + .35) / 1.35, 0, 1); up = t * t * (3 - 2 * t) * .70; fw = torch.clamp(d[:, 2], -.6, 1) * .30 * (1 - torch.clamp(d[:, 1], min=0) * .6); z = 0 * up; return rot(torch.stack([z, z, up * k], 1)) @ rot(torch.stack([z, -fw * k, z], 1))
+def poise(G, P, k):
+    """how far her middle lies from over the feet that stand (k: F, 2: how surely each does), and how much it says (balance.py)"""
+    z = np.load(W + 'mass.npz'); flat = lambda b, o: (P[b] + torch.einsum('fab,b->fa', G[b], T_(o)))[:, [0, 2]]; mid = sum(float(w) * flat(int(b), c - REST[int(b)]) for b, w, c in zip(z['bone'], z['share'], z['at'])); A, B = (flat(FT[s], mir(PAD, s) - REST[FT[s]]) for s in (0, 1)); a = A * k[:, :1] + B * (1 - k[:, :1]); d = B * k[:, 1:] + A * (1 - k[:, 1:]) - a; t = torch.clamp(((mid - a) * d).sum(1) / ((d * d).sum(1) + 1e-6), 0, 1); return torch.linalg.norm(mid - a - t[:, None] * d + 1e-6, dim=1), k.max(1).values
 def chain(p):
     """each bone's turn from rest and place"""
     F = len(p['yaw']); L = {}; z = torch.zeros(F); L[0] = rot(torch.stack([z, p['yaw'], z], 1)) @ rot(p['hip']); L[1] = rot(p['back'] * .42); L[2] = rot(p['back'] * .58); L[3] = L[4] = rot(p['head'] * .26); L[5] = rot(p['head'] * .48)
@@ -41,6 +45,11 @@ def chain(p):
     for b in range(1, 54):
         if b in L: G[b] = G[PAR[b]] @ L[b]; P[b] = P[PAR[b]] + (G[PAR[b]] @ OFFT[b])
     return G, P, L
+START = {'v3': 'g'}   # (a film that begins with one of the pictures: she stands there as that picture was solved, with its own outlines and four times as many dots)
+def stance(k):
+    """a picture's pose (w/poses.json) in these words"""
+    import json; from scipy.spatial.transform import Rotation as Ro; L = [Ro.from_quat(a).as_matrix() for a in json.load(open(W + 'poses.json'))[k]['L']]; v = lambda R: Ro.from_matrix(R).as_rotvec(); A = [L[CL[s]] @ L[UA[s]] for s in (0, 1)]; r = [rhythm(T_(A[s][None]) @ UP0[s], s)[0].numpy() for s in (0, 1)]
+    return dict(back=v(L[1] @ L[2]), ua=np.stack([v(a) for a in A]), clav=np.stack([v(r[s].T @ L[CL[s]])[1:] for s in (0, 1)]), el=np.array([v(L[FA[s]]) @ HE[s] for s in (0, 1)]))
 def fit(film, its=(500, 900), seed=0, say=True, lay=12):
     d = pickle.load(open(W + film + '.pkl', 'rb')); f = d['f']; F = len(f); w_, h_ = d['size']; X2 = np.array([x['pose'] for x in f], float); Wd = np.array([x['world'] for x in f], float)[..., :3] * [1, -1, -1]; vis = np.clip((X2[..., 3] - .3) / .5, .05, 1)
     for j in range(33): X2[:, j, :2] = median_filter(X2[:, j, :2], (3, 1)); Wd[:, j] = gaussian_filter1d(median_filter(Wd[:, j], (3, 1)), 1.0, axis=0)
@@ -59,7 +68,7 @@ def fit(film, its=(500, 900), seed=0, say=True, lay=12):
     ln = (Wd[:, 11] - Wd[:, 12]) + (Wd[:, 23] - Wd[:, 24]) * .8; yaw0 = np.unwrap(-np.arctan2(ln[:, 2], ln[:, 0])); yaw0 = gaussian_filter1d(yaw0, 1.5); yaw0 -= 2 * np.pi * np.round(yaw0[0] / 2 / np.pi)
     f0 = 2100.; mid = X2[:, [23, 24], :2].mean(1); H = np.percentile(X2[:, [29, 30], 1].max(1) - X2[:, [7, 8], 1].mean(1), 50); z0 = f0 * 1.46 / H; g = torch.Generator().manual_seed(seed)
     p = dict(yaw=T_(yaw0), pos=T_(np.c_[(mid[:, 0] - w_ / 2) / f0 * z0, np.full(F, REST[0, 1]), np.zeros(F)]), hip=torch.zeros(F, 3), back=torch.zeros(F, 3), head=torch.zeros(F, 3), clav=torch.zeros(F, 2, 2), ua=torch.zeros(F, 2, 3), el=torch.full((F, 2), .2), hand=torch.zeros(F, 2, 3), th=torch.zeros(F, 2, 3), kn=torch.full((F, 2), .1), ft=torch.zeros(F, 2, 3)); p = {k: v.clone().requires_grad_() for k, v in p.items()}
-    cam = torch.tensor([np.log(f0), 0., 1.0, z0], dtype=D).requires_grad_(); off = torch.zeros(len(IDS), 3).requires_grad_(); ho = torch.zeros(3)   # (lens, how far it looks down, how high it stands, how far off; how the finders' places lie off the joints; how the finder's face lies to her head)
+    cam = torch.tensor([np.log(f0), DOWN, 1.0 + DOWN * z0, z0], dtype=D).requires_grad_(); own = np.load(W + 'mass.npz'); BACK, COLL = T_([float(own['back']), 0, 0]), T_(np.stack([own['collar'], -own['collar']])); off = torch.zeros(len(IDS), 3).requires_grad_(); ho = torch.zeros(3)   # (lens, how far it looks down, how high it stands, how far off; how the finders' places lie off the joints; how the finder's face lies to her head)
     # a foot that stands: told by how little its places move on the picture
     st = np.zeros((F, 2, 2))
     for s in (0, 1):
@@ -70,7 +79,8 @@ def fit(film, its=(500, 900), seed=0, say=True, lay=12):
     def lens(P):
         fo, pi_, y_, zc = torch.exp(cam[0]), cam[1], cam[2], cam[3]; q = P - torch.stack([torch.zeros(()), y_, zc]); c, s = torch.cos(pi_), torch.sin(pi_); y, z = c * q[..., 1] - s * q[..., 2], s * q[..., 1] + c * q[..., 2]; z = -z; return torch.stack([w_ / 2 + fo * q[..., 0] / z, h_ / 2 - fo * y / z], -1), fo / z
     WIDE_ = T_([6. if i in (25, 26, 27, 28) else 2. for i in IDS])   # (a knee or an ankle far from where it is seen is no slip of the finder's)
-    LEG2 = T_([.2 if i in (23, 24) else .12 if i in (25, 26, 27, 28) else .5 if i > 28 else 1. for i in IDS])
+    LEG2 = T_([.2 if i in (23, 24) else .12 if i in (25, 26, 27, 28) else .5 if i > 28 else .15 if i in (11, 12) else .3 if i in (13, 14) else 1. for i in IDS])   # (what the outlines tell better)
+    firm = torch.minimum(st[:, :, 0], st[:, :, 1]); first = {k: T_(v) for k, v in stance(START[film]).items()} if film in START else {}; w0 = T_(np.clip((16 - np.arange(F)) / 6, 0, 1))
     def loss(st_, laid=False):
         G, P, L = chain(p); PL = torch.stack([P[b] + torch.einsum('fab,b->fa', G[b], LP[i] + off[i]) for i, b in enumerate(LB)], 1); xy, k = lens(PL); e = torch.linalg.norm(xy - x2 + 1e-6, dim=-1) / k.detach(); o = {}
         # (a raised arm takes the finder's shoulder with it: then it says little)
@@ -92,12 +102,13 @@ def fit(film, its=(500, 900), seed=0, say=True, lay=12):
         fl = 0.
         for s in (0, 1):
             q = torch.stack([P[FT[s]] + torch.einsum('fab,b->fa', G[FT[s]], m) for m in sole[s]], 1); c_ = st[:, s]; fl = fl + (hub(q[..., 1].abs() / .006, 1.) * 2 * c_ * T_([.10, .6, .6]) + (torch.clamp(-q[..., 1], min=0) / .004) ** 2).sum(1).mean() + (((q[1:] - q[:-1]) / .004) ** 2).sum(-1).mul(torch.minimum(c_[1:], c_[:-1])).sum(1).mean() * .5
-        o['feet'] = fl * (1. if st_ else .1)
+        o['feet'] = fl * (1. if st_ else .1); off_, k_ = poise(G, P, firm); o['poise'] = (hub(torch.clamp(off_ - .015, min=0) / .025, 2.) * k_).mean() * 3.   # (upright: her weight over the feet that stand)
         # no jump faster than a body moves
         dd = lambda a, k_: (((a[2:] - 2 * a[1:-1] + a[:-2]) / k_) ** 2).sum(tuple(range(1, a.ndim))).mean(); o['smooth'] = dd(p['yaw'], .030) + dd(p['pos'], .0045) + dd(p['hip'], .022) + dd(p['back'], .022) + dd(p['head'], .035) + dd(p['clav'], .020) + dd(p['ua'], .055) + dd(p['el'], .055) + dd(p['hand'], .10) + dd(p['th'], .035) + dd(p['kn'], .040) + dd(p['ft'], .045)
         pr = lambda a, k_: ((a / k_) ** 2).sum(tuple(range(1, a.ndim))).mean(); lim = lambda a, lo, hi: ((torch.clamp(lo - a, min=0) + torch.clamp(a - hi, min=0)) ** 2).sum(tuple(range(1, a.ndim))).mean() * 400
-        o['near'] = pr(p['hip'] * T_([2., 1, 1]), .22) + pr(p['back'] * T_([2.4, .8, 1]), .28) + pr(p['head'], .55) + pr(p['clav'], .13) + pr(p['ua'], 1.6) + pr(p['hand'], .75) + pr(p['th'], 1.0) + pr(p['ft'] * T_([1., .55, 1.]), .45) + pr(p['th'][..., 1:2] - 0., 1.0)
-        o['joint'] = lim(p['el'], -BENT[0] + .06, 2.05) + lim(p['kn'], -.03, 2.3) + lim(p['hand'], -1.25, 1.25) + ((off / SOFT[:, None]) ** 2).sum() * .15 + ((cam[0] - np.log(f0)) / .25) ** 2 + (cam[1] / .15) ** 2
+        o['near'] = pr(p['hip'] * T_([2., 1, 1]), .22) + pr((p['back'] - BACK) * T_([2.4, .8, 1]), .28) + pr(p['head'], .55) + pr(p['clav'] - COLL, .13) + pr(p['ua'], 1.6) + pr(p['hand'], .75) + pr(p['th'], 1.0) + pr(p['ft'] * T_([1., .55, 1.]), .45) + pr(p['th'][..., 1:2] - 0., 1.0)
+        o['joint'] = lim(p['el'], -BENT[0] + .06, 2.05) + lim(p['kn'], -.03, 2.3) + lim(p['hand'], -1.25, 1.25) + ((off / SOFT[:, None]) ** 2).sum() * .15 + ((cam[0] - np.log(f0)) / .25) ** 2 + ((cam[1] - DOWN) / .15) ** 2
+        if first: o['first'] = sum(((((p[k] - v) / .05) ** 2).reshape(F, -1).mean(1) * w0).sum() for k, v in first.items()) / F * 4.
         return o, (G, P, L, PL)
     t0 = time.time()
     for st_, n in enumerate(its):
@@ -105,15 +116,16 @@ def fit(film, its=(500, 900), seed=0, say=True, lay=12):
         for i in range(n):
             opt.zero_grad(); o, _ = loss(st_); l = sum(o.values()); l.backward(); opt.step(); sch.step()
             if say and (i == 0 or i == n - 1): print(film, st_, i, '%.1f' % float(l), {k: round(float(v), 2) for k, v in o.items()}, '%.0f s' % (time.time() - t0), flush=True)
-    if lay:   # the last: hips and legs laid on the suit's own outline, the ends of its legs and its pale seams (outline.py), the lens as it is
-        import outline as OU; ou = OU.Outline(film); fm = ou.film_mask(); rs = T_(ou.rest); cam.requires_grad_(False); lg = OU.LEGS
+    if lay:   # the last: hips and legs laid on the suit's own outline, the ends of its legs and its pale seams, shoulders and arms on her bare skin's (outline.py), the lens as it is
+        import outline as OU; ou = OU.Outline(film); fm = ou.film_mask(); cam.requires_grad_(False); ar = OU.Upper(ou)
+        def line(C, x_, G, P): fi, vs, ws, de, to, nn, wt = C; q = vs[:, None] - T_(x_.rest)[None]; Gs = torch.stack([G[b] for b in x_.bones], 1)[fi]; Ps = torch.stack([P[b] for b in x_.bones], 1)[fi]; xy, k = lens((ws[..., None] * (torch.einsum('nbij,nbj->nbi', Gs, q) + Ps)).sum(1) + de); return (hub(((xy - to) * nn).sum(1).abs() / k.detach() / .005, 3.) * wt).sum() / F * 20.
         for r_ in range(lay + 1):
             with torch.no_grad(): G, P, _ = chain(p)
-            C, mk = ou.meet({b: v.detach().numpy().astype(float) for b, v in G.items()}, {b: v.detach().numpy().astype(float) for b, v in P.items()}, cam.detach().numpy().astype(float), 34. - 18. * min(r_ / 6., 1.)); sh = OU.shared(mk, fm, [q[5] for q in ou.see]); print(film, 'round', r_, 'the suit below the ribs shared with the film %.1f %%, least %.1f %% (frame %d)' % (sh.mean() * 100, sh.min() * 100, sh.argmin()), 'places', len(C[0]), '%.0f s' % (time.time() - t0), flush=True)
+            now = ({b: v.detach().numpy().astype(float) for b, v in G.items()}, {b: v.detach().numpy().astype(float) for b, v in P.items()}, cam.detach().numpy().astype(float), 34. - 18. * min(r_ / 6., 1.)); C, mk = ou.meet(*now); C2 = ar.meet(*now)[0]; sh = OU.shared(mk, fm, [q[5] for q in ou.see]); print(film, 'round', r_, 'the suit below the ribs shared with the film %.1f %%, least %.1f %% (frame %d)' % (sh.mean() * 100, sh.min() * 100, sh.argmin()), 'places', len(C[0]), '%.0f s' % (time.time() - t0), flush=True)
             if r_ == lay: break
-            fi = torch.as_tensor(C[0].astype(np.int64)); vs, ws, de, to, nn, wt = (T_(c) for c in C[1:]); q = vs[:, None] - rs[None]; opt = torch.optim.Adam([{'params': [v for k, v in p.items() if k != 'pos'], 'lr': .008}, {'params': [p['pos']], 'lr': .0015}]); sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 45, .001)
+            C, C2 = ([torch.as_tensor(c[0].astype(np.int64))] + [T_(a) for a in c[1:]] for c in (C, C2)); opt = torch.optim.Adam([{'params': [v for k, v in p.items() if k != 'pos'], 'lr': .008}, {'params': [p['pos']], 'lr': .0015}]); sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 45, .001)
             for i in range(45):
-                opt.zero_grad(); o, (G, P, L, PL) = loss(1, True); Gs = torch.stack([G[b] for b in lg], 1)[fi]; Ps = torch.stack([P[b] for b in lg], 1)[fi]; x = (ws[..., None] * (torch.einsum('nbij,nbj->nbi', Gs, q) + Ps)).sum(1) + de; xy, k = lens(x); e = ((xy - to) * nn).sum(1).abs() / k.detach(); o['line'] = (hub(e / .005, 3.) * wt).sum() / F * 20.; l = sum(o.values()); l.backward(); opt.step(); sch.step()
+                opt.zero_grad(); o, (G, P, L, PL) = loss(1, True); o['line'] = line(C, ou, G, P); o['arms'] = line(C2, ar, G, P); l = sum(o.values()); l.backward(); opt.step(); sch.step()
             print('    ', {k: round(float(v), 2) for k, v in o.items()}, flush=True)
     with torch.no_grad(): o, (G, P, L, PL) = loss(1, bool(lay)); xy, k = lens(PL); e = (torch.linalg.norm(xy - x2, dim=-1)).numpy()
     print(film, 'off by (picture dots, median)', {i: round(float(np.median(e[:, j])), 1) for j, i in enumerate(IDS)}, 'lens %.0f, down %.1f deg, high %.2f, off %.2f' % (float(torch.exp(cam[0])), np.degrees(float(cam[1])), float(cam[2]), float(cam[3])))

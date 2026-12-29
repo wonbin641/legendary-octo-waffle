@@ -18,7 +18,7 @@ def facing(V, N, main):
 def blend(W_, M): A = np.einsum('nb,bij->nij', W_, M); return A[:, :, :3], A[:, :, 3]
 put = lambda X, R, t: np.einsum('nij,nj->ni', R, X) + t
 SMALL = np.array([.087, .300, .138])   # (where the body has a small relief that is not the cloth's to show; the same on the other side)
-DROOP = .17   # (as WifeArt gives it to GiantPose.Body)
+DROOP = .17   # (about as WifeArt gives it to GiantPose.Body: .22 since; a millimetre or two at the shoulder)
 def drooped(M, J, betw):
     """the solved poses as the game holds them: where an arm hangs its collarbone sinks (GiantPose.hands), the arm goes down with it, and the bones between are worked out anew"""
     from scipy.spatial.transform import Rotation as Ro

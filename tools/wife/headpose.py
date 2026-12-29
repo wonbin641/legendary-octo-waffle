@@ -1,5 +1,5 @@
 """How her head stands in each frame of a film: the face finder's 478 places put on the same places of her head as the pictures have it (facefit.py),
-   those that no look moves. -> w/hp_<film>.npz: R (frames, 3, 3), t (metres before the lens), err (dots), ok"""
+   those that no look moves, and turned as the pictures show the finder errs (see: off). -> w/hp_<film>.npz: R (frames, 3, 3), t (metres before the lens), err (dots), ok"""
 import warnings; warnings.filterwarnings('ignore')
 import sys, pickle, numpy as np, pose as PO
 from scipy.optimize import least_squares as LS
@@ -15,15 +15,25 @@ def solve(p2, f, c, x0, wt=w):
     k = wt > 0; A = X[k]; b = p2[k]; s = wt[k]
     def e(x): q = A @ Ro.from_rotvec(x[:3]).as_matrix().T + x[3:]; return (((np.stack([c[0] + f * q[:, 0] / -q[:, 2], c[1] - f * q[:, 1] / -q[:, 2]], 1) - b) * s[:, None]).ravel())
     r = LS(e, x0, loss='soft_l1', f_scale=1.5, max_nfev=60); return r.x, float(np.sqrt((e(r.x) ** 2).sum() / (2 * s ** 2).sum()))
+def off():
+    """the finder's places never lie quite as a head does (two or three degrees, otherwise from every side): where the pictures looked, how they turned it there (in the head's own space)"""
+    mp = pickle.load(open(W + 'mp.pkl', 'rb')); hp = np.load(W + 'head_pose.npz'); o = []
+    for v in 'gade':
+        G, S, f = PO.bones(v, Q, hp); i = list(hp['who']).index(v); f = float(hp['f'][i]); x, e = solve(mp[v]['face'][:, :2], f, (750., 1000.), np.r_[Ro.from_matrix(G[5]).as_rotvec(), G[5] @ HJ + S[5]]); R = Ro.from_rotvec(x[:3]).as_matrix(); o.append((Ro.from_matrix(R).as_euler('YXZ', degrees=True)[:2], Ro.from_matrix(G[5].T @ R).as_rotvec(), v, e))
+    return o
+def right(R, t, p, f, c, seen, near=6.):
+    """a head turned back by so much where it looks as one of the pictures does, and put on its places again"""
+    e = Ro.from_matrix(R).as_euler('YXZ', degrees=True)[:2]; w_ = np.array([np.exp(-((e - a[0]) ** 2).sum() / (2 * near ** 2)) for a in seen]); C = (w_[:, None] * np.array([a[1] for a in seen])).sum(0) / (w_.sum() + .05); R = R @ Ro.from_rotvec(-C).as_matrix(); k = w > 0; A = X[k] @ R.T
+    def q(x): y = A + x; return (np.stack([c[0] + f * y[:, 0] / -y[:, 2], c[1] - f * y[:, 1] / -y[:, 2]], 1) - p[k]).ravel() * np.repeat(w[k], 2)
+    return R, LS(q, t, loss='soft_l1', f_scale=1.5, max_nfev=40).x
 def film(n, f=None):
-    d = pickle.load(open(W + n + '.pkl', 'rb')); fr = d['f']; w_, h_ = d['size']; f = f or {'v1': 2076., 'v3': 2044.}[n]; F = len(fr); R_, t, er, ok = np.tile(np.eye(3), (F, 1, 1)), np.zeros((F, 3)), np.full(F, np.nan), np.zeros(F, bool); x = None
+    d = pickle.load(open(W + n + '.pkl', 'rb')); fr = d['f']; w_, h_ = d['size']; f = f or {'v1': 2076., 'v3': 2044.}[n]; F = len(fr); seen = off(); R_, t, er, ok = np.tile(np.eye(3), (F, 1, 1)), np.zeros((F, 3)), np.full(F, np.nan), np.zeros(F, bool); x = None
     for i, q in enumerate(fr):
         if 'face' not in q: continue
         p = q['face'][:, :2]; m0 = q['faceM'][:3, :3]; c0 = p.mean(0); z0 = f * .115 / np.ptp(p[:, 1]) if x is None else -x[5]; st = np.r_[Ro.from_matrix(m0).as_rotvec(), (c0[0] - w_ / 2) / f * z0, -(c0[1] - h_ / 2) / f * z0 - .01, -z0] if x is None or er[i - 1] != er[i - 1] else x; a = [solve(p, f, (w_ / 2, h_ / 2), s0) for s0 in ((st,) if x is not None and np.isfinite(er[i - 1]) else (st, np.r_[Ro.from_matrix(m0 @ Ro.from_euler('y', 12, degrees=True).as_matrix()).as_rotvec(), st[3:]]))]; x, er[i] = min(a, key=lambda k: k[1]); R_[i] = Ro.from_rotvec(x[:3]).as_matrix(); t[i] = x[3:]; ok[i] = True
+    for i in np.flatnonzero(ok): R_[i], t[i] = right(R_[i], t[i], fr[i]['face'][:, :2], f, (w_ / 2, h_ / 2), seen)
     np.savez(W + 'hp_%s.npz' % n, R=R_, t=t, err=er, ok=ok); e = Ro.from_matrix(R_).as_euler('YXZ', degrees=True); m = np.array([Ro.from_matrix(q['faceM'][:3, :3]).as_euler('YXZ', degrees=True) if 'faceM' in q else [np.nan] * 3 for q in fr])
     print(n, 'found', ok.sum(), 'off by dots (median, 95 %%) %.2f %.2f' % tuple(np.nanpercentile(er, [50, 95])), 'face height dots %.0f' % np.median([np.ptp(q['face'][:, 1]) for q in fr if 'face' in q])); k = [i for i in range(0, F, 16)]; print('  yaw ours ', np.where(ok, e[:, 0], np.nan)[k].round(0).tolist(), '\n  the finder', m[k, 0].round(0).tolist(), '\n  pitch ours', np.where(ok, e[:, 1], np.nan)[k].round(0).tolist(), '\n  the finder', m[k, 1].round(0).tolist(), '\n  jumps deg a frame (95 %, most)', np.round(np.nanpercentile([np.degrees(np.linalg.norm(Ro.from_matrix(R_[i].T @ R_[i + 1]).as_rotvec())) if ok[i] and ok[i + 1] else np.nan for i in range(F - 1)], [50, 95, 100]), 1).tolist(), 'depth', t[k, 2].round(2).tolist())
 if __name__ == '__main__':
-    mp = pickle.load(open(W + 'mp.pkl', 'rb')); hp = np.load(W + 'head_pose.npz')
-    for v in 'gade':
-        G, S, f = PO.bones(v, Q, hp); i = list(hp['who']).index(v); f = float(hp['f'][i]); p = mp[v]['face'][:, :2]; x0 = np.r_[Ro.from_matrix(G[5]).as_rotvec(), G[5] @ HJ + S[5]]; x, e = solve(p, f, (750., 1000.), x0); print('picture', v, 'off by %.1f dots; turned from the fit by deg' % e, np.round(np.degrees(Ro.from_matrix(G[5].T @ Ro.from_rotvec(x[:3]).as_matrix()).as_rotvec()), 1).tolist())
+    for a, r, v, e in off(): print('picture', v, 'off by %.1f dots; turned from the fit by deg' % e, np.round(np.degrees(r), 1).tolist())
     for n in sys.argv[1:] or ('v1', 'v3'): film(n)

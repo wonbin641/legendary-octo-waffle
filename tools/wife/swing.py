@@ -16,7 +16,7 @@ class Tail:
     def __init__(s):
         f = open(W + 'wife_locks.bin', 'rb'); assert f.read(4) == b'LOCK'; n, w, nn, nc = struct.unpack('<4I', f.read(16)); f.seek(n * w * 16, 1); nd = np.frombuffer(f.read(nn * 12), np.float32).reshape(-1, 3).astype(float); b, m = np.frombuffer(f.read(nc * 8), np.uint32).reshape(-1, 2)[0]; s.band = np.frombuffer(f.read(12), np.float32).astype(float); s.m = int(m); s.n = nd[b:b + m]; s.seg = np.r_[[[0, 0, 0.]], np.diff(s.n, axis=0)]; s.long = np.linalg.norm(s.seg, axis=1); s.fix = 1 - sm(.5, STIFF, np.arange(m)) * .97; s.off = np.zeros((m, len(SHUT)))
         for q, (k, a, e, r) in enumerate(SHUT): a, e = place(a), place(e); at = s.n + REST[5]; t = np.clip(((at - a) @ (e - a)) / max(((e - a) ** 2).sum(), 1e-6), 0, 1); s.off[:, q] = np.minimum(r * K + .75, np.linalg.norm(at - (a + (e - a) * t[:, None]), axis=1) - .02)
-        s.half = np.interp(np.arange(m), [0, 1, 3, 9, 13], [6, 9, 19, 21, 12.])   # (half its breadth, dots of the film)
+        s.half = np.interp(np.arange(m), np.arange(14), [9, 12, 16, 21, 24, 26, 28, 29, 27, 23, 21, 16, 13, 10.])   # (half its breadth, dots of the film: nine tenths of what its own hairs take up)
 @njit(cache=True)
 def _rm(q): x, y, z, w = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 @njit(cache=True)
@@ -73,8 +73,10 @@ def _cost(HP, half, R, at, f, S, nS, share, D, know, zb, hd, i0, i1, out):
             e1 += min(max(b, 0.), 60.)
         e1 = e1 / max(nS[i], 1) * share[i]; e2 = 0.
         for k in range(6, n):
-            x, y = int(round(X[k, 0])), int(round(X[k, 1]))
-            if 0 <= x < 720 and 0 <= y < 640 and know[i, y, x] and X[k, 3] < zb[i, y, x] + 1.: e2 += min(D[i, y, x], 60.)
+            dx, dy = X[min(k + 1, n - 1), 0] - X[k - 1, 0], X[min(k + 1, n - 1), 1] - X[k - 1, 1]; dl = max(np.sqrt(dx * dx + dy * dy), 1e-6)
+            for a in (-1., 0., 1.):   # (its middle, and its two edges)
+                x, y = int(round(X[k, 0] - dy / dl * X[k, 2] * .9 * a)), int(round(X[k, 1] + dx / dl * X[k, 2] * .9 * a))
+                if 0 <= x < 720 and 0 <= y < 640 and know[i, y, x] and X[k, 3] < zb[i, y, x] + 1.: e2 += min(D[i, y, x], 60.) * (1. if a == 0. else .7)
         out[i] = e1 + e2 / (n - 6)
 class Film:
     def __init__(s, film):

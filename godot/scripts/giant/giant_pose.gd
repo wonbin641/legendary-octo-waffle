@@ -22,7 +22,7 @@ class Body:
 	var rest: Array; var hands: Array; var curls: Array; var between: Array;   # (hands, curls: left and right)
 	var along: Dictionary = ALONG; var flex: Array = FLEX   # (the way each limb lies at rest; how the flesh about shoulders and hips shifts with it)
 	var easy: Array = []   # (a left hand hanging at ease, as the owner's pictures of her have it: the fingers' fifteen bends, then how far each leans over; none: as at rest)
-	var droop := 0.0   # (how far the shoulders sink, in radians, where the arms hang: a slight woman's; his do not)
+	var droop := 0.0; var back := 0.0; var fore := 0.30   # (in radians: how far the shoulders sink and how far back they lie where the arms hang, a slight woman's who holds herself upright; his do neither; how far they come forward with an arm)
 	var girth := Vector3.ZERO   # (how far from the middle of the hips a hanging wrist keeps: to the side, before and behind, and where that middle is; 0: it hangs as it hangs)
 	var hang: Array[Vector3] = []; var elbow: Array[Vector3] = []   # (where a wrist is from its shoulder when the arm hangs, and which way the elbow points then: as at rest, unless told)
 	var off := PackedVector3Array(); var fr: Array[Basis] = []; var lens := PackedFloat32Array(); var palm: Array[Basis] = []; var pole: Array[Vector3] = []; var hinge: Array[Vector3] = []
@@ -143,7 +143,7 @@ func hands(d: Dictionary) -> void:
 	var ch := G[B_CHEST]; var mid := P[B_CHEST] + ch * Vector3(0, 7.0, 0); var fl := Vector3(ch.z.x, 0, ch.z.z); var hang := Basis(Quaternion(frame(Vector3.UP, fl if fl.length_squared() > 0.01 else Vector3.BACK) * frame(Vector3.UP, Vector3.BACK).transposed()).slerp(ch.get_rotation_quaternion(), 0.30))
 	for s in 2:
 		var q: Dictionary = d.get("hand_" + "lr"[s], {}); var side := 1.0 if s == 0 else -1.0; var cl: int = B_CLAVL if s == 0 else B_CLAVR; var ua: int = LIMB[s][0]; var sh := P[ua]; var M: Array = q.mix if q.has("mix") else [[1.0, q]]
-		var c0 := ch.transposed() * (sh - P[cl]); var sink := ch * (Basis(Vector3.BACK, -who.droop * side) * c0 - c0)
+		var c0 := ch.transposed() * (sh - P[cl]); var sink := ch * (Basis(Vector3.BACK, -who.droop * side) * Basis(Vector3.UP, who.back * side) * c0 - c0)
 		var w := Vector3.ZERO; var pole := Vector3.ZERO; var up := 0.0; var upk := 0.0; var fist := 0.0; var spread := 0.0; var point := 0.0; var soft := 0.0; var own_ := PackedFloat32Array(); var ff := Vector3.ZERO; var pp := Vector3.ZERO; var own := 0.0
 		for m: Array in M:
 			var k: float = m[0]; var h: Dictionary = m[1]; var hung := false
@@ -161,7 +161,7 @@ func hands(d: Dictionary) -> void:
 				for i in 20: own_[i] += float(a_[i]) * ak
 			if h.has("f"): var room: bool = h.get("room", false); var f1: Vector3 = h.f; var p1: Vector3 = h.p; var on_ := G[LIMB[2 + s][0]] if h.has("leg") else ch; own += k; ff += (f1 if room else on_ * Vector3(f1.x * side, f1.y, f1.z)).normalized() * k; pp += (p1 if room else on_ * Vector3(p1.x * side, p1.y, p1.z)).normalized() * k
 		# the shoulder goes up and forward with the arm
-		var dd := ch.transposed() * (w - sh).normalized(); up += smoothstep(-0.35, 1.0, dd.y) * 0.70 * (1.0 - upk) + lift - who.droop * smoothstep(-0.30, -0.92, dd.y); var fw := clampf(dd.z, -0.6, 1.0) * 0.30 * (1.0 - maxf(dd.y, 0.0) * 0.6)
+		var dd := ch.transposed() * (w - sh).normalized(); up += smoothstep(-0.35, 1.0, dd.y) * 0.70 * (1.0 - upk) + lift - who.droop * smoothstep(-0.10, -0.80, dd.y); var fw := clampf(dd.z, -0.6, 1.0) * who.fore * (1.0 - maxf(dd.y, 0.0) * 0.6) - who.back * smoothstep(0.50, -0.50, dd.y)
 		L[cl] = Quaternion(Vector3.BACK, up * side) * Quaternion(Vector3.UP, -fw * side); chain([cl, ua]); _limb(s, w, ch * Vector3(pole.x * side, pole.y, pole.z)); G[LIMB[s][2]] = G[LIMB[s][1]]
 		if own > 0.001:   # (what is not told of the hand it does as it hangs from the forearm)
 			var H: Array = who.hands[s]; var g := G[LIMB[s][1]]; ff += g * (H[0] as Vector3) * (1.0 - own); pp += g * (H[1] as Vector3) * (1.0 - own); _palm(s, ff.normalized(), pp)

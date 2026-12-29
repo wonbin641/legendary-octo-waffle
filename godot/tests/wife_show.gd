@@ -23,7 +23,7 @@ func room(back: Color, amb: float, lamps: Array, lamp_at: Vector3) -> void:
 	if opt.has("take"): env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = back; env.fog_depth_begin = 95.0; env.fog_depth_end = 190.0; env.fog_density = 1.0   # (the floor goes over into the wall)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if opt.has("quick") else Viewport.MSAA_4X; cam = Camera3D.new(); cam.near = 1.0; cam.far = 500.0; add_child(cam); cam.current = true; cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	for d: Array in lamps:
-		var l := DirectionalLight3D.new(); add_child(l); l.look_at_from_position(Vector3.ZERO, d[0], Vector3.UP); l.light_energy = d[1]; l.light_color = d[2]; l.shadow_enabled = d[3] and not opt.has("quick"); l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 140.0; l.shadow_bias = 0.03; l.shadow_normal_bias = 0.8; l.light_angular_distance = float(opt.get("soft", "0.6"))
+		var l := DirectionalLight3D.new(); add_child(l); l.look_at_from_position(Vector3.ZERO, d[0], Vector3.UP); l.light_energy = d[1]; l.light_color = d[2]; l.shadow_enabled = d[3] and not opt.has("quick"); l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 140.0; l.shadow_bias = 0.03; l.shadow_normal_bias = 0.8; l.light_angular_distance = float(opt.get("soft", "0.6")); if d.size() > 4: l.light_cull_mask = d[4]
 	RenderingServer.directional_shadow_atlas_set_size(8192, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)   # (as at 최고: finest.gd)
 	rig.room(Vector3(0.80, 0.80, 0.80), Vector3(0.55, 0.55, 0.56), Vector3(0.30, 0.29, 0.28), lamp_at, Vector3(1.6, 1.55, 1.5))
 
@@ -51,9 +51,9 @@ func stand(s: String) -> void:
 
 # ---------------- a take before its film's lens ----------------
 func film() -> void:
-	var q: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(opt.cams)) as Dictionary)[opt.take]; var wall := Color(0.755, 0.758, 0.745)
-	room(wall, 0.57, [[Vector3(-0.42, -0.60, -0.74), 0.92, Color(1.0, 1.0, 0.985), true], [Vector3(0.75, -0.35, -0.55), 0.17, Color(0.98, 0.99, 1.0), false], [Vector3(0.1, -0.55, 0.85), 0.35, Color.WHITE, false]], Vector3(-0.42, 0.72, 0.62)); cam.fov = rad_to_deg(2.0 * atan(640.0 / float(q.f)))
-	var g := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = Vector2(600, 600); g.mesh = pl; var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.74, 0.745, 0.735); gm.roughness = 0.9; gm.metallic_specular = 0.2; g.material_override = gm; add_child(g)
+	var q: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(opt.cams)) as Dictionary)[opt.take]; var wall := Color(0.824, 0.826, 0.820)
+	room(wall, 0.45, [[Vector3(-0.28, -0.50, -0.82), 1.05, Color(1.0, 1.0, 0.985), true], [Vector3(0.75, -0.35, -0.55), 0.18, Color(0.98, 0.99, 1.0), false], [Vector3(-0.80, -0.32, 0.50), 0.42, Color.WHITE, true, 1], [Vector3(0.80, -0.32, 0.50), 0.30, Color.WHITE, true, 1]], Vector3(0.28, 0.50, 0.82)); cam.fov = rad_to_deg(2.0 * atan(640.0 / float(q.f)))
+	var g := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = Vector2(600, 600); g.mesh = pl; var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.885, 0.888, 0.875); gm.roughness = 0.9; gm.metallic_specular = 0.2; g.material_override = gm; g.layers = 2; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)   # (the studio the pictures were made in; the lamps behind her leave the floor alone)
 	var from := int(opt.get("from", "0")); var to := int(opt.get("to", "239")); var step := int(opt.get("step", "1")); var still := Array(str(opt.still).split(",")).map(func(t: String) -> int: return int(t)) if opt.has("still") else []; var look := []; var i := maxi(from - 12, 0); var n := 0
 	for k in (q.at as Array).size(): look.push_back([k / 24.0, v3(q.at[k]), 0])
 	moves.play({"take": {"of": opt.take, "whole": true, "eyes": 0.8}, "look": look}, i / 24.0); rig.frame(0.0)
