@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.119.1 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.120.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,9 +7,9 @@
 ## 0 · meta
 
 ```yaml
-version: 1.119.1                 # godot/export_presets.cfg (version/name, file_version, product_version "1.119.1.0", 안드로이드의 version/code 1119001 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.120.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.120.0.0", 안드로이드의 version/code 1120000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
-head: "main == demon-maps (465c8fa 다음의 이 파일 커밋)"
+head: "main == demon-maps (cb774c0 다음의 이 파일 커밋)"
 session_from:
   letter: B
   id: session_01Kp9ZNhnbGpidhnYuQazbVY
@@ -470,6 +470,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   tests: "run 의 coopgive 11 (새 묶음), cooproom·coopcamp·cash 를 새 길로 고침, server/test/give.test.mjs 20, game.test.mjs 15, live.py 15, coop_check.js 의 1 (server/ 에서 npm ci 를 먼저)"
   bricks: "대규모 시험에서 협동 이야기 5-2 가 한 번 걸림: 블록 인형을 두 사람이 거의 동시에 쏴 쓰러뜨리면 떨어진 조각의 수가 화면마다 하나 달라질 수 있었음 (1.113.0 부터). 방장이 0.4초마다 바닥의 조각을 알리고 (coop/toys.gd 의 _lying·_lie), 두 번 이어 다르면 맞춤. 시험 coopunseen 1"
   server_deployed: "2026-12-29 22:30 (한국), Cloudflare 버전 d42ebc04-1546-4c94-95ad-c4a85148680e (server/README.md '올린 기록')"
+  released: "cb774c0 (12월 30일 1시 3분), GitHub 의 실행 52557917493 의 release·windows·tidy 모두 통과: 시험한 두 파일과 바이트까지 같음, 받는 주소 둘 다 열림, 1.119.1 의 두 파일은 저절로 빠짐"
 - id: login_1_119_1
   what: "C-41 (주인의 말 \"응 건네기를 계정 서버가 맡게 고쳐. 그리고 이제 웹 버전은 만들지마. 그리고 지금 윈도우버전 다운받았는데 로그인이 안돼. 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요. 라고 떠.\"): 로그인을 고치고 웹판을 그만둔 1.119.1. 건네기는 위의 server_gives_1_120_0"
   why: "서버의 인증서가 2026-11-26 에 Let's Encrypt 의 새 줄 (YE2 ← ISRG Root YE ← X2 ← X1) 로 바뀜. Godot 는 Windows 에 이미 들어 있는 기관만 믿고, Windows 는 기관을 처음 만날 때 하나씩 받아 둠 → 그 기관을 만난 적 없는 PC 에서 HTTPRequest 결과 5 (TLS -9984), 상태 0. 브라우저는 제 목록이 있어 멀쩡했음"
