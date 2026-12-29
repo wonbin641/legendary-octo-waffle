@@ -13,6 +13,8 @@ func _init() -> void:
 	m.set_meta("names", PackedStringArray(info.names)); m.set_meta("mats", PackedStringArray(info.mats)); m.set_meta("box", AABB(vec(info.box[0]), vec(info.box[1]) - vec(info.box[0])))
 	var ax := PackedFloat32Array(); for q: Array in info.axes: ax.append_array(PackedFloat32Array(q))
 	m.set_meta("axes", ax); var w := {}; for k: String in info.wheel: w[k] = float(info.wheel[k])
+	var lamp := {}; for k: String in info.lamp: lamp[k] = vec(info.lamp[k])
+	m.set_meta("lamp", lamp); m.set_meta("ground", Vector2(info.ground[0], info.ground[1]))
 	m.set_meta("wheel", w); m.set_meta("mouth", vec(info.mouth)); m.set_meta("limits", Vector2(info.limits[0], info.limits[1])); m.set_meta("span", float(info.span)); m.set_meta("num", float(info.num))
 	var p := PackedVector4Array(); var q: Array = info.path; for i in q.size() / 4: p.push_back(Vector4(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]))   # (the way a track runs: places evenly along it, z and y, two to a number)
 	m.set_meta("path", p); m.set_meta("length", float(info.length)); m.set_meta("links", int(info.links)); m.set_meta("half", Vector2(info.half[0], info.half[1])); m.set_meta("tx", float(info.tx))

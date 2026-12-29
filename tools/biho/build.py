@@ -1,6 +1,6 @@
 """비호 복합 한 대를 게임 메시로 만듭니다: 보이지 않는 면 걷기, 펼친 그림(UV)과 위장 무늬 지도의 자리(UV2), 그늘 굽기, 때, 멀리서 쓸 단계, 궤도의 마디.
 
-python build.py <일터> [mesh|uv|bake|paint|pack|link ...]   (일터에 중간 결과를 두고 단계마다 이어 감. 아무것도 안 적으면 모두)
+python build.py <일터> [mesh|uv|bake|roof|paint|link|pack ...]   (일터에 중간 결과를 두고 단계마다 이어 감. 아무것도 안 적으면 모두)
 펼치기와 굽기는 AN-2의 것(../an2/build.py)을 그대로 쓰고, 여기서는 자세와 보는 자리, 재질의 차례, 때, 게임으로 넘기는 표를 정합니다.
 
 움직이는 것의 그늘: 차체는 포탑이 없는 채로 굽고 포탑이 드리우는 그늘은 따로 한 장(지도의 네째 칸)에 구워 게임의 셰이더가 포탑을 따라 돌려 덧입힙니다.
@@ -36,7 +36,7 @@ PARTS = ('hull', 'gear', 'deck', 'tail', 'turret', 'guns', 'radar', 'marks')
 MATS = ['skin', 'grip', 'grip2', 'fit', 'low', 'belly', 'under', 'weld', 'wheel_g', 'wheel_b', 'brown', 'tooth', 'red', 'white', 'can', 'sign', 'panel', 'crate', 'lampin', 'black', 'gun', 'boot', 'antenna',
         'steel', 'steel_dark', 'pin', 'link', 'guide', 'exhaust', 'tyre', 'pad', 'skirt', 'cable', 'tarp', 'strap', 'mesh', 'headlamp', 'amber', 'lampred', 'taillamp', 'lens', 'mirror', 'periscope', 'pane_blue', 'pane_grey', 'dark', 'gap',
         'letters', 'number', 'label']
-FAR = (0.002, 0.007, 0.024, 0.080)           # 멀리서 쓸 단계마다 어긋나도 되는 크기(m)
+FAR = (0.002, 0.007, 0.016, 0.040, 0.100, 0.240)    # 멀리서 쓸 단계마다 어긋나도 되는 크기(m). 셋째부터는 새로 지음(Far)
 FINEST = 0.0005
 SHADE = 0.012                                # 그림자만 만드는 가벼운 메시
 FARL = (0.0012, 0.0040, 0.0120, 0.0300)      # 궤도의 마디
@@ -225,8 +225,11 @@ an2.SIZE, an2.FILL, an2.At = SIZE, 0.62, At
 step_uv = an2.step_uv
 
 
-def step_bake(D):
-    an2.step_bake(D)
+step_bake = an2.step_bake
+GROUND = (3.2, 5.2)                          # 땅에 드리운 그늘을 담은 네모의 반(x, z)
+
+
+def step_roof(D):
     # 포탑이 갑판에 드리우는 그늘: 갑판 높이의 판에서 위를 본 것(포탑과 그에 딸린 것만 가림)
     m = dict(np.load(D + '/mesh.npz'))
     at = At(m)
@@ -240,6 +243,16 @@ def step_bake(D):
     a = at.ao(P, N, np.zeros(len(P), int), np.zeros(len(P), int), rng.random((len(P), 2)), 256, m['full'][t])[:, 0].reshape(n, n)
     np.save(D + '/roof.npy', a.astype(np.float32))
     say('포탑이 드리우는 그늘', a.min().round(3), a.mean().round(3))
+    # 차가 땅에 드리우는 그늘: 바퀴와 궤도까지 모두 가림. 가장자리로 갈수록 그늘이 없는 곳(1)으로 이어지게
+    h, w = 208, 128
+    z, x = np.meshgrid((np.arange(h) + 0.5) / h * 2 * GROUND[1] - GROUND[1], (np.arange(w) + 0.5) / w * 2 * GROUND[0] - GROUND[0], indexing='ij')
+    P = np.stack([x, np.full_like(x, 0.004), z], -1).reshape(-1, 3)
+    a = at.ao(P, np.tile([0.0, 1.0, 0.0], (len(P), 1)), np.zeros(len(P), int), np.zeros(len(P), int), rng.random((len(P), 2)), 256)[:, 0].reshape(h, w)
+    e = np.minimum(GROUND[0] - np.abs(x), GROUND[1] - np.abs(z))
+    a = np.minimum(a / np.percentile(a[e < 0.1], 60), 1)
+    a = 1 - (1 - a) * np.clip(e / 0.8, 0, 1) ** 1.5
+    np.save(D + '/ground.npy', a.astype(np.float32))
+    say('땅에 드리우는 그늘', a.min().round(3), a.mean().round(3))
 
 
 # ================================================================ 4. 때
@@ -324,6 +337,84 @@ def tangents(N):
     return np.column_stack([T, np.ones(len(T))])
 
 
+def creased(co, tri, deg=36.0):
+    """모서리마다의 법선: 같은 점을 쓰는 면 가운데 deg보다 덜 꺾인 것끼리 고르게."""
+    n = np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]])
+    u = n / np.maximum(np.linalg.norm(n, axis=1), 1e-20)[:, None]
+    v = tri.reshape(-1)
+    o = np.argsort(v, kind='stable')
+    f = o // 3
+    cut = np.concatenate([[0], np.nonzero(np.diff(v[o]))[0] + 1, [len(o)]])
+    out, c = np.empty((len(v), 3)), math.cos(math.radians(deg))
+    for a, e in zip(cut[:-1], cut[1:]):
+        q = f[a:e]
+        out[o[a:e]] = (u[q] @ u[q].T > c) @ n[q]
+    return (out / np.maximum(np.linalg.norm(out, axis=1), 1e-20)[:, None]).reshape(-1, 3, 3), u
+
+
+class Far:
+    """멀리서 쓸 단계를 새로 짓는 일. 펼친 그림의 이음매와 꺾인 모서리에 매인 채로는 잘 줄지 않으므로(한 대에 4만 넘게 남음), 자리만으로 줄인 뒤
+    법선과 무늬의 자리를 다시 정하고, 그늘과 때는 둘레의 것을 고르게 섞어 점에 적음(펼친 그림은 쓰지 않음)."""
+
+    def __init__(s, D, m, uv, wt):
+        from scipy.spatial import cKDTree
+        s.m, s.size = m, np.array([np.ptp(m['co'][m['start'][i]:m['start'][i + 1]], axis=0).max() for i in range(len(m['start']) - 1)])
+        s.clean = uv[m['vao'][m['piece']] & ~m['lab']][0, 0]
+        im = np.load(D + '/paint.npy')
+        P = m['co'][m['tri']]
+        A = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
+        k = ~m['flat'][m['piece']]
+        rng = np.random.default_rng(12)
+        t = rng.choice(len(A), 500000, p=np.sqrt(A) * k / (np.sqrt(A) * k).sum())
+        w = rng.dirichlet((1, 1, 1), len(t))
+        s.P, s.W = np.einsum('tc,tcx->tx', w, P[t]), np.sqrt(A[t])
+        n = np.cross(P[t, 1] - P[t, 0], P[t, 2] - P[t, 0])
+        s.N, s.pc = n / np.maximum(np.linalg.norm(n, axis=1), 1e-20)[:, None], m['piece'][t]
+        c = np.einsum('tc,tcx->tx', w, uv[t]) * SIZE
+        a = im[np.clip(c[:, 1].astype(int), 0, SIZE - 1), np.clip(c[:, 0].astype(int), 0, SIZE - 1)] / 255.0
+        v = m['vao'][m['piece'][t]]
+        col = np.einsum('tc,tcx->tx', w, wt[t])                         # (제 그림이 없는 조각은 점에 적힌 것: 그늘, 때, 닳음)
+        s.V = np.where(v[:, None], col[:, :3], np.stack([a[:, 0], a[:, 2], a[:, 1]], 1))
+        s.tree = cKDTree(s.P)
+
+    def make(s, e, ks, rnd):
+        m = s.m
+        k = (s.size[m['piece']] > e * ks) & ~m['flat'][m['piece']] & ~m['near']
+        sh = tool.slim(m['tri'][k].reshape(-1).astype(np.uint32), m['co'].astype(np.float32), np.zeros((len(m['co']), 1), np.float32), [0.0], e)
+        tri = sh.reshape(-1, 3).astype(np.int64)
+        co = m['co']
+        P = co[tri]
+        k = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) > e * e * 0.02      # (바늘 같은 것)
+        tri, P = tri[k], P[k]
+        N, u = creased(co, tri)
+        pc = np.repeat(np.arange(len(m['start']) - 1), np.diff(m['start']))[tri[:, 0]]
+        mt = np.zeros(len(m['start']) - 1, int)
+        mt[m['piece']] = m['mat']
+        mt = mt[pc]
+        U2 = np.zeros((len(tri), 3, 2))
+        cen = np.array([(co[m['start'][i]:m['start'][i + 1]].min(0) + co[m['start'][i]:m['start'][i + 1]].max(0)) / 2 for i in range(len(m['start']) - 1)])
+        bd = np.array([skin.body(rig.NAMES[m['bone'][i]], cen[i]) for i in range(len(cen))])[pc]
+        camo = np.isin(mt, [MATS.index(x) for x in skin.CAMO])
+        for b in np.unique(bd[camo]):
+            q = camo & (bd == b)
+            U2[q] = skin.place(skin.pick(b, u[q], P[q].mean(1)[:, 0]), P[q])
+        # 그늘과 때: 가까운 곳의 것을 고르게(같은 조각, 같은 쪽을 보는 것끼리)
+        r = max(0.10, 2.5 * e)
+        Q = (P * 0.82 + P.mean(1, keepdims=True) * 0.18).reshape(-1, 3)
+        d, ix = s.tree.query(Q, 48, distance_upper_bound=r * 3)
+        ok = ix < len(s.P)
+        ix = np.where(ok, ix, 0)
+        nn = np.repeat(u, 3, 0)
+        w = np.where(ok, s.W[ix] * np.exp(-(d / r) ** 2) * (np.einsum('nkc,nc->nk', s.N[ix], nn) > 0.6) * np.where(s.pc[ix] == np.repeat(pc, 3)[:, None], 1.0, 0.02), 0) + 1e-12
+        V = np.einsum('nk,nkc->nc', w, s.V[ix]) / w.sum(1)[:, None]
+        code = np.repeat(m['bone'][pc] + 64 * mt, 3)
+        col = np.column_stack([V, rnd[np.repeat(pc, 3)]])
+        # 같은 점은 하나로
+        key = np.column_stack([tri.reshape(-1), np.round(N.reshape(-1, 3) * 40).astype(np.int64), np.round(U2.reshape(-1, 2) * 4000).astype(np.int64)])
+        _, at, idx = np.unique(key, axis=0, return_index=True, return_inverse=True)
+        return P.reshape(-1, 3)[at], N.reshape(-1, 3)[at], np.tile(s.clean, (len(at), 1)), U2.reshape(-1, 2)[at], col[at], code[at].astype(np.float32), idx.reshape(-1).astype(np.uint32)
+
+
 turned = lambda x: np.asarray(x).reshape(-1, 3)[:, ::-1].astype('<i4').tobytes()        # (Godot는 겉에서 볼 때 시계 방향)
 
 
@@ -331,7 +422,7 @@ def packed(P, N, U, U2, col, code, l0, lods, fars):
     """점의 차례를 쓰는 차례로 고쳐 바이트로."""
     l0 = tool.order(np.asarray(l0, np.uint32), len(P))
     use = np.full(len(P), -1, np.int64)
-    first = np.unique(l0, return_index=True)
+    first = np.unique(np.concatenate([l0] + [np.asarray(x, np.uint32) for x in lods]), return_index=True)      # (먼 단계만 쓰는 점은 뒤에)
     o = first[0][np.argsort(first[1])]
     use[o] = np.arange(len(o))
     lods = [tool.order(use[x].astype(np.uint32), len(o)) for x in lods]
@@ -380,19 +471,18 @@ def step_pack(D):
     l0 = tool.slim(idx, R, A, wt, FINEST, rims=True)
     say('0단계', len(l0) // 3)
     lods = []
-    only = np.ones(len(P), bool)                                       # 틈으로만 보이는 면: 먼 두 단계에서는 뺌
-    only[idx.reshape(-1, 3)[~m['near']]] = False
-    flat = m['flat'][vp]
     size = np.array([np.ptp(co[m['start'][i]:m['start'][i + 1]], axis=0).max() for i in range(len(m['start']) - 1)])
-    for i, e in enumerate(FAR):
-        s = l0
-        if i == 0:
-            k = np.repeat(flat[l0.reshape(-1, 3)].all(1), 3)
-            lods.append(np.concatenate([tool.slim(l0[~k], R, A, wt, e), l0[k]]))
-        else:
-            drop = (size[vp] < e * (1.6 if i > 1 else 1.0)) | (flat & (i > 1)) | (only & (i > 1))
-            lods.append(tool.slim(l0[np.repeat(~drop[l0.reshape(-1, 3)].any(1), 3)], R, A, [x * (1.0 if i < 2 else 0.5) for x in wt], e))
-        say('어긋남 %.0f mm' % (e * 1000), len(lods[-1]) // 3)
+    k = np.repeat(m['flat'][vp][l0.reshape(-1, 3)].all(1), 3)
+    lods.append(np.concatenate([tool.slim(l0[~k], R, A, wt, FAR[0]), l0[k]]))
+    lods.append(tool.slim(l0[np.repeat(~(size[vp] < FAR[1])[l0.reshape(-1, 3)].any(1), 3)], R, A, wt, FAR[1]))
+    lab = np.repeat(m['lab'], 3)[at]
+    far = Far(D, m, uv, col[:, :3][idx].reshape(-1, 3, 3))
+    for e in FAR[2:]:
+        q = far.make(e, 1.8, rng.random(len(m['start'])))
+        lods.append(q[6] + len(P))
+        P, N, U, U2, col, code = (np.concatenate([a_, b_]) for a_, b_ in zip((P, N, U, U2, col, code), q[:6]))
+    for e, x in zip(FAR, lods):
+        say('어긋남 %.0f mm' % (e * 1000), len(x) // 3)
     keep = ~m['flat'][piece] & (size[piece] > 0.03)
     sh = tool.slim(tri[keep].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], SHADE)
     sa, si = np.unique(sh, return_inverse=True)
@@ -412,9 +502,18 @@ def step_pack(D):
                 p = rig.world(its[i]['p'].co, its[i]['bone'], o)
                 lo, hi = np.minimum(lo, p.min(0)), np.maximum(hi, p.max(0))
     lo, hi = np.minimum(lo, np.minimum(co.min(0), [0, 0, 0])) - 0.05, np.maximum(hi, co.max(0)) + 0.05
+    mt_ = np.zeros(len(m['start']) - 1, int)
+    mt_[piece] = m['mat']
     row = lambda M: [float(x) for x in np.asarray(M)[:3].reshape(-1)]
     v = lambda p: [float(x) for x in p]
-    info = dict(names=rig.NAMES, mats=MATS, axes=[v(rig.AX[n][0]) + v(rig.AX[n][1]) if n in rig.AX else [0.0] * 6 for n in rig.NAMES], box=[v(lo), v(hi)], span=SPAN, num=marks.NUM,
+    lamp = {}
+    for i in np.nonzero(m['own'])[0]:                                  # 등마다의 가운데
+        k = MATS[mt_[i]]
+        if k in ('headlamp', 'taillamp'):
+            c_ = co[m['start'][i]:m['start'][i + 1]]
+            lamp.setdefault(k + ('_l' if c_[:, 0].mean() > 0 else '_r'), []).append(((c_.min(0) + c_.max(0)) / 2, np.ptp(c_, axis=0).max()))
+    lamp = {k: v(max(q, key=lambda y: y[1])[0]) for k, q in lamp.items()}
+    info = dict(lamp=lamp, ground=[2 * GROUND[0], 2 * GROUND[1]], names=rig.NAMES, mats=MATS, axes=[v(rig.AX[n][0]) + v(rig.AX[n][1]) if n in rig.AX else [0.0] * 6 for n in rig.NAMES], box=[v(lo), v(hi)], span=SPAN, num=marks.NUM,
                 wheel=dict(r=form.WHEEL_R, arm=form.ARM, arm_y=form.ARM_Y, y=form.WHEEL_Y, spr=form.PITCH * form.TEETH / (2 * math.pi), idl=form.IDLER_R, rol=form.ROLLER_R), mouth=[form.GX, form.GY, 2.412], limits=[form.UPMIN, form.UPMAX],
                 path=v(track.PATH.reshape(-1)), length=float(track.LEN), links=track.LINKS, half=[track.HK['shoe'], track.HK['horn']], tx=form.TX, wheels=v(form.WHEEL_Z), ends=[form.SPROCKET[0], form.IDLER[0]],
                 ref=[dict(at=json.loads(json.dumps(r)), rows=sum((row(rig.pose(**r)[n]) for n in rig.NAMES), [])) for r in REFS])
@@ -527,6 +626,6 @@ def step_link(D):
 if __name__ == '__main__':
     D = sys.argv[1]
     os.makedirs(D, exist_ok=True)
-    for s in sys.argv[2:] or ['mesh', 'uv', 'bake', 'paint', 'link', 'pack']:
+    for s in sys.argv[2:] or ['mesh', 'uv', 'bake', 'roof', 'paint', 'link', 'pack']:
         globals()['step_' + s](D)
         say(s, '끝')

@@ -1,0 +1,75 @@
+extends "res://tests/vulcan_show.gd"
+## The final chapter's 비호 복합 (BihoArt) to be looked at, in the Vulcan's yard. Not a test (run.tscn -- --only=biho has those). A real
+## window, as vulcan_show:
+## xvfb-run -a -s "-screen 0 1600x1000x24" godot --rendering-driver vulkan --resolution 1600x1000 --path godot res://tests/biho_show.tscn -- --out=<dir> --cams=q1,left
+## (--rendering-driver opengl3 for the web's renderer). --pose=turn:40,up:30,pod:20,radar:60,look:-20,rollL:1.2,rollR:1.2,kick:0.05/0,sag0:0.04 (sag0 .. sag11), sway:6/2
+## --cam=x,y,z,x,y,z,mm (its own frame: +z the way it drives, +x its left, y up) --number=0..3 --film=<pictures> --from --to --step (its film, below)
+## --show=normal|shade|wear|dirt|paint|random (that alone) --sun=x,y,z --time --holes --lod=<px>, --dust --worn --wet --lamps --eased as the shader names them
+
+const VIEWS := {
+	"left": [60.0, 1.95, 0.0, 0.0, 1.95, 0.0, 280], "right": [-60.0, 1.95, 0.0, 0.0, 1.95, 0.0, 280], "top": [0.0, 60.0, 0.0, 0.0, 0.0, 0.0, 270], "front": [0.0, 1.7, 26.0, 0.0, 2.0, 0.0, 175], "rear": [0.0, 2.2, -26.0, 0.0, 2.0, 0.0, 175],
+	"q1": [6.4, 2.6, 8.6, 0.0, 1.75, 0.0, 40], "q2": [-6.4, 2.4, 8.6, 0.0, 1.75, 0.0, 40], "q3": [6.4, 2.8, -8.6, 0.0, 1.75, 0.0, 40], "q4": [-6.4, 2.8, -8.6, 0.0, 1.75, 0.0, 40], "high": [6.8, 6.6, 7.4, 0.0, 1.5, 0.0, 42],
+	"nose": [3.6, 2.4, 7.0, 0.2, 1.3, 2.0, 44], "noseR": [-3.6, 2.2, 7.0, -0.2, 1.3, 2.0, 44], "deck": [2.8, 4.6, 4.6, 0.0, 1.9, 1.0, 42], "deckr": [2.6, 4.8, -5.6, 0.0, 1.9, -2.2, 42], "tail": [-1.8, 2.0, -7.4, 0.0, 1.3, -3.2, 42], "tailL": [2.8, 2.2, -7.0, 0.2, 1.3, -3.2, 42],
+	"run": [5.2, 1.0, 3.6, 1.4, 0.7, 1.2, 42], "runr": [5.2, 1.0, -3.8, 1.4, 0.7, -1.4, 42], "tower": [4.6, 4.2, 4.4, 0.0, 2.6, -0.6, 46], "towerr": [-4.4, 4.0, -5.2, 0.0, 2.7, -1.0, 46], "mast": [3.4, 4.0, 1.6, 0.0, 3.5, -2.2, 60], "man": [3.6, 1.7, 5.2, 0.0, 1.6, 0.6, 26], "far": [22.0, 9.0, 34.0, 0.0, 1.8, 0.0, 60]}
+var gun: BihoArt.Rig; var sun: DirectionalLight3D
+
+func _ready() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		var k := a.trim_prefix("--").split("=", true, 1); args[k[0]] = k[1] if k.size() > 1 else "1"
+	Gfx.fplus = RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	get_viewport().msaa_3d = Viewport.MSAA_4X; RenderingServer.directional_shadow_atlas_set_size(4096, true); if Gfx.fplus: RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)   # (as the game's best)
+	cam = Camera3D.new(); cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = 0.05; cam.far = 1200.0; cam.set_cull_mask_value(Gfx.STAND_IN, false); cam.set_cull_mask_value(MoonShadow.ENCODE, false); cam.set_cull_mask_value(AoView.LAYER, false); add_child(cam)
+	_yard(); sun = get_children().filter(func(n: Node) -> bool: return n is DirectionalLight3D and (n as DirectionalLight3D).light_specular > 0.0)[0]
+	var held := [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)]; var t0 := Time.get_ticks_usec()
+	gun = BihoArt.make(self, Transform3D.IDENTITY, int(args.get("number", "0")))
+	if args.has("time"): print("made in %.0f ms; its pictures hold %.0f MB, its meshes %.0f MB" % [(Time.get_ticks_usec() - t0) / 1000.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) - held[0]) / 1048576.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) - held[1]) / 1048576.0])
+	gun.around(Color(0.60, 0.68, 0.74), Color(0.13, 0.28, 0.56), Color(0.24, 0.23, 0.20)); gun.pose(); _go.call_deferred(Vector3.ZERO)
+
+func _pose(s: String) -> void:
+	for kv: String in s.split(",", false):
+		var q := kv.split(":"); var v := q[1].split_floats("/")
+		if q[0].begins_with("sag"): gun.sag[int(q[0].substr(3))] = v[0]
+		elif q[0] == "rollL": gun.roll.x = v[0]
+		elif q[0] == "rollR": gun.roll.y = v[0]
+		elif q[0] in ["kick", "sway"]: gun.set(q[0], Vector2(v[0], v[1] if v.size() > 1 else v[0]))
+		else: gun.set(q[0], v[0])
+	gun.pose()
+
+func _see(c: Array) -> void:   # (an eye and what it looks at, given in its own frame)
+	var d := Vector3(c[0], c[1], c[2]).distance_to(Vector3(c[3], c[4], c[5])); sun.directional_shadow_max_distance = maxf(24.0, d * 1.4)
+	var t := gun.root.transform; cam.fov = rad_to_deg(2.0 * atan(18.0 / float(c[6]))); var e := t * Vector3(c[0], c[1], c[2]); var o := t * Vector3(c[3], c[4], c[5])
+	cam.look_at_from_position(e, o, Vector3.UP if absf((o - e).normalized().y) < 0.99 else t.basis.x)
+
+func _go(_at: Vector3) -> void:
+	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out)
+	if args.has("lod"): get_viewport().mesh_lod_threshold = float(args.lod)
+	if args.has("pose"): _pose(args.pose)
+	if args.has("holes"): var hm := ShaderMaterial.new(); hm.shader = Shader.new(); hm.shader.code = (HOLES % 64).replace("bones[144]", "bones[132]"); gun.mi.material_override = hm; gun.smat = hm; gun.pose(); gun.under.visible = false; get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	for k: String in ["dust", "worn", "wet", "lamps", "eased"]:
+		if args.has(k): gun.dress(k, float(args[k]))
+	if args.has("show"):      # (one of the things its picture is made of, alone: --show=normal, shade, wear, dirt, paint, random)
+		var what: String = {"normal": "normalize(way) * 0.5 + 0.5", "shade": "vec3(shade)", "wear": "vec3(wear)", "dirt": "vec3(dirt)", "paint": "base", "random": "vec3(COLOR.a)"}[args.show]
+		for m: ShaderMaterial in [gun.mat, gun.bmat]: var sh := Shader.new(); sh.code = m.shader.code.replace("EMISSION = albedo_of(emis); HAZE", "ALBEDO = vec3(0.0); METALLIC = 0.0; SPECULAR = 0.0; occ = 0.0; EMISSION = albedo_of(%s);" % what); m.shader = sh
+	if args.has("film"): await _film(out, Vector3.ZERO); get_tree().quit(); return
+	var list: Array = []
+	if args.has("cam"): list.push_back(["cam", Array((args.cam as String).split_floats(","))])
+	for n: String in (args.get("cams", "" if args.has("cam") else "q1") as String).split(",", false): list.push_back([n, VIEWS[n]])
+	for c: Array in list:
+		_see(c[1])
+		for i in 3: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		if args.has("time"): _time(c[0])
+		var f := "%s/%s.png" % [out, c[0]]; get_viewport().get_texture().get_image().save_png(f); print("saved ", f)
+	get_tree().quit()
+
+func _time(n: String) -> void:
+	var ms := {true: [], false: []}; var tris := {}; var calls := {}
+	for turn in 3:
+		for on: bool in [true, false]:
+			gun.root.visible = on; RenderingServer.force_draw()
+			for i in 3: var t0 := Time.get_ticks_usec(); RenderingServer.force_draw(); ms[on].push_back((Time.get_ticks_usec() - t0) / 1000.0)
+			tris[on] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME); calls[on] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	gun.root.visible = true; for on: bool in [true, false]: ms[on].sort()
+	var t0 := Time.get_ticks_usec(); for i in 200: gun.turn += 0.1; gun.pose()
+	var t1 := Time.get_ticks_usec(); for i in 200: gun.roll += Vector2.ONE * 0.05; gun.pose()
+	print("%s: with it %.0f ms a frame, %d triangles, %d calls; without it %.0f ms, %d, %d; posing it %.3f ms standing, %.3f ms driving" % [n, ms[true][4], tris[true], calls[true], ms[false][4], tris[false], calls[false], (t1 - t0) / 200000.0, (Time.get_ticks_usec() - t1) / 200000.0])
