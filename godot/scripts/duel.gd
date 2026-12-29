@@ -13,7 +13,8 @@ extends RefCounted
 ## has to find his feet again, and a cut then goes deepest.
 ## A cut at him while he walks he catches on his crossed blades: nothing of it reaches him, and yours is thrown back (튕김):
 ## for a moment you can neither cut nor guard nor step (다음 버전, C-ㅁ-14: the owner would have a cut at him while he guards cost
-## you a delay and him nothing; till then a third of it got through and nothing befell you).
+## you a delay and him nothing; till then a third of it got through and nothing befell you). One you begin further off than WARD
+## and carry in to him at a run he never catches (C-ㅁ-16, the owner's: "멀리서 휘두르기 시작해 뛰어들며 벤 칼은 … 막지 못하게 해").
 ##
 ## It is made with the stage (Game.begin) and takes over what Guns would do with your buttons (Guns.update) and what Enemies
 ## would do with him (Enemies.update). His body is Duelist, your hand and blade SaberHand, what shows on the ground DuelMarks,
@@ -45,7 +46,7 @@ const EASY_HIM := {"cool": [1.4, 2.2], "tell": 1.3, "rest": 1.15}   # (이지모
 const RUN := {"from": 6.2, "speed": 5.4}              # (further off than this he runs to you)
 const NEARS := [4.0, 5.6, 8.5]                        # (up to here cuts, the leap or a whirl; up to here the leap or a rush; up to here now and then a rush)
 const FAR := {"from": 9.0, "secs": 3.0, "to": 13.0}   # (kept so far off for so long he rushes, once within the last)
-const WARD := {"near": 1.0, "wide": 1.4}               # (he crosses his blades before a cut begun up to so much further off than it reaches (m), as far to the side of where he looks as this (rad))
+const WARD := {"near": 1.0, "wide": 1.4}               # (he crosses his blades before a cut begun up to so much further off than it reaches (m), as far to the side of where he looks as this (rad); before one begun further off he does not, though you bring it in to him)
 const TIRED_OF := {"cuts": 3, "easy": 5, "quick": 0.82}   # (each time he has caught so many cuts he answers with two of his, told in so much of their time)
 const REEL := 1.4                                     # (thrown back: how long he stands open)
 const SAYS := {"start": "총은 내려놔라. 정정당당하게, 검으로 싸우자!", "half": "제법이군… 이제부터 진심이다!", "end": "훌륭한… 승부였다…", "again": "일어나라. 아직 끝나지 않았다."}
@@ -68,7 +69,7 @@ var _my := Vector2.INF; var _turning := 0.0; var _was_up := false
 # him
 var mode := "wait"; var t := 0.0; var move := ""; var mt := 0.0; var bi := 0; var blows: Array = []; var lead0 := 0.0; var gap := 9.0; var way := Vector2(0, 1)
 var v := Vector2.ZERO; var vel := Vector2.ZERO; var push := Vector2.ZERO; var sharp := 7.0; var room := -1.0; var hit_n := 0; var hit_at := -9.0
-var slips := false                # (your cut began while he heeded none: behind him, or he open or busy with his own)
+var seen := false                 # (your cut began where he heeds it, wards(): not from behind him, nor while he was open or busy with his own, nor from further off than WARD)
 var shove := 0.0                  # (his blades pushed out against yours for so long as they catch it)
 var begun := 0; var cool := 1.0; var side := 1.0; var side_t := 0.0; var far_t := 0.0; var guard_t := 0.0; var blocks := 0; var open := false; var rest_for := 0.0; var angry := false; var last := ["", ""]; var lane := Vector3.ZERO; var long_ := 0.0; var gone_ := 0.0; var spun := 0.0; var spin_to := 0.0
 var mark := {}                    # what he is about to do, for the ground and the screen: {shape, at, yaw, r, w, u (0..1 of its time gone), left (s), red, me (it would reach you)}
@@ -204,11 +205,11 @@ func _cut() -> void:
 	if not e.alive: return
 	if off_look() < 0.7 and gap > 1.75 and gap < REACH + 1.2:   # (a small step in to him)
 		var d := -way; pl.vel.x += d.x * 5.2; pl.vel.z += d.y * 5.2
-	slips = not _heeds(); _sees_cut()
+	seen = wards(); _sees_cut()
 
 func _cut_lands(C: Dictionary) -> void:
 	if not e.alive or gap > REACH + 0.25 or off_look() > WIDE: return
-	if guard_t > 0.0 and (mode == "stalk" or mode == "talk"): _caught(); return   # (his crossed blades are in its way)
+	if seen and (mode == "stalk" or mode == "talk"): _caught(); return   # (his crossed blades are in its way)
 	var d := Vector3(-way.x, 0.0, -way.y); var at := his_chest() - d * 0.24 * e.scale + Vector3(0.0, [0.12, -0.05, 0.22][cut], 0.0); var dmg: float = float(C.dmg) * (float(EASY.cut) if easy() else 1.0)
 	guns.hits += 1; en.cause = "saber"; en.yours = true
 	var deep := open; var dead := en.damage(e, dmg * (DEEP if deep else 1.0), at, d, false); en.yours = false; stop = 0.075 if cut == 2 or deep else 0.045
@@ -266,14 +267,14 @@ func _clash(at: Vector3, k: float, snd := "duel_clash") -> void:
 # him
 # =====================================================================================================================
 ## whether a cut of yours begun now would be caught: he walks round you with both blades free and has you before him, or has leapt
-## back to speak. In the middle of a thing of his, getting his breath after it or reeling he can not
-func wards() -> bool: return _heeds() and (mode == "talk" or gap <= REACH + float(WARD.near))
+## back to speak, and you are near (WARD). In the middle of a thing of his, getting his breath after it or reeling he can not
+func wards() -> bool: return _heeds() and gap <= REACH + float(WARD.near)
 func _heeds() -> bool: return e != null and e.alive and pl.hp > 0.0 and (mode == "talk" or (mode == "stalk" and fwd().angle_to(Vector3(way.x, 0.0, way.y)) <= float(WARD.wide)))
-## a cut of yours is on its way: on his feet and facing you he brings his blades up before him; at one begun too far off to reach him
-## (다음 버전) as you come in with it. One begun behind him, or while he was open or busy with his own, he does not catch, though he be
-## round or done with it by the time it lands
+## a cut of yours is on its way, and he had an eye on it as it began: on his feet he brings his blades up before him and holds them there
+## till it has come. One begun behind him, while he was open or busy with his own, or further off than WARD, he does not catch, though he
+## be round, or done with it, or you be right before him by the time it lands
 func _sees_cut() -> void:
-	if mode == "stalk" and guard_t <= 0.0 and not slips and wards(): guard_t = 0.6; el.hold_as("cross")
+	if seen and mode == "stalk" and guard_t <= 0.0: guard_t = 0.6; el.hold_as("cross")
 
 ## his whole mind, each frame (Enemies.update): he is moved and turned here alone
 func tick(dt: float) -> void:

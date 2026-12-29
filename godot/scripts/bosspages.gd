@@ -112,7 +112,7 @@ static func _duelist() -> Dictionary:
 			["받아치기", "노란 공격이 닿기 %s초 안에(이지모드 %s초) 막으면 두목이 %s초 동안 휘청거리고 막기가 %s 찹니다. 그 전에 %s초는 막기를 떼고 있어야 합니다." % [_f(Duel.PARRY), _f(Duel.PARRY_EASY), _f(Duel.REEL), _f(G.won), _f(Duel.PARRY_GAP)]],
 			["피하기", "처음 %s초 동안은 아무것도 맞지 않습니다. %s초 뒤에 다시 피할 수 있습니다." % [_f(Duel.STEP.safe), _f(Duel.STEP.wait)]],
 			["내 베기", "%s m까지 닿고, 이어서 베면 %s · %s · %s입니다." % [_f(Duel.REACH), _f(C[0].dmg), _f(C[1].dmg), _f(C[2].dmg)]],
-			["막힌 베기", "두목은 걸어 다니는 동안 내 베기를 두 칼로 막습니다. 막히면 피해가 0이고, 내 칼이 튕겨 나서 %s초 동안(이지모드 %s초) 베기도 막기도 피하기도 하지 못합니다. 두목의 다음 공격은 그 시간이 끝날 때쯤 시작됩니다." % [_f(Duel.BOUNCE), _f(Duel.BOUNCE_EASY)]],
+			["막힌 베기", "두목은 걸어 다니는 동안 내 베기를 두 칼로 막습니다. 막히면 피해가 0이고, 내 칼이 튕겨 나서 %s초 동안(이지모드 %s초) 베기도 막기도 피하기도 하지 못합니다. 두목의 다음 공격은 그 시간이 끝날 때쯤 시작됩니다. %s m보다 멀리서 휘두르기 시작해 뛰어들며 벤 칼은 막지 못합니다." % [_f(Duel.BOUNCE), _f(Duel.BOUNCE_EASY), _f(Duel.REACH + float(Duel.WARD.near))]],
 			["빈틈", "공격이 끝난 뒤에는 막지 못합니다. 번갈아 베기 뒤 %s초, 내려 베기 뒤 %s초, 돌진 뒤 %s초, 회전 베기 뒤 %s초입니다. 빨간 공격 뒤와 받아쳤을 때는 내 베기가 %s배로 들어갑니다." % [_f(M.twin.rest), _f(M.cross.rest), _f(M.rush.rest), _f(M.whirl.rest), _f(Duel.DEEP)]],
 			["공격을 고르는 법", "처음 두 번은 언제나 번갈아 베기이고, 같은 공격을 세 번 이어서 하지는 않습니다. 내 베기를 %d번(이지모드 %d번) 막을 때마다 더 빠른 번갈아 베기로 되받습니다." % [Duel.TIRED_OF.cuts, Duel.TIRED_OF.easy]],
 			["이지모드", "받는 피해가 %s로 줄고, 내 베기가 %s배로 들어갑니다. 예고는 %s배, 빈틈은 %s배로 길어집니다. 두목이 막지 못할 때만 저절로 벱니다." % [_p(Duel.EASY.hurt), _f(Duel.EASY.cut), _f(E.tell), _f(E.rest)]]]}

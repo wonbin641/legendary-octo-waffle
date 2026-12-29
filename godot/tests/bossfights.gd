@@ -244,6 +244,18 @@ func _duelist() -> void:
 		var yellow: Array = cut.call(k, "yellow"); var red_: Array = cut.call(k, "red"); var held: Array = cut.call(k, "walks")
 		same("your cut %d, after a yellow blow" % (k + 1), each[k], yellow[0], 0.1); same("...after a red one", each[k] * deep, red_[0], 0.1); same("...into his crossed blades", stuck[0], held[0], 0.0); same("...and how long you do nothing", stuck[1], held[1], 0.09); same("...whatever you press", 0, held[2], 0.0)
 	Store.save.mode = "easy"; Store.save.top = "easy"; var soft: Array = cut.call(0, "walks"); Store.save.mode = "hard"; Store.save.top = "hard"; same("in 이지모드: into his blades", stuck[0], soft[0], 0.0); same("...how long you do nothing", stuck[2], soft[1], 0.09)
+	# ...and from how far off a cut brought in to him at a run is not caught (다음 버전, C-ㅁ-16)
+	var from := func(gap: float) -> float:
+		put.call(gap); D.combo = 0; D.idle = 9.0; b.hp = b.max_hp * 0.4; var h0: float = b.hp; g.trigger_edge = true
+		for i in int(0.4 / DT):
+			if D.cut >= 0 and not D.landed: pl.vel.z = -14.0
+			main.tick(DT); pl.hp = 1e6
+		u.call(); return snappedf(h0 - b.hp, 0.1)
+	var ends := []
+	for i in 14:   # (3.3 m to 3.95 m: the first that goes in)
+		var gap := 3.3 + i * 0.05
+		if from.call(gap) > 0.0: ends.push_back(gap)
+	same("from how far off a cut brought in at a run goes in", stuck[3], ends.min() if not ends.is_empty() else -1.0, 0.051); yes("...and from any further too, whole", ends.size() >= 5 and is_equal_approx(ends.max() - ends.min(), (ends.size() - 1) * 0.05) and from.call(4.2) == each[0], [ends, from.call(4.2)])
 	var gaps_ := []
 	for what: String in ["twin", "cross", "rush", "whirl"]:
 		put.call({"twin": 2.6, "cross": 3.6, "rush": 5.0, "whirl": 2.8}[what]); D.angry = what == "whirl"; D._begin(what); var opens := 0.0

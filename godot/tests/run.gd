@@ -27708,24 +27708,40 @@ func _duel_caught(S: Dictionary) -> void:
 		match how:
 			"walks", "from behind": d._calm(99.0)
 			"walks, you come at a run": d._calm(99.0); _duel_put(S, 4.4); _duel_go(S, DT)
+			"walks, you come from near by": d._calm(99.0); _duel_put(S, 3.5); _duel_go(S, DT)
+			"walks with his blades up yet, you come at a run": d._calm(99.0); _duel_put(S, 4.4); _duel_go(S, DT); d.guard_t = 0.6; d.el.hold_as("cross")
 			"walks again by the time it lands": d.mode = "rest"; d.t = 0.0; d.rest_for = 0.1; d.cool = 99.0
-			"speaks": d._talk(); _duel_go(S, 0.6)
+			"speaks", "speaks, you come at a run": d._talk(); _duel_go(S, 0.6)
 			"strikes": d._begin("cross")
 			"after it": d._to_rest(1.0, true)
 			"after the two cuts": d._to_rest(1.0, false)
 			"reels": d._reel(1.4)
-		if how == "speaks": pl.pos = d.e.pos + Vector3(0, 0, 2.2)
+		if how.begins_with("speaks"): pl.pos = d.e.pos + Vector3(0, 0, 4.4 if how.contains("run") else 2.2); _duel_go(S, DT)
 		if how == "from behind": d.e.yaw = PI
 		if how == "reels": d.push = Vector2.ZERO; d.vel = Vector2.ZERO; d.e.pos = Vector3(0, 0, -1.1)
 		var shows := d.wards(); g.trigger_edge = true
 		_duel_go(S, 0.3, func() -> void:
-			if how == "walks, you come at a run" and not d.landed: pl.vel.z = -14.0
+			if how.contains("you come") and not d.landed: pl.vel.z = -14.0
 			if how == "walks again by the time it lands": d.cool = 99.0)
 		return [roundi(d.e.max_hp - d.e.hp), d.tally.caught, shows, d.mode]
 	var when := {}
-	for how: String in ["walks", "walks, you come at a run", "speaks", "from behind", "strikes", "after it", "after the two cuts", "reels", "walks again by the time it lands"]: when[how] = at.call(how)
-	check(DUEL + "he catches a cut while he walks about before you, one you bring with you from further off too, or speaks: not from behind him, not while he strikes, gets his breath or reels: then it goes in, though he be done with that by the time it lands; and the shield by the middle of the screen (Duel.wards) shows just when he would",
-		when.walks == [0, 1, true, "stalk"] and when["walks, you come at a run"] == [0, 1, false, "stalk"] and when.speaks == [0, 1, true, "talk"] and when["from behind"] == [90, 0, false, "stalk"] and when.strikes == [90, 0, false, "move"] and when["after it"] == [135, 0, false, "rest"] and when["after the two cuts"] == [90, 0, false, "rest"] and when.reels == [135, 0, false, "reel"] and when["walks again by the time it lands"] == [90, 0, false, "stalk"], when)
+	for how: String in ["walks", "walks, you come from near by", "walks, you come at a run", "walks with his blades up yet, you come at a run", "speaks", "speaks, you come at a run", "from behind", "strikes", "after it", "after the two cuts", "reels", "walks again by the time it lands"]: when[how] = at.call(how)
+	check(DUEL + "he catches a cut you begin near him while he walks about before you or speaks, though you step in with it: not from behind him, not while he strikes, gets his breath or reels: then it goes in, though he be done with that by the time it lands; nor one you begin further off and bring in to him at a run (다음 버전, the owner's: \"멀리서 휘두르기 시작해 뛰어들며 벤 칼은 두목이 막지 못했어요. 이거는 막지 못하게 해\"), be his blades up yet from the cut before or he speaking; and the shield by the middle of the screen (Duel.wards) shows just when he would",
+		when.walks == [0, 1, true, "stalk"] and when["walks, you come from near by"] == [0, 1, true, "stalk"] and when["walks, you come at a run"] == [90, 0, false, "stalk"] and when["walks with his blades up yet, you come at a run"] == [90, 0, false, "stalk"] and when.speaks == [0, 1, true, "talk"] and when["speaks, you come at a run"] == [90, 0, false, "talk"] and when["from behind"] == [90, 0, false, "stalk"] and when.strikes == [90, 0, false, "move"] and when["after it"] == [135, 0, false, "rest"] and when["after the two cuts"] == [90, 0, false, "rest"] and when.reels == [135, 0, false, "reel"] and when["walks again by the time it lands"] == [90, 0, false, "stalk"], when)
+	# just where that begins: each of the three cuts, in both modes, begun a hand's breadth within it and as much beyond it, brought in at a run
+	var edge := Duel.REACH + float(Duel.WARD.near); var sides := {}; var odd := []
+	for md: String in ["hard", "easy"]:
+		_duel_mode(md)
+		for k in 3:
+			for from: float in [edge - 0.08, edge + 0.08]:
+				var d := _duel_new(S, 2.2); d._calm(99.0); _duel_put(S, from); _duel_go(S, DT); _duel_put(S, from); d.combo = k; d.idle = 0.0; g.trigger_edge = true
+				_duel_go(S, 0.35, func() -> void:
+					if not d.landed and d.cut >= 0: pl.vel.z = -14.0)
+				var got := [roundi(d.e.max_hp - d.e.hp), d.tally.caught]; sides["%s %d %.2f" % [md, k + 1, from]] = got
+				if got != ([0, 1] if from < edge else [roundi(float(Duel.CUTS[k].dmg) * (float(Duel.EASY.cut) if md == "easy" else 1.0)), 0]): odd.push_back([md, k, from, got])
+	_duel_mode("hard")
+	check(DUEL + "…how far off that is: begun up to 3.65 m from him each of the three cuts is caught, begun further off none of them, in 이지모드 as well; and then all of it goes in",
+		odd.is_empty() and is_equal_approx(edge, 3.65) and sides.size() == 12, [odd, sides])
 	# he lets you off none of it, nor strikes you in it: over a minute of cutting at him blindly
 	var how_it_goes := func(md: String, sd: int, sec: float, by_hand := true) -> Dictionary:
 		_duel_mode(md); var d := _duel_new(S, 2.2); d.rng.seed = sd; d._calm(0.3); g.trigger = by_hand; g.auto_fire = not by_hand; var L := {"n": 0, "least": 9.0, "in_it": 0, "quick": 0, "begun": 0, "left": 0.0, "t": 0.0, "end": -1.0, "caught": 0}; var b0 := [d.begun]
@@ -28018,7 +28034,7 @@ func _duel_hand(S: Dictionary) -> void:
 	pl.in_s = 1.0; pl.jump_buf = 0.1; _duel_go(S, 0.7, watch); pl.in_s = 0.0
 	g.ads_held = false; _duel_go(S, 0.5, watch); _duel_put(S, 2.6); d._begin("twin"); _duel_go(S, 0.55 - 0.12, watch); g.ads_held = true; _duel_go(S, 0.8, watch); var parried: int = d.tally.parry; g.ads_held = false
 	for k in 3:   # (튕김, 다음 버전: each of the three thrown back, the first into a guard as soon as it can be)
-		d._calm(99.0); _duel_go(S, 0.5, watch); _duel_put(S, 2.2); d.combo = k; d.idle = 0.0; g.trigger_edge = true; _duel_go(S, 1.3 if k > 0 else 0.6, watch)
+		d._calm(99.0); _duel_go(S, 0.5, watch); _duel_put(S, 2.2); _duel_go(S, DT, watch); d.combo = k; d.idle = 0.0; g.trigger_edge = true; _duel_go(S, 1.3 if k > 0 else 0.6, watch)   # (the first frame: he sees how near you are now)
 		if k == 0: g.ads_held = true; _duel_go(S, 0.9, watch); g.ads_held = false; _duel_go(S, 0.3, watch)
 	var offs: int = d.tally.caught
 	_duel_hold(d); _duel_go(S, 0.6, watch); d.meter = 0.0; d._broken(); _duel_go(S, 1.3, watch); pl.hp = 1000.0; _duel_go(S, 0.8, func() -> void: M.v3.k = move_toward(M.v3.k, 1.0, DT / 0.3); watch.call()); var low := [h.at.origin, h.at.basis.y]; h.gone(); M.view.queue_free()
