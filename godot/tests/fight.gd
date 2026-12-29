@@ -83,8 +83,8 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (24: 1-3's duel, by a bot that sees his blows, 1.107.0, and the keys that do nothing there; 9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, the demon's wings and whisper (1.107.0), and 1-3's duel with real keys (1.107.0); 25: 최종장1, from the menu through its film to the Vulcan; 26: 최종장2, from the menu to its result sheet (1.110.0)
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 25", "fight 26", "fight 27", "fight 28", "fight 29",
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, the demon's wings and whisper (1.107.0), and 1-3's duel with real keys (1.107.0), 응애 put away and taken out with real keys ((다음 버전)); 25: 최종장1, from the menu through its film to the Vulcan; 26: 최종장2, from the menu to its result sheet (1.110.0)
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "palkeys", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 25", "fight 26", "fight 27", "fight 28", "fight 29",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "view3 posts", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon", "roster"]
 const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
@@ -130,6 +130,7 @@ func _ready() -> void:
 			else: _fight(int(w[1]))
 		"third": _fight(int(w[1]), true)
 		"duelkeys": _duel_keys()
+		"palkeys": _pal_keys()
 		"realm": _realm(w[1], w[2], float(w[3]))
 		"caldera": _caldera(w[1], w[2], float(w[3]))
 		"plain": _plain(w[1], float(w[2]), w[3] == "end")
@@ -1492,6 +1493,25 @@ func _duel_fight(third := false) -> void:
 
 ## every key, button and pull of it as a player's hand gives them; what does nothing there; a coin; leaving
 func _pull(ax: JoyAxis, v: float) -> void: var e := InputEventJoypadMotion.new(); e.device = 0; e.axis = ax; e.axis_value = v; main._unhandled_input(e)
+## (다음 버전): 응애 put away and taken out as a player does it: T and a pad's D-pad left go round the three, the pause menu's button
+## does it while the fight stands still and it is gone as the fight goes on; the next stage begins as the last was left
+func _pal_keys() -> void:
+	Store.save.mite = "spared"; Store.fix_save(); Store.settings.palAi = "free"; Store.settings.god = true; main.command("start 1"); var en = main.enemies; var g = main.game; var feed := []; var fs: Callable = g.feed
+	g.feed = func(s: String, a = 0, b = false) -> void: feed.push_back(s); if fs.is_valid(): fs.call(s, a, b)
+	var row := func() -> Array:   # (the pause menu's row: its buttons, * on the lit one)
+		var r: Array = main.ui.screens["pause"].find_children("*", "HBoxContainer", true, false).filter(func(q): return str(q.get_meta("two", "")) == "응애 AI" and not q.is_queued_for_deletion())
+		return [] if r.is_empty() else r[0].find_children("*", "Button", true, false)
+	var marks := func() -> Array: return row.call().map(func(b): return (b as Button).text + ("*" if bool(b.get_meta("on", false)) else ""))
+	var is_ := func() -> Array: var p = en.pal; return [MitePal.mode(), p.up, p.visible]
+	_frames(6, TICK); var got := [is_.call()]; _tap(KEY_T); got.push_back(is_.call()); _tap(KEY_T); got.push_back(is_.call()); _frames(30, TICK); got.push_back(is_.call()); _pad_tap(JOY_BUTTON_DPAD_LEFT); got.push_back(is_.call()); var said := feed.filter(func(s): return str(s).begins_with("응애 AI: ")); feed.clear(); _frames(30, TICK)
+	check("응애 put away and taken out in a fight with T, or a pad's D-pad left, round the three: 자율, 협동, 수납 and 자율 again, each said on the feed; put away it is out of the fight at once and out of sight a moment later ((다음 버전))",
+		got == [["free", true, true], ["coop", true, true], ["stow", false, true], ["stow", false, false], ["free", true, true]] and said == ["응애 AI: 협동 · 곁에서 함께 싸웁니다", "응애 AI: 수납 · 넣어 두고 혼자 싸웁니다", "응애 AI: 자율 · 스스로 적을 찾아 싸웁니다"], [got, said])
+	_tap(KEY_ESCAPE); var held := [main.state, marks.call()]; var bs: Array = row.call(); (bs[2] as Button).pressed.emit(); held.append_array([marks.call(), is_.call()]); _frames(20, TICK); held.push_back(is_.call()); _tap(KEY_ESCAPE); _frames(30, TICK); held.append_array([main.state, is_.call()]); var fired: int = en.pal.fired; _frames(120, TICK); held.push_back(en.pal.fired - fired)
+	main.command("start 2"); feed.clear(); _frames(6, TICK); held.append_array([is_.call(), feed.filter(func(s): return str(s).begins_with("응애"))])
+	check("...and with the pause menu's row, whose lit button is the one that holds: 수납 pressed while the fight stands still, it is gone as the fight goes on and fires no more, and the next stage begins with it put away and says how to take it out ((다음 버전))",
+		held == ["paused", ["자율*", "협동", "수납"], ["자율", "협동", "수납*"], ["stow", false, true], ["stow", false, true], "playing", ["stow", false, false], 0, ["stow", false, false], ["응애는 수납 중입니다 · 혼자 싸웁니다 · T 키로 꺼냄"]], held)
+	main.command("menu")
+
 func _mouse(b: MouseButton, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.factor = 1.0; main._unhandled_input(e)
 func _duel_keys() -> void:
 	Store.save.cleared = [1, 6, 5]; Store.save.owned = Weapons.ORDER.duplicate(); Store.save.mite = "spared"; Store.fix_save(); main.command("start 24 intro"); var g = main.game; var d = g.duel; var pl = main.player; var gn = main.guns; var hud = main.hudd

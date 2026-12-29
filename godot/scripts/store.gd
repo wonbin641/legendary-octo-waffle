@@ -116,7 +116,7 @@ func load_save() -> void:
 ## easyCorpse (1.70.0, the owner's): 이지모드's two switches, auto-fire (the Android app's and a tablet's only: elsewhere it is
 ## always on in 이지모드) and the zombie corpse shot, both on to begin with (main.apply_settings). hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
 ## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's. palAi (1.85.0, the owner's):
-## 응애's mind at your side, "coop" (협동) or "free" (자율) (MitePal). shopCur (1.86.0): the coin shop's money, "KRW" (won: a card,
+## what 응애 at your side is to do, "coop" (협동), "free" (자율) or "stow" (수납: put away, (다음 버전)) (MitePal). shopCur (1.86.0): the coin shop's money, "KRW" (won: a card,
 ## an easy payment) or "USD" (dollars: PayPal), "" till chosen (then won on a Korean device, dollars elsewhere: Ui.shop_cur).
 ## view3 (1.95.0, the owner's): 3인칭, the fight seen from behind you (View3), off to begin with; hero: whose body that is, the
 ## "man"'s or the "woman"'s (HeroArt.KINDS). tryRace (1.107.0): developer mode's, the people whose reward is tried (Law.tried);
@@ -137,7 +137,7 @@ const WEB_CALM := "(function(){try{return !!(window.matchMedia && matchMedia('(p
 ## what a setting may be: a number's range, a choice's names (Ui.GFX, Ui.CROSS and Ui.HP_NUM have them, the checks keep them
 ## in step); a switch is true or false, a colour six hex digits
 const RANGES := {"sens": [0.2, 3.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "sfx": [0.0, 1.0], "shake": [0.0, 1.0]}
-const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free"], "shopCur": ["", "KRW", "USD"], "hero": ["man", "woman"], "whisper": ["ball", "all", "stop"],
+const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free", "stow"], "shopCur": ["", "KRW", "USD"], "hero": ["man", "woman"], "whisper": ["ball", "all", "stop"],
 	"vsync": ["on", "off", "adaptive"], "fpsCap": ["0", "30", "60", "75", "120", "144", "165", "240"], "draw": ["auto", "fine", "light"]}
 ## the settings as they were read brought into shape (a file edited by hand, an older version's, another device's): anything
 ## out of its range or not what it may be is what a new player starts with (d0), never left to break the game later

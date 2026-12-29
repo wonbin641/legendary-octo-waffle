@@ -1497,7 +1497,7 @@ func press_key(k: int) -> void:
 			if k == skill_key(sk): use_skill(sk)
 		if k == KEY_J and enemies.whisper != null: enemies.whisper.other()   # (the next of its three ways, for the owner to lay them side by side)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
-		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
+		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 자율 or 협동, 1.85.0, or put away, (다음 버전); a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
 		if k >= KEY_1 and k <= KEY_9: guns.switch_slot(k - KEY_1)
 		if k == KEY_ESCAPE or k == KEY_P: pause_game()

@@ -48,7 +48,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "coopgive", "trust", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "coopgive", "trust", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks", "palstow"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -236,7 +236,8 @@ func _only(names: String) -> void:
 			"toyorder": _toyorder()
 			"noshop": _noshop()
 			"steady": _steady()
-			"pal": _pal()
+			"pal": _pal(); await _pal_stow()
+			"palstow": await _pal_stow()   # (수납 alone, (다음 버전))
 			"coin": await _coin()
 			"coinshop": await _coinshop()
 			"coinlog": await _coinlog()
@@ -5803,6 +5804,7 @@ func _ready() -> void:
 	await _co_guns()   # (1.119.0: 협동 with everybody's own guns)
 	await _co_give()   # (1.120.0: 협동, handing over by the account's server)
 	await _trust()   # (1.119.1: the account server and the relay are reached on a PC that has never met their authority)
+	await _pal_stow()   # ((다음 버전): 응애 put away, on the docks, in 4-3 and in 1-3, of its own)
 	_finish()
 
 # ---------------- whom the game takes for its own servers (1.119.1, C-41: "지금 윈도우버전 다운받았는데 로그인이 안돼") ----------------
@@ -11603,7 +11605,7 @@ func _pal() -> void:
 	Bx.alert = false; Bx.pos = Vector3(0, 0, 200); pl.pos = Vector3(0.0, mid_y, pl.pos.z); run.call(2.0)
 	# ---- 자율, switched in the fight (T; Game.pal_toggle): it goes after one who has not noticed you, keeping 8 to 16 m from him
 	lines.clear(); var Cx = foes[2]; Cx.alert = false; Cx.angry = false; Cx.hp = 1e9; Cx.pos = open_at.call(P.foot, 30.0, Vector2(-0.13, -1.0))   # (30 m off it, in its sight)
-	gm.pal_toggle(); var to_free := [MitePal.mode(), str(Store.settings.palAi), lines.duplicate()]
+	gm.pal_toggle("free"); var to_free := [MitePal.mode(), str(Store.settings.palAi), lines.duplicate()]
 	n0 = P.fired; var woke := false; var leash_max := 0.0; var keep_d := 0.0
 	for i in 60 * 8:
 		run.call(1.0 / 60.0); leash_max = maxf(leash_max, Vector2(P.foot.x - pl.pos.x, P.foot.z - pl.pos.z).length())
@@ -11617,32 +11619,31 @@ func _pal() -> void:
 		[to_free, free_n, woke, keep_d, leash_max, to_coop, same_n, Cx.pos])
 	Cx.alert = false; Cx.angry = false; Cx.pos = Vector3(0, 0, 200); run.call(1.0)
 	var junk_ai: Array = []
-	for v in ["free", "coop", "rogue", 3, null]:
+	for v in ["free", "coop", "stow", "rogue", 3, null]:
 		Store.settings.palAi = v; Store.fix_settings(Store.settings0(false)); junk_ai.push_back(Store.settings.palAi)
 	Store.settings.palAi = "coop"
-	final_check("its mind among the settings: 협동 (coop) at first; 자율 (free) or 협동 kept, anything else read as 협동", str(Store.settings0(false).palAi) == "coop" and junk_ai == ["free", "coop", "coop", "coop", "coop"], junk_ai)
+	final_check("its mind among the settings: 협동 (coop) at first; 자율 (free), 협동 or 수납 (stow, (다음 버전)) kept, anything else read as 협동", str(Store.settings0(false).palAi) == "coop" and junk_ai == ["free", "coop", "stow", "coop", "coop", "coop"], junk_ai)
 	# ---- its mind in the pause menu, the 응애 AI row: while it fights beside you (a pick there switches it, as T does), and among the
 	# menu's settings once it is your friend (kept with the settings); no row before it is, nor in a fight it is not in
 	var pu := _ui(); add_child(pu); pu.game = gm; pu.in_stage = true
-	var row_of := func(u: Ui) -> Array:   # (the row's choices, the one picked, its drop-down and the note under it; [] with no row)
+	var row_of := func(u: Ui) -> Array:   # (the row's choices, the one lit, its buttons and the note under it; [] with no row)
 		var vb := VBoxContainer.new(); u.add_child(vb); u._pal_row(vb)
 		var rows: Array = vb.get_children().filter(func(c): return (c as Node).has_meta("pal_row"))
 		if rows.is_empty(): vb.queue_free(); return []
-		var ob: OptionButton = (rows[0] as Node).find_children("*", "OptionButton", true, false)[0]; var its: Array = []
-		for i in ob.item_count: its.push_back(ob.get_item_text(i))
+		var bs: Array = (rows[0] as Node).find_children("*", "Button", true, false); var lit := bs.map(func(b): return bool(b.get_meta("on", false)))
 		var nt: String = (vb.get_child(1) as Label).text if vb.get_child_count() > 1 and vb.get_child(1) is Label else ""
-		return [its, ob.selected, ob, nt]
+		return [bs.map(func(b): return (b as Button).text), lit.find(true) if lit.count(true) == 1 else -1, bs, nt]
 	lines.clear(); var r_in: Array = row_of.call(pu); var in_free := []
-	if r_in.size() == 4: (r_in[2] as OptionButton).select(1); (r_in[2] as OptionButton).item_selected.emit(1)
+	if r_in.size() == 4 and r_in[2].size() == 3: (r_in[2][0] as Button).pressed.emit()
 	in_free = [MitePal.mode(), lines.duplicate()]; gm.pal_toggle("coop")
 	pu.in_stage = false; var r_menu: Array = row_of.call(pu)
-	if r_menu.size() == 4: (r_menu[2] as OptionButton).item_selected.emit(1)
+	if r_menu.size() == 4 and r_menu[2].size() == 3: (r_menu[2][0] as Button).pressed.emit()
 	var menu_free := [str(Store.settings.palAi), str(Store._mem.get("settings", "")).contains("\"palAi\":\"free\"")]; Store.settings.palAi = "coop"
 	Store.save.mite = ""; var r_none: Array = row_of.call(pu); Store.save.mite = "spared"
 	var pu2 := _ui(); add_child(pu2); pu2.game = Game.new(); pu2.in_stage = true; var r_out: Array = row_of.call(pu2)   # (a fight without it: stage 5's, 6's, 4-3)
-	final_check("1.85.0: its mind in the pause menu, the row 응애 AI (협동, 자율), while it fights beside you: a pick there switches it as T does (and it says so); among the menu's settings once it is your friend, kept with the settings; no row before it is, nor in a fight it is not in; the note under it says what each does, and the key",
-		r_in.size() == 4 and r_in[0] == ["협동", "자율"] and r_in[1] == 0 and in_free == ["free", ["응애 AI: 자율 · 스스로 적을 찾아 싸웁니다"]] and r_menu.size() == 4 and menu_free == ["free", true]
-		and r_none.is_empty() and r_out.is_empty() and str(r_in[3]).contains("협동: ") and str(r_in[3]).contains("자율: ") and str(r_in[3]).contains("T 키로도 바꿈"),
+	final_check("1.85.0: its mind in the pause menu, the row 응애 AI (자율, 협동 and, (다음 버전), 수납, a button each), while it fights beside you: a pick there switches it as T does (and it says so); among the menu's settings once it is your friend, kept with the settings; no row before it is, nor in a fight it is not in; the note under it says what each does, and the key",
+		r_in.size() == 4 and r_in[0] == ["자율", "협동", "수납"] and r_in[1] == 1 and in_free == ["free", ["응애 AI: 자율 · 스스로 적을 찾아 싸웁니다"]] and r_menu.size() == 4 and menu_free == ["free", true]
+		and r_none.is_empty() and r_out.is_empty() and str(r_in[3]).contains("협동: ") and str(r_in[3]).contains("자율: ") and str(r_in[3]).contains("수납: ") and str(r_in[3]).contains("T 키로도 바꿈"),
 		[r_in.slice(0, 2), in_free, r_menu.slice(0, 2), menu_free, r_none.size(), r_out.size(), r_in[3] if r_in.size() == 4 else ""])
 	pu.queue_free(); pu2.queue_free()
 	# ---- left behind (far off, stuck, on another floor), it is back by you, where you do not see it
@@ -30618,3 +30619,91 @@ func _cash() -> void:
 	u.free(); C._forget(); _co_gone()
 	for f in ["account_check", "account_check_before", "account_check_guest", "account_check_left"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	C.store_key = "account"; C.rounds = K.ROUNDS; C.idle = Callable(); C.mute(); Store.clock = Callable(); reset_test_state()
+
+# ---------------- (다음 버전): 응애 put away, and you alone ----------------
+## 수납 (the owner's: "응애 데리고 다닐때 아에 수납하고 혼자 싸울수 있게도 해줘. 자율,협동,수납 이렇게 메뉴에 놓으면 될꺼야"): put away in
+## the middle of a fight nothing of 응애 is in it any more; taken out it stands before you with the health it had, and fights on; T goes
+## round the three as they stand in the menu; the next fight begins as the last was left; one that has fallen stays fallen; 4-3's comes
+## to your side all the same; in 1-3 it is not there to watch either; and the row itself at every size. Alone too ("-- --only=palstow")
+const STOW := "수납 ((다음 버전)): "
+func _pal_stow() -> void:
+	reset_test_state(); seed(1210); var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; var pr: Proj = S.pr; var cam: Camera3D = S.cam; cam.make_current()
+	var lines: Array = []; gm.feed = func(t: String, _a = 0, _b = false) -> void: lines.push_back(t); gm.pal_how = func() -> String: return "T 키로"
+	var run := func(sec: float) -> void:
+		for i in roundi(sec * 60.0): pl.update(DT, cam, 0.0); en.update(DT, 0.0); pr.update(DT); gm.update(DT)
+	# (a man who only stands there, 12 m before you in the docks' open middle, and falls to nothing; nobody else)
+	var set_out := func() -> Array:
+		pl.reset(0.0, 6.0, 0.0); pl.update(0.0, cam, 0.0); pl.invuln = 1e9; var men: Array = en.list.filter(func(o): return not o.boss).slice(0, 1)
+		for o in en.list.duplicate(): if not men.has(o): en.vanish(o)
+		var m: Enemies.Foe = men[0]; m.g.visible = true; m.hp = 1e9; m.max_hp = 1e9; m.pos = Vector3(0, 0, -6.0); return [m, en.pal]
+	var stand := func(m: Enemies.Foe, sec: float) -> void:   # (he keeps still and shoots at nobody, however long it is)
+		for i in roundi(sec * 60.0): m.pos = Vector3(0, 0, -6.0); m.alert = true; m.fire_t = 9.0; m.burst = 0; m.windup = -1.0; run.call(DT)
+	Store.save.mite = "spared"; Store.settings.palAi = "coop"; gm.begin(1); var a: Array = set_out.call(); var A: Enemies.Foe = a[0]; var P: MitePal = a[1]
+	stand.call(A, 4.0); var before := [P.up, P.fired > 0, A.hp < 1e9]; P.hurt(300.0, A.pos); before.append_array([P.hp, P.bar.visible])
+	# ---- put away: at once nothing goes for it, nothing reaches it and it fires no more; a moment later nothing of it is to be seen
+	lines.clear(); gm.pal_toggle("stow"); var at_once := [MitePal.mode(), P.up, P.stowed, P.bar.visible, lines.duplicate()]; var mid: Vector3 = P.pos
+	var reach := [P.lure(A, 0.0), P.takes(mid)]; P.blast(mid, 5.0, 400.0); P.hurt(400.0, mid); pr.bullet(mid + Vector3(3, 0, 0), mid, 80.0, 25.0, 0.0); pr.blast(mid, 5.5, 100.0, false); reach.push_back(P.hp)
+	var seen_ := [P.visible]; run.call(0.15); seen_.append_array([P.visible, (P.M.g as Node3D).scale.x < 0.44]); run.call(0.25)
+	seen_.push_back(P.visible); seen_.push_back(P.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return (g as Node3D).is_visible_in_tree()).size())
+	var n0 := P.fired; var h0: float = A.hp; lines.clear(); stand.call(A, 5.0); var alone := [P.fired - n0, h0 - A.hp, P.hp, lines.size()]; pl.pos += Vector3(0, 0, 30.0); run.call(1.0); alone.push_back(P.homes); pl.pos -= Vector3(0, 0, 30.0); run.call(0.1)
+	check(STOW + "chosen in the middle of a fight, 응애 is out of it from that moment (it fires no more, nobody shoots at it, no round or blast hurts it, its bar is gone), hops and is gone in a puff within 0.3 s with nothing of it left to be seen, and says so once; whoever is after you is yours alone from then on",
+		before == [true, true, true, 700.0, true] and at_once == ["stow", false, true, false, ["응애 AI: 수납 · 넣어 두고 혼자 싸웁니다"]] and reach == [false, false, 700.0] and seen_ == [true, true, true, false, 0] and alone == [0, 0.0, 700.0, 0, 0], [before, at_once, reach, seen_, alone])
+	# ---- taken out (T: the one after 수납 is 자율 again): before you, where you see it, as hurt as it was, and into the fight
+	lines.clear(); gm.pal_toggle(); var f := Vector3(-sin(pl.yaw), 0, -cos(pl.yaw)); var off: Vector3 = P.foot - pl.pos; var out_ := [MitePal.mode(), P.up, P.visible, P.hp, P.bar.visible, lines.duplicate(), P.homes]
+	var where_ := [off.length() < 4.0, off.normalized().dot(f) > 0.8, P.seen(), absf(P.foot.y - pl.pos.y) < 0.6, off.dot(Vector3(-f.z, 0, f.x)) < -0.5]; var stood: Vector3 = P.foot; run.call(0.1); var small: float = (P.M.g as Node3D).scale.x; run.call(0.4); var whole: float = (P.M.g as Node3D).scale.x; var hello := [P.foot.distance_to(stood) < 0.01, absf(angle_difference(P.yaw, atan2(pl.pos.x - P.pos.x, pl.pos.z - P.pos.z))) < 0.02, str(P.M.mood)]; n0 = P.fired; h0 = A.hp; stand.call(A, 6.0)
+	var behind := Camera3D.new(); add_child(behind)   # (3인칭's; back in 1인칭 the picture is the eye's again: View3)
+	for c: Camera3D in [behind, cam]: gm.pal_toggle("stow"); run.call(0.5); en.vcam = c; gm.pal_toggle("free"); where_.push_back((P.foot - pl.pos).dot(Vector3(-f.z, 0, f.x)) > 0.5)
+	en.vcam = null; behind.free()
+	check(STOW + "taken out again it stands before you, where you see it (within 4 m, on your floor; to your left, clear of the weapon in your hands, in 3인칭 to your right, clear of the hero), grows to its own size in 0.3 s, its face to you and glad for half a second, has the health it had (put away it mended nothing) with its bar over it, says what it will do, and fights on",
+		out_ == ["free", true, true, 700.0, true, ["응애 AI: 자율 · 스스로 적을 찾아 싸웁니다"], 0] and where_ == [true, true, true, true, true, true, false] and small < 0.45 and absf(whole - 0.45) < 0.02 and hello == [true, true, "happy"] and P.fired > n0 and A.hp < h0, [out_, where_, small, whole, hello, P.fired - n0, h0 - A.hp])
+	# ---- T goes round the three; before a wall it is taken out beside or behind you, on free ground
+	var round_ := []; lines.clear()
+	for i in 4: gm.pal_toggle(); round_.push_back(MitePal.mode())
+	var words := lines.duplicate(); lines.clear(); gm.pal_toggle("coop"); gm.pal_toggle("coop"); var once := lines.size(); gm.pal_toggle("stow"); run.call(0.5)
+	var free_ := []
+	for bars: bool in [false, true]:   # (a wall; a cage's bars, which you see through)
+		var wall := Phys.add_collider(pl.pos.x - 6.0, 0.0, pl.pos.z - 1.6, pl.pos.x + 6.0, 4.0, pl.pos.z - 1.0, "concrete"); wall.grate = bars; free_.push_back(Phys.line_of_sight(pl.pos + Vector3(0, 1, 0), pl.pos + Vector3(-1.1, 0.25, -3.2)) == bars)
+		gm.pal_toggle("coop"); free_.append_array([P.up, P.foot.z > pl.pos.z - 1.0, Phys.collide_at(P.foot.x, P.foot.y + 0.05, P.foot.z, MitePal.R, MitePal.TALL) == null, (P.foot - pl.pos).length() < 4.0]); Phys.remove_collider(wall); gm.pal_toggle("stow"); run.call(0.5)
+	gm.pal_toggle("coop")
+	check(STOW + "T goes round 자율, 협동 and 수납 as they stand in the menu, each said, the one it has already said no more; with a wall before you, or a cage's bars, which you see through, it is taken out on this side of it, on free ground",
+		round_ == ["coop", "stow", "free", "coop"] and words == ["응애 AI: 협동 · 곁에서 함께 싸웁니다", "응애 AI: 수납 · 넣어 두고 혼자 싸웁니다", "응애 AI: 자율 · 스스로 적을 찾아 싸웁니다", "응애 AI: 협동 · 곁에서 함께 싸웁니다"] and once == 0 and free_.size() == 10 and not free_.has(false), [round_, words, once, free_])
+	# ---- a narrow place (you behind cover with your back to a wall: no spot about you in sight), and a jump
+	var p0 := pl.pos; var tight := []; var clear_ := func() -> bool: return Phys.collide_at(P.foot.x, P.foot.y + 0.05, P.foot.z, MitePal.R, MitePal.TALL) == null and P.foot.distance_to(pl.pos) < 2.6 and absf(P.foot.y - p0.y) < 0.1
+	var back := Phys.add_collider(p0.x - 6.0, 0.0, p0.z + 0.42, p0.x + 6.0, 4.0, p0.z + 1.0, "metal"); var cover := Phys.add_collider(p0.x - 1.5, 0.0, p0.z - 1.1, p0.x + 1.5, 1.1, p0.z - 0.42, "metal")
+	for yaw: float in [0.0, 0.5, -0.9, 2.6, PI]: pl.yaw = yaw; gm.pal_toggle("stow"); gm.pal_toggle("coop"); tight.push_back(clear_.call()); P._home(); tight.push_back(clear_.call())
+	Phys.remove_collider(back); Phys.remove_collider(cover); pl.yaw = 0.0; pl.pos.y += 1.2; gm.pal_toggle("stow"); gm.pal_toggle("coop"); pl.pos = p0; tight.append_array([absf(P.foot.y - p0.y) < 0.1, P.foot.z < p0.z - 3.0])
+	check(STOW + "you behind cover with your back to a wall, it is taken out close by you, never in the wall (come back to you from afar too); you in a jump, on the floor before you", tight.size() == 12 and not tight.has(false), tight)
+	# ---- fallen: put away or taken out it does not come back before the next fight, and says why
+	run.call(0.5); lines.clear(); P.hurt(5000.0, P.pos); run.call(0.3); gm.pal_toggle("stow"); run.call(1.5); var fell_ := [P.up, P.visible]; gm.pal_toggle("coop"); run.call(0.5); fell_.append_array([P.up, P.visible, lines.duplicate()])
+	check(STOW + "one that has fallen does not come back for the fight by being put away and taken out, and says so", fell_ == [false, false, false, false, ["응애가 쓰러졌습니다 · 다음 싸움에서 다시 함께합니다", "응애 AI: 수납 · 넣어 두고 혼자 싸웁니다", "응애 AI: 협동 · 쓰러져서 다음 싸움부터 함께합니다"]], fell_)
+	# ---- the next fight begins as the last was left: put away from the start, told once, whole when it is taken out
+	Store.settings.palAi = "stow"; lines.clear(); gm.begin(1); a = set_out.call(); A = a[0]; P = a[1]; var hid := [P.stowed, P.up, P.visible]; stand.call(A, 3.0); hid.append_array([P.visible, P.fired, A.hp == 1e9, lines.duplicate()]); gm.pal_toggle("coop"); stand.call(A, 4.0); var then_ := [P.up, P.visible, P.hp, P.bar.visible, P.fired > 0]
+	# ---- 4-3 with it chosen: 응애 spared there comes to your side all the same, and is put away from the next fight on
+	Store.settings.palAi = "stow"; Store.save.items.jet = 1; gm.begin(15); var none_ := en.pal == null; gm.pal_join(pl.pos + Vector3(1, 0.3, 0), 0.0); var J := en.pal; run.call(0.5); var came := [J.up, J.visible, J.stowed, MitePal.mode()]; gm.begin(1); came.append_array([en.pal.stowed, en.pal.visible])
+	check(STOW + "kept with the settings: the next fight begins with it put away, which is told once with how to take it out, and taken out it is whole; spared in 4-3 it comes to your side all the same, and is put away from the next fight on",
+		hid == [true, false, false, false, 0, true, ["응애는 수납 중입니다 · 혼자 싸웁니다 · T 키로 꺼냄"]] and then_ == [true, true, 1000.0, false, true] and none_ and came == [true, true, false, "stow", true, false], [hid, then_, none_, came])
+	# ---- 1-3: not there to watch; T says how it is, the pause menu takes it out to the ring's edge and puts it away
+	lines.clear(); var d := _duel_new(S, 3.0); P = en.pal; var gone := [P.looks_on, P.stowed, P.visible, lines.duplicate()]; lines.clear(); d.key(KEY_T); gone.append_array([lines.duplicate(), P.stowed])
+	var u := _ui(); u.game = gm; u.guns = S.g; add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; u.layout()
+	u.in_stage = true; u.show_screen("pause"); await get_tree().process_frame; var pz: Control = u.screens["pause"]; var rows1 := _v3_rows(pz); lines.clear(); _v3_btn(pz, "협동").pressed.emit()
+	var edge := minf(P.pos.distance_to(pl.pos), P.pos.distance_to(d.e.pos)); var there := [P.up, P.visible, P.rifle.visible, edge > MitePal.CLEAR, lines.duplicate()]; _duel_go(S, 0.5); there.push_back(P.visible); lines.clear(); d.key(KEY_T); there.push_back(lines.duplicate()); _v3_btn(pz, "수납").pressed.emit(); _duel_go(S, 0.5); there.append_array([P.stowed, P.visible]); u.in_stage = false
+	var says := []; u.back_stack.clear(); u.show_screen("menu"); Store.save.cleared = [1, 6, 5]; Store.save.owned = Weapons.ORDER.duplicate()
+	for w: String in ["stow", "coop"]: Store.settings.palAi = w; u.open_brief(Store.ST_DUEL); says.push_back(u.br_gear.text.contains("응애")); u.back_stack.clear(); u.show_screen("menu")
+	check(STOW + "in 1-3 put away it is not there to watch either; T says how it is and changes nothing; the pause menu's row takes it out to the ring's edge, clear of the two of you, its rifle away, to watch, and puts it away again; the briefing speaks of it only when it will be there",
+		gone == [true, true, false, ["응애는 수납 중입니다 · 혼자 싸웁니다 · 일시정지 메뉴에서 꺼냄"], ["응애는 수납 중입니다 · 일시정지 메뉴에서 꺼냄"], true] and rows1.any(func(r): return r == ["응애 AI", ["자율", "협동", "수납*"]])
+		and there == [true, true, false, true, ["응애 AI: 협동 · 이 결투는 지켜만 봅니다"], true, ["응애는 지켜만 봅니다 · 둘만의 결투라 끼어들지 않습니다"], true, false] and says == [false, true], [gone, rows1, edge, there, says])
+	# ---- the row, in the settings and in the pause menu of a fight and of 1-3, at every size the touch rules name and on a phone held upright
+	var bad: Array = []; Store.settings.palAi = "stow"
+	for z: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true, 1.4], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, 1.0], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true, 1.0]]:
+		u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout()
+		for key: String in ["settings", "pause", "duel"]:
+			if key != "settings" and gm.stage != (Store.ST_DUEL if key == "duel" else 1): gm.begin(Store.ST_DUEL if key == "duel" else 1)
+			u.back_stack.clear(); u.show_screen("menu"); var on: String = "settings" if key == "settings" else "pause"
+			if on == "pause": u.in_stage = true; u.show_screen("pause")
+			else: u.open_sub("settings")
+			await get_tree().process_frame; await get_tree().process_frame; var look := _cs_look(u, z[0], z[1], on); var row: Array = _v3_rows(u.screens[on]).filter(func(r): return r[0] == "응애 AI"); u.in_stage = false
+			if row != [["응애 AI", ["자율", "협동", "수납*"]]]: look.push_back(row)
+			for w: String in ["자율", "협동", "수납"]: var b := _v3_btn(u.screens[on], w); if b == null or b.size.y < 44.0 or b.size.x < 60.0: look.push_back([w, b.size if b != null else null])
+			if not look.is_empty(): bad.push_back([z[0], z[1], key, look])
+	check(STOW + "the three buttons side by side in the settings, in the pause menu of a fight and in 1-3's, the chosen one lit, at every size the touch rules name and on a phone held upright: nothing off the screen, squeezed, one on another or under 44 px to press", bad.is_empty(), bad)
+	u.free(); await get_tree().process_frame; _beast_free(S)

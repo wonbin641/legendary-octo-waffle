@@ -12,13 +12,18 @@ extends Node3D
 ##   of its size in 4-3; it runs when it has fallen behind (RUN, faster than you sprint), goes round what is in its way by
 ##   the enemies' own way to you (Phys.flow_dir) and is never in your way (NEAR_YOU). It need not be in your view: left
 ##   far behind (LOST), stuck (STUCK) or on another floor, it is back by you while you do not see it (_home).
-## - Its mind (AI), one of two, switched in a fight with T (a pad's D-pad left) or in the pause menu, kept with the settings
-##   (Store.settings.palAi, "coop" the first; Game.pal_toggle):
+## - What you have it do (AI), one of three, switched in a fight with T (a pad's D-pad left; the next of the three) or in the pause
+##   menu, kept with the settings (Store.settings.palAi, "coop" the first; Game.pal_toggle):
 ##   협동 (coop): it keeps by you, a little behind you on your right (SIDE, BACK), and fights only those after you, the one
 ##     you hit last first (Enemies.struck);
 ##   자율 (free): it goes its own way within LEASH of you, hunting whoever it sees (one who has not noticed you too: its
 ##     shots wake him and those near him, as yours do), keeping RANGE from whom it fights and stepping aside now and then
-##     (where it still sees him); out of its sight he is hunted a while (HUNT); with nobody to fight it scouts ahead of you.
+##     (where it still sees him); out of its sight he is hunted a while (HUNT); with nobody to fight it scouts ahead of you;
+##   수납 (stow; (다음 버전), the owner's: "응애 데리고 다닐때 아에 수납하고 혼자 싸울수 있게도 해줘. 자율,협동,수납 이렇게 메뉴에
+##     놓으면 될꺼야"): put away in your pack, and you fight alone. From the moment it is chosen nothing of 응애 is in the fight: it
+##     shoots nobody, nobody goes for it, no round or blast reaches it, and it is gone in a puff (POP). 자율 or 협동 chosen again it
+##     is back before you, where you see it, with the health it had (put away it mends nothing). One that has fallen stays fallen
+##     for the fight. A fight begins as the last was left: with it put away, it says so.
 ## - It holds 응애's laser pointer rifle (LaserArt, its own: no hands; its flash and its module's light as yours, its parts too small to see at its size left out) and fires
 ##   bursts of BURST green bolts, one each 0.09 s as the rifle does, then rests 0.9 to 1.3 s: 40 a bolt that hits. A bolt
 ##   hits HIT.x of the time at HIT_NEAR m and nearer, falling to HIT.y at its reach (SHOT.reach, 40 m); a miss goes by a
@@ -31,7 +36,8 @@ extends Node3D
 ## - At nought it cries, topples over and is gone in a puff for the rest of the fight; the next fight it is back, whole.
 ## - In 1-3's duel (1.107.0, the owner's: "응애도 지켜만 봄") it only looks on: its rifle put away, it follows the two of you
 ##   along the edge of the ring, out of your way, its face to the fight; it hops and throws up its arms at a parry or a deep
-##   cut of yours and is afraid for you when you are hurt. It shoots nobody and nothing there is after it.
+##   cut of yours and is afraid for you when you are hurt. It shoots nobody and nothing there is after it. Put away, it is not
+##   there either; T only has it say how it is, the pause menu puts it away and takes it out.
 ## Its voice is 응애's own from 4-3 (mite_yay, mite_chitter, mite_cry, mite_poof), its shots the laser rifle's (shot_laser,
 ## laser_hit): nothing new.
 
@@ -62,8 +68,10 @@ const HIT_NEAR := 8.0
 const HUNT := 4.0                  # 자율: how long it goes after whom it fights once he is out of its sight (s)
 const LURE := 0.35                 # how often a gunman or a robot who sees it nearer than you shoots at it instead (each burst)
 const LEAP := 0.62; const LEAP_T := 0.7   # 2-1's wall stands half a metre over its deck, over 응애's head: it hops this high to fire over it, and is this long in the air (1.102.0)
-const MODES := {"coop": "협동", "free": "자율"}
-const MODE_SAY := {"coop": "곁에서 함께 싸웁니다", "free": "스스로 적을 찾아 싸웁니다"}
+const MODES := {"free": "자율", "coop": "협동", "stow": "수납"}   # as they stand in the menu, left to right (the owner's order), and T goes round them
+const MODE_SAY := {"free": "스스로 적을 찾아 싸웁니다", "coop": "곁에서 함께 싸웁니다", "stow": "넣어 두고 혼자 싸웁니다"}
+const POP := 0.3                   # 수납: put away or taken out in this long, to look at (s); in the fight it is gone, or back, at once
+const HELLO := 0.6; const DIP := -0.75   # ...taken out it stands and looks at you this long, its rifle held down (rad), before it goes to its work (s)
 # how it holds its rifle (in its own frame at scale 1: its face to +z): the rifle's hold (its grip) and how big it is, its
 # shoulders as it holds it, and the arm's length to its round hand (MiteArt._arm)
 const GRIP := Vector3(0.1, 0.3, 0.42)
@@ -76,7 +84,9 @@ const ARM := 0.33
 
 var game: Game; var en: Enemies; var player: Player; var fx: Fx
 var hp := HP
-var up := true                     # in the fight (false: fallen, gone for the rest of it)
+var up := true                     # here, in the fight (false: fallen, gone for the rest of it; or put away)
+var stowed := false                # 수납: put away
+var fell := false                  # fallen in this fight
 var foot := Vector3.ZERO           # where it stands
 var pos := Vector3.ZERO            # its middle (where shots and blasts are measured to)
 var yaw := 0.0
@@ -92,7 +102,7 @@ var _cheer := 0.0; var _ouch := 0.0; var _ouch_snd := 0.0; var _hop := 0.0; var 
 var _fall := -1.0; var _said := false; var _won := false
 var _ph := 0.0; var _amp := 0.0; var _stuck := 0.0; var _away := 0.0; var _side_t := 0.0; var _side := 0.0
 var _roam := Vector3.INF; var _roam_t := 0.0; var _strafe := 0.0; var _strafe_t := 0.0; var _aim_ok := false; var _pitch := 0.0
-var _leap := 0.0
+var _leap := 0.0; var _pop := 0.0; var _hello := 0.0
 var looks_on := false; var _seat := 0.0; var _told := {}; var _scare := 0.0; var _yay_t := 0.0   # (1-3: watching the duel from the ring's edge; which way from its middle it stands, what of the duel it has seen, how long it is afraid, since it last cheered aloud)
 var _sees := false; var _lost_t := 0.0   # (whom it fights in its sight at its last look; 자율: how long he has been out of it)
 
@@ -102,8 +112,8 @@ static func joins(stage_: int) -> bool:
 	var tag := str(Store.STAGE_TAG.get(stage_, ""))
 	return tag != "" and int(tag.left(1)) >= 1 and int(tag.left(1)) <= 4
 
-## its mind now: "coop" (협동) or "free" (자율)
-static func mode() -> String: return "free" if str(Store.settings.get("palAi", "coop")) == "free" else "coop"
+## what you have it do: "free" (자율), "coop" (협동) or "stow" (수납)
+static func mode() -> String: var m := str(Store.settings.get("palAi", "coop")); return m if MODES.has(m) else "coop"
 
 ## 응애 made for a fight (Game.begin), at `at` (its middle) or at its place by you
 static func make(g: Game, at = null) -> MitePal:
@@ -122,6 +132,7 @@ static func make(g: Game, at = null) -> MitePal:
 	p.bar = HpBar.new(HpBar.OURS); p.bar.base = 0.55; p.bar.top_level = true; p.add_child(p.bar); p.bar.visible = false
 	p._hold(); p._pose_rifle()
 	if g.stage == Store.ST_DUEL: p._look_on()
+	if mode() == "stow": p._stow(false)
 	return p
 
 ## its place by you (협동's): to your right and a little behind you, on the ground (its middle), in short of a wall between
@@ -150,7 +161,8 @@ func fair(e: Enemies.Foe) -> bool:
 
 func update(dt: float) -> void:
 	_t += dt; _ouch = maxf(0.0, _ouch - dt); _ouch_snd = maxf(0.0, _ouch_snd - dt); _cheer = maxf(0.0, _cheer - dt); _hop = maxf(0.0, _hop - dt)
-	_kick = maxf(0.0, _kick - dt * 9.0); _since += dt
+	_kick = maxf(0.0, _kick - dt * 9.0); _since += dt; _pop = maxf(0.0, _pop - dt); _hello = maxf(0.0, _hello - dt)
+	if stowed and not fell: _pack(); return
 	if not up: _down(dt); _pose_rifle(); return
 	if not _said:
 		_said = true; game.say_feed(start_line())
@@ -168,18 +180,59 @@ func update(dt: float) -> void:
 	if bar.visible: bar.global_position = pos + Vector3(0, BAR_UP, 0)
 
 ## what it says as the fight starts: its health and its mind, and how to change it (Game.pal_how: the key or button, or the
-## pause menu on a touch screen)
+## pause menu on a touch screen); put away, that it is
 func start_line() -> String:
-	if looks_on: return "응애는 지켜만 봅니다"
 	var how := str(game.pal_how.call()) if game.pal_how.is_valid() else ""
+	if stowed: return "응애는 수납 중입니다 · 혼자 싸웁니다" + (" · " + (how if not looks_on else MENU) + " 꺼냄" if how != "" else "")
+	if looks_on: return "응애는 지켜만 봅니다"
 	return "응애가 함께 싸웁니다 · 체력 " + Store.won(roundi(HP)).trim_suffix("원") + " · AI " + MODES[mode()] + (" · " + how + " 바꿈" if how != "" else "")
 
-## its mind changed (Game.pal_toggle): it says so, chirps, and looks again for whom to fight
+## what it is to do changed (Game.pal_toggle): it is put away, or taken out, or of another mind and looks again for whom to fight,
+## with a chirp; and it says so
 func mode_changed() -> void:
-	if looks_on: watches(); return
+	var m := mode(); var out := stowed and m != "stow"
+	if looks_on and not out and m != "stow": watches(); return
 	target = null; _look_t = 0.0; _burst = 0; _roam = Vector3.INF; _stuck = 0.0
-	game.say_feed("응애 AI: " + MODES[mode()] + " · " + MODE_SAY[mode()])
-	if up: Snd.play("mite_chitter", 0.7, pos); _hop = 0.35
+	if m == "stow": _stow()
+	elif out: _out()
+	elif up: Snd.play("mite_chitter", 0.7, pos); _hop = 0.35
+	var say: String = MODE_SAY[m]
+	if m != "stow" and fell: say = "쓰러져서 다음 싸움부터 함께합니다"
+	elif m != "stow" and looks_on: say = "이 결투는 지켜만 봅니다"
+	game.say_feed("응애 AI: " + MODES[m] + " · " + say)
+
+# ---- 수납: put away, and taken out ----
+const MENU := "일시정지 메뉴에서"
+## put away: nothing of it is in the fight from now on (up); to look at (seen_), it hops, smaller and smaller (_pack)
+func _stow(seen_ := true) -> void:
+	stowed = true
+	if fell: return
+	up = false; bar.visible = false; visible = seen_; _pop = POP if seen_ else 0.0
+	if seen_: Snd.play("mite_poof", 0.6, pos)
+## ...and is gone in a little puff; then nothing at all, till it is taken out
+func _pack() -> void:
+	if not _said: _said = true; game.say_feed(start_line())
+	if not visible: return
+	var u := 1.0 - _pop / POP; var g: Node3D = M.g
+	g.scale = Vector3.ONE * SCALE * maxf(TINY, 1.0 - u * u); g.position = Vector3(0, -FOOT + 0.3 * u, 0)
+	if _pop > 0.0: return
+	visible = false
+	if fx: fx.sparks(pos + Vector3(0, 0.2, 0), 14, [1.0, 0.85, 0.95], 2.5); fx.puff(pos + Vector3(0, 0.1, 0), 2, 0.85, 0.35)
+## taken out: before you, where you see it (1-3: at the ring's edge, clear of you both), its face to you, glad, with the health it
+## had. One that has fallen stays fallen
+func _out() -> void:
+	stowed = false
+	if fell: return
+	if looks_on: _told = {}; _seat = _free_seat(); foot = _edge(_seat); vel = Vector3.ZERO
+	else: _home(true); _hello = HELLO
+	pos = foot + Vector3(0, FOOT, 0); position = pos; yaw = atan2(player.pos.x - pos.x, player.pos.z - pos.z); rotation.y = yaw
+	up = true; visible = true; _pop = POP; _hop = 0.35; _cheer = 1.0; _cd = HELLO; _amp = 0.0; _pitch = DIP if _hello > 0.0 else 0.0; (M.g as Node3D).scale = Vector3.ONE * SCALE * TINY
+	bar.set_frac(hp / HP); bar.visible = hp < HP; bar.global_position = pos + Vector3(0, BAR_UP, 0)
+	if fx: fx.sparks(pos, 14, [1.0, 0.85, 0.95], 2.5); fx.puff(pos, 2, 0.85, 0.35)
+	Snd.play("mite_yay", 0.7, pos)
+const TINY := 0.05
+## how big it is as it comes out, over its own size (u: 0 to 1): from next to nothing, a little too big, to its own
+static func _grown(u: float) -> float: var v := u - 1.0; return maxf(TINY, 1.0 + 2.7 * v * v * v + 1.7 * v * v)
 
 # ---- 1-3's duel: it looks on (1.107.0, the owner's: "응애도 지켜만 봄") ----
 const EDGE := 10.7                 # how far from the ring's middle it keeps (the ring itself is DuelRing.ROUND)
@@ -188,8 +241,16 @@ const CLEAR := 3.4                 # nearer than this nobody who fights should c
 func _look_on() -> void:
 	looks_on = true; rifle.visible = false; _seat = deg_to_rad(247.0); foot = _edge(_seat); pos = foot + Vector3(0, FOOT, 0); position = pos; yaw = atan2(-foot.x, -foot.z); rotation.y = yaw; _stuck = 0.0
 static func _edge(a: float) -> Vector3: return DuelRing.kept(Vector3(sin(a), 0.0, cos(a)) * EDGE, 0.9)
-## asked to fight (T, or the pause menu): it says that it only watches
+## the first place along the edge, from the one it had, that is clear of the two who fight
+func _free_seat() -> float:
+	var b := game.duel.e if game.duel != null else null
+	for i in 24:
+		var a := _seat + PI / 12.0 * i; var q := _edge(a)
+		if player.pos.distance_to(q) >= CLEAR + 1.4 and (b == null or not b.alive or b.pos.distance_to(q) >= CLEAR + 1.4): return wrapf(a, -PI, PI)
+	return _seat
+## asked to fight (T, or the pause menu): it says that it only watches; put away, that it is
 func watches() -> void:
+	if stowed: game.say_feed("응애는 수납 중입니다 · " + MENU + " 꺼냄"); return
 	game.say_feed("응애는 지켜만 봅니다 · 둘만의 결투라 끼어들지 않습니다")
 	if up: Snd.play("mite_chitter", 0.7, pos); _hop = 0.35
 ## where it looks: between the two of you
@@ -250,7 +311,7 @@ func _saw(e: Enemies.Foe) -> Enemies.Foe:
 func _goal(dt: float) -> Vector3:
 	if looks_on: return _edge(_seat)
 	var P := player.pos; var f := Vector3(-sin(player.yaw), 0, -cos(player.yaw)); var r := Vector3(-f.z, 0, f.x)
-	if mode() == "coop":
+	if mode() != "free":
 		var g := P + r * SIDE - f * BACK
 		if _side_t > 0.0: g += r * _side
 		return g
@@ -278,7 +339,7 @@ func _walk(dt: float) -> void:
 	var P := player.pos; var goal := _goal(dt); _leap = maxf(0.0, _leap - dt)
 	if _short(): goal.z = Rampart.THICK + R + 0.04 if target != null and target.mob != null else maxf(goal.z, Rampart.THICK + R + 0.04)   # (up to the wall, when whom it fights is out there)
 	var to := Vector2(goal.x - foot.x, goal.z - foot.z); var d := to.length()
-	var sp := 0.0 if d < NEAR else lerpf(WALK, RUN, clampf((d - 5.0) / 5.0, 0.0, 1.0))
+	var sp := 0.0 if d < NEAR or _hello > 0.0 else lerpf(WALK, RUN, clampf((d - 5.0) / 5.0, 0.0, 1.0))
 	if _burst > 0: sp *= 0.5   # (it slows as it fires)
 	var dir := to / maxf(d, 0.001)
 	if sp > 0.0 and _stuck > 0.4:   # (a wall in its way: round it, the way the enemies come to you, when it is going your way)
@@ -307,26 +368,46 @@ func seen() -> bool:
 	if cam == null or not cam.is_inside_tree(): return false
 	return cam.is_position_in_frustum(pos) and Phys.line_of_sight(cam.global_position, pos)
 
-## back by you, where you do not see it (behind you first): a free spot on your floor, in your sight of the way
-func _home() -> void:
+## back by you, where you do not see it (behind you first): a free spot on your floor, in your sight of the way. ahead: taken out
+## (_out), before you, where you do: to your left, clear of the weapon in your hands (3인칭: to your right, clear of the hero), and
+## where it could have walked from you (_way: you see through a cage's bars)
+func _home(ahead := false) -> void:
 	var P := player.pos; var f := Vector3(-sin(player.yaw), 0, -cos(player.yaw)); var r := Vector3(-f.z, 0, f.x)
-	var eye := P + Vector3(0, 1.0, 0); var best := Vector3.INF
-	for w: Vector2 in [Vector2(0.6, -2.2), Vector2(-0.6, -2.2), Vector2(1.8, -1.6), Vector2(-1.8, -1.6), Vector2(2.2, 0.0), Vector2(-2.2, 0.0), Vector2(0.0, -1.2)]:
+	P.y = Phys.ground_at(P.x, P.y, P.z, Player.R)   # (in a jump, or flying: the floor under you)
+	var eye := P + Vector3(0, 1.0, 0); var best := Vector3.INF; var l := -1.1 if en.seer() == en.cam else 1.1
+	for w: Vector2 in ([Vector2(l, 3.2), Vector2(-l, 3.2), Vector2(0.0, 3.4), Vector2(l * 1.4, 2.0), Vector2(l * -1.4, 2.0)] if ahead else []) + [Vector2(0.6, -2.2), Vector2(-0.6, -2.2), Vector2(1.8, -1.6), Vector2(-1.8, -1.6), Vector2(2.2, 0.0), Vector2(-2.2, 0.0), Vector2(0.0, -1.2)]:
 		var at := P + r * w.x + f * w.y
 		var gy := Phys.ground_at(at.x, P.y + 0.5, at.z, R)
 		if absf(gy - P.y) > 0.6 or Phys.collide_at(at.x, gy + 0.05, at.z, R, TALL) != null: continue
 		var c := Vector3(at.x, gy + FOOT, at.z)
-		if not Phys.line_of_sight(eye, c): continue
+		if not Phys.line_of_sight(eye, c) or (ahead and not _way(P, at).is_finite()): continue
 		best = Vector3(at.x, gy, at.z)
-		if en.cam == null or not en.cam.is_inside_tree() or not en.seer().is_position_in_frustum(c): break   # (out of your view: there)
-	if not best.is_finite(): best = Vector3(P.x, Phys.ground_at(P.x, P.y + 0.5, P.z, R), P.z) - f * 0.6
-	foot = best; vel = Vector3.ZERO; _stuck = 0.0; _away = 0.0; _roam = Vector3.INF; homes += 1
+		if ahead or en.cam == null or not en.cam.is_inside_tree() or not en.seer().is_position_in_frustum(c): break   # (out of your view: there)
+	if not best.is_finite(): best = _close(P, f if ahead else -f)
+	foot = best; vel = Vector3.ZERO; _stuck = 0.0; _away = 0.0; _roam = Vector3.INF; homes += 0 if ahead else 1
+
+## none of those is free (you behind cover with your back to a wall, or on a crate): close by you, the way nearest to d with room for
+## it, else where you stand; never in a wall
+static func _close(P: Vector3, d: Vector3) -> Vector3:
+	for i in 12:
+		var at := _way(P, P + d.rotated(Vector3.UP, PI / 6.0 * ((i + 1) / 2) * (1.0 if i % 2 == 0 else -1.0)) * 0.8)
+		if at.is_finite() and P.y - at.y < 3.0: return at
+	return P
+
+## where its legs end, straight from a to b, up what they step onto and down what they drop from; INF: something is in their way
+static func _way(a: Vector3, b: Vector3) -> Vector3:
+	var p := a; var n := ceili(Vector2(b.x - a.x, b.z - a.z).length() / 0.3)   # (steps shorter than it is wide: over nothing thin)
+	for i in n:
+		var got := Phys.move_xz(p, (b.x - a.x) / n, (b.z - a.z) / n, R, TALL, 0.45); p = got[0]; p.y = Phys.ground_at(p.x, p.y + 0.5, p.z, R)
+		if got[1]: return Vector3.INF
+	return p
 
 # ---- aiming and shooting ----
 ## it faces whom it fights (else the way it walks, else your way); its rifle rises or dips to him
 func _face(dt: float) -> void:
 	var wy := yaw
-	if target != null:
+	if _hello > 0.0: wy = atan2(player.pos.x - pos.x, player.pos.z - pos.z); _pitch = DIP   # (just taken out)
+	elif target != null:
 		var c := aim_at(target); wy = atan2(c.x - pos.x, c.z - pos.z)
 		var hd := Vector2(c.x - pos.x, c.z - pos.z).length(); _pitch = lerpf(_pitch, clampf(atan2(c.y - (pos.y - 0.05), hd), -0.9, 0.9), 1.0 - exp(-12.0 * dt))
 	else:
@@ -335,7 +416,7 @@ func _face(dt: float) -> void:
 		elif Vector2(vel.x, vel.z).length() > 0.6: wy = atan2(vel.x, vel.z)
 		else: wy = player.yaw + PI
 	yaw = lerp_angle(yaw, wy, 1.0 - exp(-10.0 * dt)); rotation.y = yaw
-	_aim_ok = target != null and absf(angle_difference(yaw, wy)) < 0.25
+	_aim_ok = target != null and _hello <= 0.0 and absf(angle_difference(yaw, wy)) < 0.25
 
 ## a burst when it has someone to fight in front of it and its rest is over; a bolt each SHOT.every through it; never with you
 ## in its line (it steps aside then: 협동 further to your right or left)
@@ -433,7 +514,7 @@ func _animate(_dt: float) -> void:
 	var hop := sin(PI * (1.0 - _hop / 0.35)) * 0.1 if _hop > 0.0 else 0.0
 	var lk := 1.0 - _leap / LEAP_T; hop += LEAP * 4.0 * lk * (1.0 - lk)
 	g.position = Vector3(0, -FOOT + absf(sin(_ph)) * 0.02 * _amp + hop, -0.025 * _kick)
-	var sq := 1.0 - 0.18 * (_ouch / 0.25); g.scale = Vector3(SCALE / sqrt(sq), SCALE * sq, SCALE / sqrt(sq))
+	var sq := 1.0 - 0.18 * (_ouch / 0.25); g.scale = Vector3(SCALE / sqrt(sq), SCALE * sq, SCALE / sqrt(sq)) * (_grown(1.0 - _pop / POP) if _pop > 0.0 else 1.0)
 	var mood := "happy" if (target == null or game.ended or _cheer > 0.0) else "angry"
 	if (hp < HP * 0.3 or _scare > 0.0) and _cheer <= 0.0: mood = "beg"   # (its health low, or 1-3's blade through you: tears, its mouth wavering)
 	if str(M.get("mood", "")) != mood: MiteArt.face(M, mood)
@@ -481,7 +562,7 @@ func lure(e: Enemies.Foe, roll_ := -1.0) -> bool:
 
 # ---- fallen ----
 func _fell() -> void:
-	up = false; _fall = 0.0; target = null; _burst = 0; bar.visible = false; MiteArt.face(M, "cry")
+	up = false; fell = true; _fall = 0.0; target = null; _burst = 0; bar.visible = false; MiteArt.face(M, "cry")
 	Snd.play("mite_cry", 0.8, pos)
 	game.say_feed("응애가 쓰러졌습니다 · 다음 싸움에서 다시 함께합니다")
 
@@ -496,6 +577,8 @@ func _down(dt: float) -> void:
 		if fx: fx.sparks(pos, 30, [1.0, 0.85, 0.95], 4.0); fx.puff(pos, 3, 0.8, 0.6)
 		Snd.play("mite_poof", 0.9, pos)
 
-## spared just now in 4-3 (Mite's "join"): here at your side, cheering
+## spared just now in 4-3 (Mite's "join"): here at your side, cheering (수납 chosen before then too: it is put away from the next
+## fight on)
 func joined() -> void:
+	if stowed: stowed = false; up = true; visible = true
 	_cheer = 2.0; _hop = 0.35; _said = true; MiteArt.face(M, "happy"); Snd.play("mite_yay", 1.0, pos)
