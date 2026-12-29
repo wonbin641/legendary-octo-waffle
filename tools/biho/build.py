@@ -193,7 +193,8 @@ def step_mesh(D):
     lab = tagged[pc]
     uv2[lab] = val[tri[lab]]
     uvl = np.zeros((len(tri), 3, 2), np.float32)
-    uvl[lab] = skin.place(np.full(int(lab.sum()), skin.ID['hull_f']), g['co'][tri[lab]])
+    ink = np.isin(np.array([it['mat'] for it in items])[pc], ('letters', 'number'))      # (칠한 글씨. 표지는 밑이 비치지 않음)
+    uvl[ink] = skin.beneath(g['co'], tri, uv2, area, ink)
     bone = np.array([rig.IDX[it['bone']] for it in items])
     pose = first[k].astype(np.int64)
     name = np.array([it['bone'] for it in items])[pc]

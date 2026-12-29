@@ -72,14 +72,14 @@ def build(b):
     import turret
     from hold import Face
     from kit import Piece
-    # 앞 흙받이(hull.py의 것과 같은 판): 차의 왼쪽에 부대, 오른쪽에 번호
+    # 앞 흙받이(hull.py의 것과 같은 판): 차의 왼쪽에 부대, 오른쪽에 번호. 그림처럼 판의 아래쪽(위쪽에는 모래색 얼룩이 있어 흰 글씨가 묻힘)
     A, B_ = np.array([1.245, 3.318]), np.array([1.015, 3.110])
     L_ = np.linalg.norm(B_ - A)
     d = (B_ - A) / L_
     for name, s, w in (('unit', 1, 0.430), ('number', -1, 0.430)):
         F = Face((s * (0.985 + 1.630) / 2, *A), (1, 0, 0), (0, *(-d)))
         h = w * 116 / 488
-        q = [F.pt(u * w / 2, -L_ * 0.50 + v * h / 2, 0.0148) for u, v in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
+        q = [F.pt(u * w / 2, -L_ * 0.66 + v * h / 2, 0.0148) for u, v in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
         p, t = quad(q, 'num' if name == 'number' else name)
         b.add(p, 'number' if name == 'number' else 'letters', 'hull', uv=t, tag='flat')
     # 기둥의 노란 표지(뒤에서 봄)

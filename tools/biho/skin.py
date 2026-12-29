@@ -97,3 +97,26 @@ def lay(items, co, tri, piece):
     m = area >= 0
     uv[m] = place(area[m], P[m])
     return uv, area
+
+
+def beneath(co, tri, uv, area, on):
+    """판에 얹힌 조각(on: 글씨)의 점마다, 바로 밑의 판이 그 자리에서 쓰는 지도의 자리(t, 3, 2). 스스로 셈하면 어긋남: 판의 끝은 지도의 끝에 맞춰 조금 눌려 있음."""
+    P = co[tri]
+    N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    A = np.linalg.norm(N, axis=1) / 2
+    N /= np.maximum(2 * A, 1e-20)[:, None]
+    plate = np.nonzero(~on & (area >= 0) & (A > 0.002))[0]
+    out = np.empty((int(on.sum()), 3, 2))
+    for i, t in enumerate(np.nonzero(on)[0]):
+        k = plate[(N[plate] @ N[t] > 0.98) & (np.abs((P[plate, 0] - P[t, 0]) @ N[t]) < 0.020)]
+        assert len(k), ('밑에 판이 없는 글씨', P[t].mean(0))
+        a, e, f = P[k, 0], P[k, 1] - P[k, 0], P[k, 2] - P[k, 0]
+        ee, ef, ff = (e * e).sum(1), (e * f).sum(1), (f * f).sum(1)
+        for j in range(3):
+            r = P[t, j] - a
+            re, rf = (r * e).sum(1), (r * f).sum(1)
+            w = np.stack([ff * re - ef * rf, ee * rf - ef * re], 1) / (ee * ff - ef * ef)[:, None]
+            b = np.minimum(w.min(1), 1 - w.sum(1)).argmax()                # (그 점을 품은 삼각형, 없으면 가장 가까운 것)
+            q = uv[k[b]]
+            out[i, j] = q[0] + w[b, 0] * (q[1] - q[0]) + w[b, 1] * (q[2] - q[0])
+    return out

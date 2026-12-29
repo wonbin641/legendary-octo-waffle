@@ -135,7 +135,7 @@ void fragment() {
 		vec4 t = textureGrad(grain_tex, g * 2.6, gx * 2.6, gy * 2.6); vec4 u = textureGrad(grain_tex, g.yx * 0.37 + 0.37, gx.yx * 0.37, gy.yx * 0.37); fine += t * q; wide += u * q;
 		vec2 s = (t.rg * 2.0 - 1.0) * B.y; vec2 o = u.gr * 2.0 - 1.0;
 		if (kind == 5) { vec2 w = g * 760.0; float far = clamp(1.0 - px * 456.0, 0.0, 1.0); s += vec2(cos(w.x) * step(0.0, sin(w.y)), cos(w.y) * step(sin(w.y), 0.0)) * 0.35 * far; }   // (cloth: its weave)
-		else if (kind == 1) { vec4 r = textureGrad(grain_tex, g * 9.7 + 0.21, gx * 9.7, gy * 9.7); s += (r.rg * 2.0 - 1.0) * 0.62 * clamp(1.3 - px * 90.0, 0.0, 1.0); bump += (r.a - 0.5) * q; }      // (sand in the paint, to stand on)
+		else if (kind == 1) { vec4 r = textureGrad(grain_tex, g * 9.7 + 0.21, gx * 9.7, gy * 9.7); s += (r.rg * 2.0 - 1.0) * 0.62 * clamp(1.3 - px * 90.0, 0.0, 1.0); bump += (r.a - 0.5) * q * 0.4 * clamp(1.2 - px * 240.0, 0.0, 1.0); }      // (sand in the paint, to stand on: from a few metres it is seen no more. Left in, its flecks made the plates look like felt)
 		else if (kind == 8) {   // (tread plate: short bars, each other one across)
 			vec2 c = g / 0.034; vec2 id = floor(c); vec2 f = fract(c) - 0.5; bool odd = mod(id.x + id.y, 2.0) > 0.5; if (odd) { f = f.yx; } f = vec2(f.x * 0.94 + f.y * 0.34, f.y * 0.94 - f.x * 0.34); vec2 e = f / vec2(0.40, 0.13); float d = dot(e, e);
 			float far = clamp(1.5 - px / 0.012, 0.0, 1.0); vec2 r = d < 1.0 ? vec2(e.x * 0.45, e.y) * 0.85 * smoothstep(1.0, 0.75, d) : vec2(0.0); r = vec2(r.x * 0.94 - r.y * 0.34, r.y * 0.94 + r.x * 0.34); if (odd) { r = r.yx; } s += r * far; bump += (d < 1.0 ? 0.18 : -0.05) * q * far;
