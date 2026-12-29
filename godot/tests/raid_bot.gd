@@ -12,7 +12,7 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## --movie [--secs=<s>] [--since=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
 ## its sound for every frame (--since: only from then on; the picture it begins with is told). --ending=<s,s,…>: once it is over, what the game goes on to show, pictures of it too. --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
 ## --watch=<from>,<to>:<eye as it begins>,<eye as it ends>,<what it looks at, twice>,<how wide, twice>[,<0..3>];…: a film's camera set elsewhere for those seconds of the night (with the
-## last number: what it looks at goes with that one of the four 비호)
+## last number: what it looks at goes with that one of the four 비호). --thin=<n>: only every n-th picture of it, to look a film's cameras over in a minute
 ## --stage=30: 최종장2 instead, the night by the sea ((다음 버전)): it turns to where the command post says, puts up flares there, shoots at what can be seen (--deaf: it does not listen; --dark: no flares of its own; --idle: it sits there and does nothing at all)
 var args := {}; var main; var R := RandomNumberGenerator.new()
 ## every Vulcan of the ridge drawn, or none of them (--nogun)
@@ -37,7 +37,7 @@ func _go() -> void:
 	if args.has("screens"): await _screens(); get_tree().quit(); return
 	if args.has("cover"): _cover(); get_tree().quit(); return
 	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
-	var night: NightRaid = raid as NightRaid; var told_n := 0; var toward = null; var toward_t := 0.0; var flares := 0; var idle := {}; var gap := 0.0; var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); if film: _guns(not args.has("nogun"))
+	var night: NightRaid = raid as NightRaid; var told_n := 0; var toward = null; var toward_t := 0.0; var flares := 0; var idle := {}; var gap := 0.0; var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); var thin := int(args.get("thin", "1")); if film: _guns(not args.has("nogun"))
 	while film and not args.has("nofilm") and main.state == "cutscene": main._process(DT); await get_tree().process_frame
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.touch_ui.visible = true
@@ -98,14 +98,16 @@ func _go() -> void:
 		if not raid.list.any(func(f) -> bool: return f.live): Q[3] += DT
 		if film and g.kills != told: told = g.kills; print("at %.1f s kill %d: %s, %d men out" % [g.stats.time, told, str(raid.downed), raid.list.filter(func(f) -> bool: return f.kind == "man").size()])
 		if film and since > 0.0 and g.stats.time >= since: since = 0.0; print("from picture %d" % Engine.get_process_frames())
-		if film and args.has("watch"): _watch((raid as NightRaid).wt if raid is NightRaid else g.stats.time)
-		if (film and since <= 0.0) or n % 400 == 0: await get_tree().process_frame
+		if film and args.has("watch"): _watch(_clock(night) if night != null else g.stats.time)
+		if (film and since <= 0.0 and n % thin == 0) or n % 400 == 0: await get_tree().process_frame
 	main.hud.visible = true; if args.has("ending") and g.ended: await _ending()
 	print("IDLE by the wave (nothing in reach s of s, the longest and when in the wave; nobody at all): " + ", ".join(idle.keys().map(func(k) -> String: return "%d: %.0f of %.0f, %.0f at %.0f; %.0f" % [k, idle[k][0], idle[k][2], idle[k][1], idle[k][4], idle[k][3]])))
 	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst | on foot %.0f s, changed guns %d times, brought down by the men %d, by hand %d" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst, on_foot, swaps, raid.by_men, by_hand]); if night != null: print("NIGHT flares %d, runway %.0f, struck %s" % [flares, raid.guard, str(raid.said.keys())])
 	print("MEN ", " ".join(seat.men.map(func(q: Gunner) -> String: return "%d: %d of %d hit" % [q.gun.n, q.hits, q.shots])))
 	get_tree().quit()
 
+## the night's second, which goes on while the four 비호 fight on after its five minutes (the raid's own clock stands then)
+func _clock(r: NightRaid) -> float: return r.wt if r.rescue == null else NightRaid.LAST + r.rescue.t
 ## a film's camera set somewhere else than at the seat, for so many seconds of it (what the screen says is left out meanwhile):
 ## --watch=<from>,<to>:x,y,z,x,y,z,x,y,z,x,y,z,fov,fov[,i];… (where the eye is as it begins and as it ends, what it looks at at both, how wide)
 func _watch(t: float) -> void:
@@ -128,7 +130,7 @@ static func begin(raid: NightRaid, s: float) -> void:
 func _ending() -> void:
 	var at := Array(str(args.ending).split_floats(",")); var t := 0.0; const STEP := 1.0 / 30.0
 	while not at.is_empty() and t < 60.0:
-		main._process(STEP); t += STEP; if args.has("movie"): await get_tree().process_frame
+		main._process(STEP); t += STEP; if args.has("movie") and int(t / STEP + 0.5) % int(args.get("thin", "1")) == 0: await get_tree().process_frame
 		if t < float(at[0]): continue
 		for i in 0 if args.has("movie") else 3: await get_tree().process_frame
 		var s: float = at.pop_front(); print("ending %.1f s: %s, %s" % [s, main.state, main.cut.kind()])
