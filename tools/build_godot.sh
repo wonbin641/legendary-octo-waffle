@@ -1,4 +1,5 @@
 #!/bin/bash
+# 이제 쓰지 않습니다: 웹판은 1.119.0이 마지막입니다(이 판의 주인이 정함, 1.119.0 뒤(12월 29일), C-41: "이제 웹 버전은 만들지마"). 다시 만들 일이 생길 때를 위해 남겨 둡니다.
 # Godot판(godot/)을 웹용으로 내보냅니다. 필요한 것: Godot 4.7 (GODOT 환경 변수나 PATH의 godot)과 그 웹 내보내기 템플릿.
 #   build/godot-web/       내보낸 그대로 (GitHub Pages의 godot-web/ 폴더로 복사됩니다)
 #   build/godot-artifact/  claude.ai 아티팩트용: 엔진은 gzip으로 눌러 engine.wasm, 게임 데이터도 gzip으로 눌러
@@ -13,15 +14,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd); G=${GODOT:-godot}
 OUT=$ROOT/build/godot-web; ART=$ROOT/build/godot-artifact; SITE=$ROOT/godot-web
 rm -rf "$OUT" "$ART"; mkdir -p "$OUT" "$ART" "$SITE"
-# the game's own version (the error card's details, 1.74.0) kept as the export's: export_presets.cfg's version/name
-V=$(sed -n 's/^version\/name="\(.*\)"$/\1/p' "$ROOT/godot/export_presets.cfg" | head -1)
-[ -n "$V" ] && sed -i "s/^config\/version=.*/config\/version=\"$V\"/" "$ROOT/godot/project.godot"
-# every file taken in anew, as in a fresh clone (1.101.0): Godot makes a file's number (uid) from what is in it the first time and keeps
-# it when the file changes, but GitHub's machine sees the changed one for the first time and would make another pack, so no release
-# (tools/release/release.sh). Only the .import files git leaves out: those in the repository say their own numbers. Godot's own store
-# (godot/.godot, which it makes again) goes with them: it remembers the numbers, and a file taken in anew would get yet another one
-(cd "$ROOT" && git ls-files -z -o -i --exclude-standard -- 'godot/*.import' 2> /dev/null | xargs -0 -r rm -f) || true
-rm -rf "$ROOT/godot/.godot"
+"$ROOT/tools/anew.sh"   # (every file taken in anew, as in a fresh clone; the game's own version)
 "$G" --headless --path "$ROOT/godot" --import > /dev/null 2>&1 || true
 "$G" --headless --path "$ROOT/godot" --export-release Web "$OUT/index.html" > "$ROOT/build/godot-export.log" 2>&1
 [ -s "$OUT/index.pck" ] && [ -s "$OUT/index.wasm" ] || { echo "export failed, see build/godot-export.log"; exit 1; }

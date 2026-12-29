@@ -25,6 +25,7 @@ const WEB_PAGES := ["https://wonbin641.github.io"]
 const ROUNDS := 100000    # the key's stretching (the server's kdf 1)
 const ID_MIN := 3; const ID_MAX := 16; const PW_MIN := 8; const PW_MAX := 64
 const RETRY := 15.0; const RETRY_MAX := 300.0   # the server not reached: again in 15 s, then twice as long each time, 5 minutes at most
+const PATIENCE := 16.0    # how long an answer is waited for: two addresses that lead nowhere (4 s each, project.godot) and still time for the third (12 until 1.119.0)
 
 ## "sign": signed in or out. "sync": a save has gone up, or could not. "ask": a choice to make. "applied": the account's
 ## progress is now this device's. "guest": signed out, the device starts again as a new player's (1.85.1; 1.85.0: the guest's own back). "busy":
@@ -48,6 +49,7 @@ var _due := {}                 # signed out by the server under a stage in play:
 var left_behind := false       # signed out by an earlier version with progress on the device: the player is asked once (clean_up)
 var came := {}                 # what has just come that way: the order's name -> [money and not coins, how many] (1.118.0: a friend's gift, or paid for elsewhere)
 var _wait := 0.0; var _fails := 0; var _applying := false; var _talking := false
+var _miss := 0                 # what the last request failed of (_unheard)
 var _asks := 0; var _told := 0  # the requests that bring the coins bought, numbered as they go; the latest whose answer is in (_coin_merge)
 func _asked() -> int: _asks += 1; return _asks
 
@@ -175,23 +177,38 @@ func _stretch_web(password: String, salt: String) -> String:
 # ---------------- the server ----------------
 func _call(method: String, path: String, body = null, tok := "") -> Dictionary:
 	if transport.is_valid(): return await transport.call(method, path, body, tok)
-	var req := HTTPRequest.new(); req.timeout = 12.0; req.accept_gzip = false; add_child(req)
+	var req := HTTPRequest.new(); req.timeout = PATIENCE; req.accept_gzip = false; add_child(req)
+	if Trust.how() != null: req.set_tls_options(Trust.how())   # (the game's own list of authorities beside the computer's: 1.119.1)
 	var head := PackedStringArray()
 	if body != null: head.push_back("Content-Type: application/json")
 	if tok != "": head.push_back("Authorization: Bearer " + tok)
 	var how := HTTPClient.METHOD_GET if method == "GET" else (HTTPClient.METHOD_PUT if method == "PUT" else HTTPClient.METHOD_POST)
-	if req.request(base + path, head, how, JSON.stringify(body) if body != null else "") != OK: req.queue_free(); return {"status": 0, "json": {}}
+	var sent := req.request(base + path, head, how, JSON.stringify(body) if body != null else "")
+	if sent != OK: req.queue_free(); return _unheard(-int(sent), method, path)
 	var res: Array = await req.request_completed   # [result, code, headers, body]
 	req.queue_free()
-	if int(res[0]) != HTTPRequest.RESULT_SUCCESS: return {"status": 0, "json": {}}
+	if int(res[0]) != HTTPRequest.RESULT_SUCCESS: return _unheard(int(res[0]), method, path)
+	_miss = 0
 	var j = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
 	return {"status": int(res[1]), "json": j if j is Dictionary else {}}
+
+## no answer (n: the engine's own number for what went wrong, HTTPRequest.Result; below 0, the request could not even be made). It goes into the game's
+## log (user://logs, once until it changes) and stands behind the words the player reads: every way a line can fail used to look the same (1.119.1)
+func _unheard(n: int, method: String, path: String) -> Dictionary:
+	if n != _miss: _miss = n; print("the account server was not reached: %d (%s %s)" % [n, method, path.get_slice("?", 0)])
+	return {"status": 0, "json": {}, "why": n}
+static func unheard(n: int) -> String:
+	var tail := " (%d)" % n if n != 0 else ""
+	match n:
+		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR: return "서버와 안전하게 연결하지 못했습니다. 기기의 날짜와 시각이 맞는지 확인하고 다시 해 주세요." + tail
+		HTTPRequest.RESULT_TIMEOUT: return "서버가 제때 대답하지 않았습니다. 인터넷 연결을 확인하고 다시 해 주세요." + tail
+	return "서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요." + tail
 
 ## why it did not work, for the player
 static func why(r: Dictionary, doing: String) -> String:
 	var e := str((r.json as Dictionary).get("error", ""))
 	match int(r.status):
-		0: return "서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요."
+		0: return unheard(int(r.get("why", 0)))
 		409: return "이미 있는 아이디입니다. 다른 아이디를 써 주세요."
 		401:
 			if e == "auth": return "로그인이 끝났습니다. 다시 로그인해 주세요."

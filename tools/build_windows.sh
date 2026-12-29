@@ -14,6 +14,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd); G=${GODOT:-godot}; OUT=$ROOT/build/windo
 VERSION=${VERSION:-$(grep -m1 '^version/name=' "$ROOT/godot/export_presets.cfg" | cut -d'"' -f2)}; VERSION=${VERSION:-1.0.0}; VERSION=${VERSION%%[-+]*}   # (numbers alone: Windows takes no 1.6.2-rc1)
 sed -i -e "s|^application/file_version=.*|application/file_version=\"$VERSION.0\"|" -e "s|^application/product_version=.*|application/product_version=\"$VERSION.0\"|" "$ROOT/godot/export_presets.cfg"
 rm -rf "$OUT"; mkdir -p "$OUT"
+"$ROOT/tools/anew.sh"   # (every file taken in anew, as in a fresh clone: the web version's build did it until 1.119.0)
 "$G" --headless --path "$ROOT/godot" --import > /dev/null 2>&1 || true
 "$G" --headless --path "$ROOT/godot" --export-release "Windows Desktop" "$OUT/Yarr07.exe" > "$ROOT/build/godot-windows-export.log" 2>&1
 [ -s "$OUT/Yarr07.exe" ] || { echo "export failed, see build/godot-windows-export.log"; exit 1; }
