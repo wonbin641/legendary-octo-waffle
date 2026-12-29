@@ -50,7 +50,7 @@ def link():
         add(box(0.110, 0.012, 0.098, 0.004).at(s * 0.098, OVER - 0.006, 0), 'pad')
     # 가운데의 길잡이 이빨
     t = lambda y, x, z: [(-x, y, -z), (x, y, -z), (x, y, z), (-x, y, z)]
-    add(solid(bevel(loft([t(0.000, 0.034, 0.046), t(0.030, 0.030, 0.041), t(OVER + 0.055, 0.018, 0.030), t(OVER + 0.070, 0.012, 0.024)], smooth=30), 0.004, angle=35)), 'guide')
+    add(solid(bevel(loft([t(0.000, 0.034, 0.040), t(0.030, 0.030, 0.0335), t(OVER + 0.055, 0.018, 0.0215), t(OVER + 0.070, 0.012, 0.0165)], smooth=30), 0.004, angle=35)), 'guide')
     # 이음쇠: 두 핀을 품는 둥근 상자. 밖에 핀의 둥근 머리 둘, 밑에 네모 테
     for s in (1, -1):
         q = [(PIN + 0.0265 * math.cos(u), 0.0265 * math.sin(u)) for u in np.linspace(-math.pi / 2, math.pi / 2, 8)] + [(-PIN + 0.0265 * math.cos(u), 0.0265 * math.sin(u)) for u in np.linspace(math.pi / 2, 3 * math.pi / 2, 8)]
@@ -60,7 +60,12 @@ def link():
             add(lathe([(0, 0.0), (0.0165, 0.0), (0.0180, -0.0015), (0.0180, -0.006), (0, -0.006)], 14, 'x', smooth=34).scale(s, 1, 1).at(s * 0.2225, 0, k * PIN), 'link', 'horn')
             add(lathe([(0, 0.0), (0.0085, 0.0), (0.0100, -0.002), (0.0100, -0.007), (0, -0.007)], 10, 'x', smooth=34).scale(s, 1, 1).at(s * 0.2250, 0, k * PIN), 'pin', 'horn')
         add(prism(rrect(0.050, 0.030, 0.004), 0.008, [rrect(0.032, 0.015, 0.003)], b=0.0015, axis='y').at(s * 0.1995, -0.0275, 0), 'link', 'horn')
-    return [(solid(p), m, k) if m != 'none' else (p, m, k) for p, m, k in ps]
+    out = []
+    for p, m, k in ps:
+        q = solid(p)
+        q.barrel = hasattr(p, 'turned')                                # (돌려 깎은 것: 모서리를 찾을 때 옆면은 빼려고)
+        out.append((q, m, k))
+    return out
 
 
 def path(n=N):

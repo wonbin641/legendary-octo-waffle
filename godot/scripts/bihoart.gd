@@ -25,14 +25,14 @@ const LETTERS := 12.0; const LABEL := 13.0; const NUMBER := 14.0
 const GREEN := [0.0670, 0.0830, 0.0530]; const BROWN := [0.1560, 0.0970, 0.0540]; const BLACK := [0.0340, 0.0340, 0.0360]; const SAND := [0.4100, 0.3250, 0.1780]
 const PAINTS := [BROWN, BLACK, SAND, GREEN]      # biho_camo's red, green, blue, and what is left
 const MATS := {
-	"skin": [[1.0, 1.0, 1.0], 0.60, 0.0, 0.012, 0.55, CAMO], "grip": [[0.95, 0.95, 0.95], 0.80, 0.0, 0.05, 0.5, GRIP], "grip2": [[0.90, 0.90, 0.90], 0.80, 0.0, 0.04, 0.7, TREAD], "fit": [[1.05, 1.05, 1.05], 0.55, 0.0, 0.015, 0.8, CAMO],
+	"skin": [[1.0, 1.0, 1.0], 0.60, 0.0, 0.012, 0.55, CAMO], "grip": [[0.95, 0.95, 0.95], 0.80, 0.0, 0.05, 0.5, GRIP], "grip2": [[0.90, 0.90, 0.90], 0.80, 0.0, 0.04, 0.7, TREAD], "fit": [[0.93, 0.93, 0.93], 0.55, 0.0, 0.015, 0.8, CAMO],
 	"low": [[0.88, 0.88, 0.88], 0.64, 0.0, 0.03, 0.4, CAMO], "belly": [[0.80, 0.80, 0.80], 0.70, 0.0, 0.03, 0.2, CAMO], "under": [[0.030, 0.035, 0.028], 0.75, 0.0, 0.03, 0.2, PAINT], "weld": [[1.02, 1.02, 1.02], 0.54, 0.0, 0.03, 0.6, WELD],
 	"wheel_g": [[0.0690, 0.0860, 0.0550], 0.56, 0.0, 0.02, 0.6, PAINT], "wheel_b": [[0.1650, 0.1060, 0.0610], 0.56, 0.0, 0.02, 0.6, PAINT], "brown": [[0.1480, 0.0920, 0.0510], 0.56, 0.0, 0.02, 0.6, PAINT], "tooth": [[0.0900, 0.0950, 0.0700], 0.46, 0.35, 0.04, 1.3, PAINT],
 	"red": [[0.380, 0.012, 0.009], 0.30, 0.0, 0.01, 0.3, PAINT], "white": [[0.600, 0.600, 0.540], 0.60, 0.0, 0.03, 0.4, PAINT], "can": [[0.0220, 0.0250, 0.0235], 0.60, 0.0, 0.05, 0.4, PAINT], "sign": [[0.480, 0.460, 0.340], 0.50, 0.0, 0.02, 0.2, PAINT],
 	"panel": [[0.0800, 0.1050, 0.1200], 0.42, 0.0, 0.02, 0.3, PAINT], "crate": [[0.1500, 0.0920, 0.0450], 0.82, 0.0, 0.12, 0.3, PAINT], "lampin": [[0.0120, 0.0140, 0.0110], 0.60, 0.0, 0.02, 0.0, PAINT], "black": [[0.0140, 0.0140, 0.0150], 0.48, 0.0, 0.04, 0.3, PAINT],
 	"gun": [[0.0360, 0.0370, 0.0400], 0.40, 0.70, 0.03, 0.4, METAL], "boot": [[0.0160, 0.0160, 0.0170], 0.62, 0.0, 0.08, 0.0, RUBBER], "antenna": [[0.0600, 0.0780, 0.0470], 0.52, 0.0, 0.02, 0.3, PAINT],
 	"steel": [[0.330, 0.320, 0.300], 0.38, 1.0, 0.05, 0.0, METAL], "steel_dark": [[0.0700, 0.0720, 0.0750], 0.42, 0.8, 0.04, 0.3, METAL], "pin": [[0.200, 0.185, 0.165], 0.42, 0.9, 0.05, 0.0, METAL], "link": [[0.0820, 0.0720, 0.0620], 0.58, 0.50, 0.14, 0.6, METAL], "guide": [[0.160, 0.150, 0.135], 0.44, 0.8, 0.06, 0.0, METAL],
-	"exhaust": [[0.0300, 0.0280, 0.0260], 0.76, 0.3, 0.10, 0.0, HOT], "tyre": [[0.0210, 0.0206, 0.0198], 0.86, 0.0, 0.15, 0.0, RUBBER], "pad": [[0.0200, 0.0198, 0.0192], 0.86, 0.0, 0.18, 0.0, RUBBER], "skirt": [[0.0185, 0.0185, 0.0190], 0.66, 0.0, 0.06, 0.0, RUBBER], "cable": [[0.0140, 0.0140, 0.0140], 0.50, 0.0, 0.02, 0.0, RUBBER],
+	"exhaust": [[0.0300, 0.0280, 0.0260], 0.76, 0.3, 0.10, 0.0, HOT], "tyre": [[0.0210, 0.0206, 0.0198], 0.86, 0.0, 0.15, 0.0, RUBBER], "pad": [[0.0200, 0.0198, 0.0192], 0.86, 0.0, 0.18, 0.0, RUBBER], "skirt": [[0.0185, 0.0185, 0.0190], 0.56, 0.0, 0.06, 0.0, RUBBER], "cable": [[0.0140, 0.0140, 0.0140], 0.50, 0.0, 0.02, 0.0, RUBBER],
 	"tarp": [[0.0850, 0.0900, 0.0500], 0.92, 0.0, 0.40, 0.0, CLOTH], "strap": [[0.0450, 0.0500, 0.0320], 0.86, 0.0, 0.30, 0.0, CLOTH], "mesh": [[0.0420, 0.0470, 0.0370], 0.60, 0.2, 0.03, 0.3, PAINT],
 	"headlamp": [[0.620, 0.640, 0.640], 0.12, 0.5, 0.0, 0.0, LAMP], "amber": [[0.620, 0.190, 0.010], 0.20, 0.0, 0.0, 0.0, LAMP], "lampred": [[0.220, 0.018, 0.014], 0.25, 0.0, 0.0, 0.0, LAMP], "taillamp": [[0.250, 0.010, 0.010], 0.16, 0.0, 0.0, 0.0, LAMP],
 	"lens": [[0.0110, 0.0170, 0.0280], 0.05, 0.0, 0.0, 0.0, GLASS], "mirror": [[0.700, 0.720, 0.740], 0.06, 1.0, 0.0, 0.0, METAL], "periscope": [[0.0070, 0.0140, 0.0160], 0.06, 0.0, 0.0, 0.0, GLASS], "pane_blue": [[0.0080, 0.0100, 0.1500], 0.07, 0.0, 0.0, 0.0, GLASS], "pane_grey": [[0.1100, 0.1650, 0.2200], 0.10, 0.0, 0.0, 0.0, GLASS],
@@ -64,6 +64,8 @@ uniform vec3 lift = vec3(0.0); uniform float amb = 1.0;   // how much of the lig
 uniform vec3 horizon = vec3(0.46, 0.55, 0.64); uniform vec3 zenith = vec3(0.15, 0.31, 0.6); uniform vec3 ground = vec3(0.16, 0.15, 0.13);   // what stands round it, for its shine (BihoArt.Rig.around)
 uniform vec3 dust_col = vec3(0.215, 0.165, 0.108); uniform float dust = 0.6;
 uniform float worn = 0.5;
+uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;     // fine wear laid over its paint: thin scratches and specks of light (r), dark ones (g), what the rain has left running down (b; 0.5 nothing)
+const float WEAR = 0.78125;     // (one of it covers 1.28 m: tools/biho/form.py)
 uniform float wet = 0.0;        // rain on it
 uniform float lamps = 0.0;      // its lamps, lit
 uniform float eased = 0.0;      // how much of its corners' shade is left to the game's occlusion, where that falls on it as well (the web's)
@@ -128,11 +130,11 @@ void fragment() {
 
 	// the grain, laid on from the side of the box this point looks out of (from two of them where it turns from one to the other)
 	vec3 nr = normalize(rn); vec3 dx = dFdx(rp); vec3 dy = dFdy(rp); vec3 w8 = nr * nr; w8 *= w8; w8 *= w8; w8 = max(w8 - max(w8.x, max(w8.y, w8.z)) * 0.05, vec3(0.0)); w8 /= w8.x + w8.y + w8.z;
-	vec4 fine = vec4(0.0); vec4 wide = vec4(0.0); vec3 lean = vec3(0.0); vec3 sway = vec3(0.0); float bump = 0.0;
+	vec4 fine = vec4(0.0); vec4 wide = vec4(0.0); vec3 lean = vec3(0.0); vec3 sway = vec3(0.0); float bump = 0.0; vec3 mark = vec3(0.0); bool marked = kind <= 5 || kind == 8 || kind == 9 || kind >= 12;
 	for (int i = 0; i < 3; i++) {
 		float q = i == 0 ? w8.x : (i == 1 ? w8.y : w8.z); if (q <= 0.0) { continue; }
 		vec2 g = i == 0 ? rp.zy : (i == 1 ? rp.xz : rp.xy); vec2 gx = i == 0 ? dx.zy : (i == 1 ? dx.xz : dx.xy); vec2 gy = i == 0 ? dy.zy : (i == 1 ? dy.xz : dy.xy); float px = length(gx) + length(gy);
-		vec4 t = textureGrad(grain_tex, g * 2.6, gx * 2.6, gy * 2.6); vec4 u = textureGrad(grain_tex, g.yx * 0.37 + 0.37, gx.yx * 0.37, gy.yx * 0.37); fine += t * q; wide += u * q;
+		vec4 t = textureGrad(grain_tex, g * 2.6, gx * 2.6, gy * 2.6); vec4 u = textureGrad(grain_tex, g.yx * 0.37 + 0.37, gx.yx * 0.37, gy.yx * 0.37); fine += t * q; wide += u * q; if (marked) { mark += textureGrad(wear_tex, g * WEAR + 0.31, gx * WEAR, gy * WEAR).rgb * q; }
 		vec2 s = (t.rg * 2.0 - 1.0) * B.y; vec2 o = u.gr * 2.0 - 1.0;
 		if (kind == 5) { vec2 w = g * 760.0; float far = clamp(1.0 - px * 456.0, 0.0, 1.0); s += vec2(cos(w.x) * step(0.0, sin(w.y)), cos(w.y) * step(sin(w.y), 0.0)) * 0.35 * far; }   // (cloth: its weave)
 		else if (kind == 1) { vec4 r = textureGrad(grain_tex, g * 9.7 + 0.21, gx * 9.7, gy * 9.7); s += (r.rg * 2.0 - 1.0) * 0.62 * clamp(1.3 - px * 90.0, 0.0, 1.0); bump += (r.a - 0.5) * q * 0.4 * clamp(1.2 - px * 240.0, 0.0, 1.0); }      // (sand in the paint, to stand on: from a few metres it is seen no more. Left in, its flecks made the plates look like felt)
@@ -146,7 +148,7 @@ void fragment() {
 
 #ifndef TRACK
 	// ---- its four paints, and what is written on it ----
-	camo = kind <= 1 || kind == 8 || kind == 9 || inked; vec2 at = (inked ? UV : UV2) + (vec2(fine.a, wide.a) - 0.5) * vec2(0.0011, 0.0011); vec4 c4 = texture(camo_tex, at); vec4 ink = texture(mark_tex, UV2 + vec2(0.0, kind == 14 ? number * row : 0.0));
+	camo = kind <= 1 || kind == 8 || kind == 9 || inked; vec2 at = (inked ? UV : UV2) + (vec2(fine.a, wide.a) - 0.5) * 0.00035; vec4 c4 = texture(camo_tex, at); vec4 ink = texture(mark_tex, UV2 + vec2(0.0, kind == 14 ? number * row : 0.0));
 	if (camo) {
 		vec3 c = c4.rgb; float left = clamp(1.0 - c.r - c.g - c.b, 0.0, 1.0); c *= c * c; left *= left * left;     // (sprayed by hand: an edge some 3 cm soft)
 		base *= (paints[0] * c.r + paints[1] * c.g + paints[2] * c.b + paints[3] * left) / max(c.r + c.g + c.b + left, 1e-5); spec = 0.40;    // (flat paint: it does not turn white against the sun)
@@ -159,13 +161,16 @@ void fragment() {
 		if (min(e.x, e.y) > 0.0) { shade *= mix(1.0, s, smoothstep(1.50, 1.86, here.y) * clamp(0.35 + 0.65 * fn.y, 0.0, 1.0)); }
 	}
 #endif
-	shade = pow(clamp(shade, 0.0, 1.0), 1.0 - eased);
+	shade = pow(clamp(shade, 0.0, 1.0), 1.0 - eased); float run = (mark.b - 0.5) * (1.0 - smoothstep(0.35, 0.80, abs(fn.y)));
+	mark.r *= 0.30 + 0.95 * smoothstep(0.30, 0.70, wide.b * 0.6 + wide.a * 0.4);     // (here more, there less: so that the same scratch is not seen again 1.28 m on)
 
 	// ---- what it is ----
 	if (camo || kind == 2 || kind == 13) {   // paint: a little different each piece, bleached where the sun gets at it
-		base *= 0.86 + 0.26 * cloud; if (kind == 2) { base *= 0.94 + 0.12 * COLOR.a; }
+		base *= 0.93 + 0.13 * cloud; if (kind == 2) { base *= 0.94 + 0.12 * COLOR.a; }
 		base = mix(base, base * vec3(1.18, 1.16, 1.12) + 0.002, smoothstep(0.3, 0.95, fn.y) * 0.40);
-		rough += (fine.a - 0.5) * 0.08 + (wide.b - 0.5) * 0.10;
+		rough += (fine.a - 0.5) * 0.05 + (wide.b - 0.5) * 0.05;
+		base *= (1.0 + 0.07 * run) * (1.0 - 0.42 * mark.g); base = mix(base, base * 1.40 + vec3(0.036, 0.032, 0.025), mark.r * 0.85);     // (rain, grime, and what has scraped along it or been thrown at it)
+		base = mix(base, base * 1.32 + 0.008, smoothstep(0.16, 0.70, wear) * 0.42);     // (its edges, rubbed paler)
 		float c = clamp(wear * wear * B.z * worn * 1.15, 0.0, 1.0) * 0.72; float n = fine.b * 0.60 + wide.b * 0.40;
 		float chip = c > 0.004 ? smoothstep(1.0 - c, 1.035 - c, n) : 0.0; float rim = c > 0.004 ? smoothstep(0.84 - c, 1.0 - c, n) * (1.0 - chip) : 0.0;
 		base = mix(base, mix(base * 1.5 + 0.005, vec3(0.110, 0.066, 0.044), 0.50), rim * 0.55);                                      // (rubbed to the red-brown under it first)
@@ -174,18 +179,19 @@ void fragment() {
 		base *= 0.74 + 0.42 * cloud; rough += (cloud - 0.5) * 0.22 - wear * 0.05;
 #ifdef TRACK
 		base *= 0.86 + 0.28 * each; float ru = smoothstep(0.42, 0.72, wide.b * 0.55 + fine.a * 0.45) * (1.0 - 0.8 * wear) * (1.0 - smoothstep(0.6, 0.85, B.x)); base = mix(base, vec3(0.100, 0.055, 0.030), ru * 0.38); metal *= 1.0 - 0.7 * ru; rough = mix(rough, 0.85, ru);
+		float edge = smoothstep(0.76, 0.86, wear) * (1.0 - smoothstep(0.6, 0.85, B.x)); base = mix(base, vec3(0.265, 0.250, 0.225), edge * 0.62); metal = mix(metal, 0.80, edge * 0.7); rough = mix(rough, 0.42, edge * 0.7);     // (its corners, ground bright)
 #endif
 	} else if (kind == 7) { base *= 0.70 + 0.55 * cloud; base = mix(base, vec3(0.090, 0.055, 0.034), smoothstep(0.45, 0.75, wide.b) * 0.40); rough += (cloud - 0.5) * 0.3; }   // the exhaust: burnt, rusty, sooted
-	else if (kind == 4) { base *= 0.80 + 0.45 * cloud; base = mix(base, vec3(0.052, 0.050, 0.046), wear * 0.12 + 0.08 * wide.a); }                                          // rubber: greyed where the weather gets at it
+	else if (kind == 4) { base *= (0.90 + 0.22 * cloud) * (1.0 + 0.14 * run); base = mix(base, vec3(0.052, 0.050, 0.046), wear * 0.12 + 0.08 * wide.a); base = mix(base, vec3(0.092, 0.085, 0.074), mark.r * 0.55); }                                          // rubber: greyed where the weather gets at it
 	else if (kind == 5) { base *= 0.70 + 0.65 * cloud; base = mix(base, base * 1.7, wear * 0.35); }
 	else if (kind == 6) { emis += base * lamps * (B.x > 0.3 ? 9.0 : 3.0); }
 
 	// ---- what lies on it: mud and dust, and oil ----
 	if (kind != 6 && kind != 10 && kind != 11) {
 		float du = clamp(dirt * 2.0 - 1.0, 0.0, 1.0) * dust; float oi = clamp(1.0 - dirt * 2.0, 0.0, 1.0);
-		float cl = fine.a * 0.45 + wide.a * 0.55; float d = max(du * (0.46 + 0.72 * cl) * 0.66, smoothstep(0.52, 0.95, du + (cl - 0.5) * 0.62) * 0.84);   // (a thin film of it, caked where there is much)
+		float cl = fine.a * 0.45 + wide.a * 0.55; float d = max(du * (0.62 + 0.40 * cl) * 0.66, smoothstep(0.52, 0.95, du + (cl - 0.5) * 0.62) * 0.84);   // (a thin film of it, caked where there is much)
 		base = mix(base, dust_col * (0.76 + 0.40 * fine.a), d); rough = mix(rough, 0.94, d); metal *= 1.0 - 0.9 * d; spec = mix(spec, 0.22, d); lean *= 1.0 - 0.4 * d;
-		base *= mix(vec3(1.0), vec3(0.42, 0.38, 0.33), oi); rough = mix(rough, 0.27, oi * 0.55);
+		base *= mix(vec3(1.0), vec3(0.42, 0.38, 0.33), oi); rough = mix(rough, 0.27, smoothstep(0.22, 0.75, oi) * 0.50);
 	}
 	if (kind == 6 || kind == 11) { spec = 0.62; shade = mix(shade, 1.0, 0.5); }
 	if (kind == 10) { spec = 0.12; }
@@ -225,12 +231,16 @@ static func _rows() -> Dictionary:   # MATS as the shader's tables, in the order
 		_table = {"mat_a": a, "mat_b": b, "paints": p}
 	return _table
 
+## how much farther off its lighter meshes begin, by the stage's grade (FieldArt.grade: 낮음, between, 최고): at 최고 whatever you stand close to is drawn with the finest there is, down to where a facet is under a third of a dot
+const NEAR := [1.0, 1.0, 3.5]
+
 ## one of them, under parent, standing where it is told with +z the way it drives; number (0 .. 3) is the one it wears on its nose
 static func make(parent: Node3D, where := Transform3D.IDENTITY, number := 0) -> Rig:
 	var r := Rig.new(); r.root = Node3D.new(); r.root.name = "Biho"; r.root.transform = where; parent.add_child(r.root)
 	var m := mesh(); var box: AABB = (m.get_meta("box") as AABB).grow(0.2); var grain: Texture2D = load(VulcanArt.DIR + "vulcan_grain.webp"); var t := _rows()
 	r.mi = MeshInstance3D.new(); r.mi.name = "Body"; r.mi.mesh = m; r.mi.custom_aabb = box; r.mat = ShaderMaterial.new(); r.mat.shader = shader(); r.mi.material_override = r.mat; r.root.add_child(r.mi)
 	for k: String in ["mask", "camo", "mark"]: r.mat.set_shader_parameter(k + "_tex", Gfx.pic(DIR + "biho_%s.webp" % k))
+	var scuffs := Gfx.pic(DIR + "biho_wear.webp")
 	r.mat.set_shader_parameter("paints", t.paints); r.mat.set_shader_parameter("number", float(number)); r.mat.set_shader_parameter("row", m.get_meta("num")); r.mat.set_shader_parameter("span", m.get_meta("span"))
 	# its tracks: the links all lie in one place, and the shader takes each to its own
 	var n: int = m.get_meta("links"); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = link_mesh(); mm.instance_count = n * 2; for i in n * 2: mm.set_instance_transform(i, Transform3D.IDENTITY)
@@ -238,7 +248,7 @@ static func make(parent: Node3D, where := Transform3D.IDENTITY, number := 0) -> 
 	r.bmat = ShaderMaterial.new(); r.bmat.shader = shader(true); r.belts.material_override = r.bmat; r.root.add_child(r.belts)
 	for q: Array in [["path", "path"], ["around_", "length"], ["half_", "half"], ["tx", "tx"], ["links", "links"], ["knots", "knots"]]: r.bmat.set_shader_parameter(q[0], m.get_meta(q[1]))
 	for s: ShaderMaterial in [r.mat, r.bmat]:
-		s.set_shader_parameter("mat_a", t.mat_a); s.set_shader_parameter("mat_b", t.mat_b); s.set_shader_parameter("grain_tex", grain); if not Gfx.fplus: s.set_shader_parameter("eased", 0.6)
+		s.set_shader_parameter("mat_a", t.mat_a); s.set_shader_parameter("mat_b", t.mat_b); s.set_shader_parameter("grain_tex", grain); s.set_shader_parameter("wear_tex", scuffs); if not Gfx.fplus: s.set_shader_parameter("eased", 0.6)
 	# its shadow from the light mesh, posed by the same bones: on the computer the engine's own, on the web for the game's picture of what the sun is kept from (MoonShadow)
 	if _cast == null: _cast = Shader.new(); _cast.code = SHADE_SHADER
 	r.stand = MeshInstance3D.new(); r.stand.name = "Shade"; r.stand.mesh = shade_mesh(); r.stand.custom_aabb = box
@@ -250,7 +260,7 @@ static func make(parent: Node3D, where := Transform3D.IDENTITY, number := 0) -> 
 	if _under == null: _under = Shader.new(); _under.code = VulcanArt.GROUND_SHADER
 	r.under = MeshInstance3D.new(); r.under.name = "Ground"; var pm := PlaneMesh.new(); pm.size = m.get_meta("ground"); r.under.mesh = pm; r.under.position.y = 0.02; r.under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	r.umat = ShaderMaterial.new(); r.umat.shader = _under; r.umat.render_priority = -1; r.umat.set_shader_parameter("tex", load(DIR + "biho_ground.webp")); r.under.material_override = r.umat; r.root.add_child(r.under)
-	r.setup(m); r.pose()
+	r.setup(m); r.pose(); r.near(NEAR[FieldArt.grade()])
 	return r
 
 ## what there is to be drawn of one, too small to be seen: for a stage to draw once before the first of them comes into sight (Fx.unseen)
@@ -290,6 +300,8 @@ class Rig:
 	func _turn(b: int, deg: float) -> Transform3D: var q := Basis(_d[b], deg_to_rad(deg)); return Transform3D(q, _p[b] - q * _p[b])
 
 	## the parts put where the numbers above say, and the shaders told
+	func near(k: float) -> void: mi.lod_bias = k; belts.lod_bias = k
+
 	func pose() -> void:
 		up = clampf(up, low, high); pod = clampf(pod, low, top); var t := _turn(TUR, turn); g[TUR] = t; g[GUNS] = t * _turn(GUNS, up); g[PODS] = t * _turn(PODS, pod); g[RADAR] = t * _turn(RADAR, radar); g[LOOK] = t * _turn(LOOK, look)
 		for i in 2: g[BAR + i] = g[GUNS] * Transform3D(Basis.IDENTITY, Vector3(0, 0, -kick[i])); g[WHIP + i] = t * _turn(WHIP + i, sway[i])

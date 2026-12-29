@@ -111,7 +111,9 @@ func _pair(fine: Mesh, plain: Mesh, nm: String, t: Transform3D) -> void:
 	_upto(a, FINE, more); _upto(b, FINE, more, true); _shade_of(plain, stone, nm).transform = t; _soon.push_back([a, ALL if more > 20.0 else BAGS])
 ## which of a mesh's plainer shapes comes how soon: [what, [at 낮음, above it]]
 var _soon: Array = []
-func _plainer() -> void: for q: Array in _soon: (q[0] as GeometryInstance3D).lod_bias = q[1][0 if CoastArt.low() else 1]
+func _plainer() -> void:
+	for q: Array in _soon: (q[0] as GeometryInstance3D).lod_bias = q[1][0 if CoastArt.low() else 1]
+	for r in vans: r.near(BihoArt.NEAR[FieldArt.grade()])
 ## the things that stand and lie about (Field's way): of each kind a crowd in every quarter
 func _things() -> void:
 	var m := CoastArt.prop()

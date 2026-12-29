@@ -17,13 +17,19 @@ def _r(P, bone):
     return r
 
 
+def upright(P, N, bone):
+    """치마보다 높은 선 면(차체와 포탑의 옆과 앞뒤) 0..1."""
+    return sm(0.75, 0.45, np.abs(N[:, 1])) * (sm(1.12, 1.24, P[:, 1]) * _of(bone, 'hull') + _of(bone, 'tur', 'guns', 'pods', 'look', 'radar'))
+
+
 def dust(P, N, cav, bone):
     """먼지와 흙 0..1."""
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
     n1, n2, n3 = NZ.rough(P, 1.5), NZ.rough(P + 3.1, 8.0), NZ.rough(P * [1, 0.30, 1] + 7.7, 12.0)
     up = sm(0.25, 0.95, N[:, 1])
     crev = 1 - cav
-    d = 0.05 + 0.24 * up * (0.25 + 1.2 * n1) + 0.44 * crev * (0.40 + 0.9 * n2)
+    # (선 면의 부속 둘레에는 마른 흙보다 검은 때가 낌: oil의 끝)
+    d = 0.05 + 0.24 * up * (0.25 + 1.2 * n1) + 0.44 * crev * (0.40 + 0.9 * n2) * (1 - 0.65 * upright(P, N, bone))
     hull = _of(bone, 'hull', 'arm')
     # 아래일수록 흙: 아랫차체와 바퀴 팔
     d = d + np.where(hull, sm(1.35, 0.35, y) * (0.16 + 0.42 * n2 * (0.5 + 0.9 * n1)), 0)
@@ -65,6 +71,8 @@ def oil(P, N, cav, bone):
     # 배기 격자의 그을음: 오른쪽 앞 갑판과 그 옆면의 위
     g = np.exp(-(((z - 1.30) / 0.42) ** 2)) * np.where(P[:, 0] < 0, sm(-0.70, -1.05, P[:, 0]), 0) * sm(1.35, 1.75, y)
     o = np.maximum(o, np.where(_of(bone, 'hull'), 0.62 * g * (0.35 + 0.75 * n1), 0))
+    # 볼트와 부속의 둘레에 낀 검은 때
+    o = np.maximum(o, 0.80 * upright(P, N, bone) * sm(0.12, 0.60, 1 - cav) * (0.62 + 0.45 * n2))
     return np.clip(o, 0, 1)
 
 

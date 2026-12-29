@@ -193,7 +193,7 @@ def middle(b):
     for v in (v0 + 0.055, v0 + 0.160):
         W.add(box(0.036, 0.062, 0.008, 0.002), -v, top + 0.002, 0.002)
         W.add(cyl(0.0085, 0.046, 'x', 0.0015, 14), -v, top - 0.004, 0.008)
-        W.bolts([(-v, top + 0.022), (-v, top - 0.022)], 0.0060, 0.004, washer=False)
+        W.bolts([(-v, top + 0.026), (-v, top - 0.022)], 0.0060, 0.0100, washer=False)
 
 
 def arched(w=0.031, t=0.0125):

@@ -1,4 +1,4 @@
-"""구운 그림을 게임의 그림 파일로: python pictures.py <일터> <godot/art/biho> [mask camo mark ground]"""
+"""구운 그림을 게임의 그림 파일로: python pictures.py <일터> <godot/art/biho> [mask camo mark ground wear]"""
 import os
 import re
 import sys
@@ -7,6 +7,7 @@ from PIL import Image
 import camo
 import form
 import marks
+import wear
 
 sys.path.insert(0, form.HERE)
 _an2 = open(os.path.join(form.HERE, '..', 'an2', 'pictures.py'), encoding='utf-8').read()
@@ -36,7 +37,7 @@ def chart(D):
 if __name__ == '__main__':
     D, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    for k in sys.argv[3:] or ['mask', 'camo', 'mark', 'ground']:
+    for k in sys.argv[3:] or ['mask', 'camo', 'mark', 'ground', 'wear']:
         p = '%s/biho_%s.webp' % (out, k)
         if k == 'mask':
             put(Image.fromarray(np.load(D + '/paint.npy')), p, 0.90)
@@ -44,5 +45,8 @@ if __name__ == '__main__':
             put(chart(D), p, fix=False)
         elif k == 'mark':
             put(marks.draw(), p, fix=True)
+        elif k == 'wear':                                              # (잔 흠집: 어디에나 이어 붙음)
+            wear.main(D + '/wear.png')
+            put(Image.open(D + '/wear.png'), p, 0.88)
         elif k == 'ground':                                            # (밝을수록 그늘짙음: 발칸의 것과 같음)
             put(Image.fromarray(np.round((1 - np.load(D + '/ground.npy')) * 255).astype(np.uint8)).convert('RGB'), p, 0.92)

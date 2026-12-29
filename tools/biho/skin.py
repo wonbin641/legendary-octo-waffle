@@ -85,7 +85,10 @@ def lay(items, co, tri, piece):
         r = np.sort(rng.random((len(i), 2)), 1)
         w = np.stack([r[:, 0], r[:, 1] - r[:, 0], 1 - r[:, 1]], 1)
         T = cKDTree(np.einsum('nk,nkc->nc', w, P[i]))
-        _, j = T.query(cen[m])
+        _, J = T.query(cen[m], k=min(12, len(i)))                      # (가까운 점들 가운데, 조각이 그 겉쪽에 얹힌 판의 것: 얇은 판의 뒷면은 반대쪽 옆의 무늬라서)
+        J = J.reshape(len(m), -1)
+        out = np.einsum('nkc,nkc->nk', cen[m][:, None] - T.data[J], N[i[J]]) > -0.004
+        j = J[np.arange(len(J)), np.where(out.any(1), out.argmax(1), 0)]
         own = np.full(n, -1)
         own[m] = area[i[j]]
         t = np.isin(piece, m)

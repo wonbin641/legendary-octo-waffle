@@ -36,10 +36,13 @@ PARTS = ('hull', 'gear', 'deck', 'tail', 'turret', 'guns', 'radar', 'marks')
 MATS = ['skin', 'grip', 'grip2', 'fit', 'low', 'belly', 'under', 'weld', 'wheel_g', 'wheel_b', 'brown', 'tooth', 'red', 'white', 'can', 'sign', 'panel', 'crate', 'lampin', 'black', 'gun', 'boot', 'antenna',
         'steel', 'steel_dark', 'pin', 'link', 'guide', 'exhaust', 'tyre', 'pad', 'skirt', 'cable', 'tarp', 'strap', 'mesh', 'headlamp', 'amber', 'lampred', 'taillamp', 'lens', 'mirror', 'periscope', 'pane_blue', 'pane_grey', 'dark', 'gap',
         'letters', 'number', 'label']
-FAR = (0.002, 0.008, 0.016, 0.040, 0.100, 0.240)    # 멀리서 쓸 단계마다 어긋나도 되는 크기(m). 셋째부터는 새로 지음(Far)
+FAR = (0.002, 0.010, 0.018, 0.040, 0.100, 0.240)    # 멀리서 쓸 단계마다 어긋나도 되는 크기(m). 셋째부터는 새로 지음(Far)
 FINEST = 0.0005
-SHADE = [(0.012, 0.03), (0.045, 0.14)]       # 그림자만 만드는 가벼운 메시와 낮음의 것: 어긋남, 이보다 작은 조각은 뺌(m)
-CLEAN = 0.40                                                          # 고무 치마에는 흙이 덜 앉음(그림의 것은 거의 검음)
+SHADE = [(0.013, 0.03), (0.045, 0.14)]       # 그림자만 만드는 가벼운 메시와 낮음의 것: 어긋남, 이보다 작은 조각은 뺌(m)
+def clean(P, mt):
+    """고무 치마와 흙받이의 고무에는 흙이 덜 앉음(그림의 것은 거의 검고, 아랫단만 누렇게 바램)."""
+    y = P[:, 1]
+    return np.where(mt == MATS.index('skirt'), np.interp(y, [0.890, 0.935, 1.02, 1.15], [1.05, 0.72, 0.30, 0.16]), 1.0)
 FARL = (0.0012, 0.0040, 0.0120, 0.0300)      # 궤도의 마디
 SPAN = 7.2                                   # 포탑이 드리우는 그늘을 담은 네모의 한 변(m), 포탑 축이 가운데
 K = 0.6                                      # 그늘을 볼 때의 줄임(2.5 m까지의 것이 가림)
@@ -103,7 +106,7 @@ def gather():
 
 def weight(it):
     """조각마다 그림을 얼마나 촘촘히(1이 보통)."""
-    w = {'belly': 0.35, 'under': 0.40, 'dark': 0.35, 'low': 0.72, 'skirt': 0.75, 'tyre': 0.75, 'gap': 0.35, 'weld': 0.60, 'mesh': 0.50, 'can': 0.8}.get(it['mat'], 1.0)
+    w = {'belly': 0.35, 'under': 0.40, 'dark': 0.35, 'low': 0.86, 'skirt': 0.75, 'tyre': 0.75, 'gap': 0.35, 'weld': 0.60, 'mesh': 0.50, 'can': 0.8}.get(it['mat'], 1.0)
     if it['bone'] in TURRET:
         w *= 1.10
     if np.ptp(it['p'].co, axis=0).max() < 0.05:
@@ -293,7 +296,7 @@ def step_paint(D):
     st = np.stack([cv2.GaussianBlur(x, (0, 0), 0.7) for x in dirt.streaks(m['co'], m['tri'], corner, P[s], N[s], H, 3, 0.004, 1.5, (0, -1.0, 0), 0.40)])
     say('흐른 자국')
     lite, dark = st[0][k], st[1][k]
-    d = np.clip(d + 0.24 * lite * (1 - d) - 0.10 * dark, 0, 1) * np.where(mt == MATS.index('skirt'), CLEAN, 1.0)
+    d = np.clip(d + 0.24 * lite * (1 - d) - 0.10 * dark, 0, 1) * clean(P, mt)
     o = np.clip(np.maximum(o, 0.40 * dark), 0, 1)
     v = m['vao'][piece]
     b = np.where(v, 0.5, np.clip(0.5 + 0.5 * d * (1 - o) - 0.5 * o, 0, 1))
@@ -599,7 +602,7 @@ def step_pack(D):
     rng = np.random.default_rng(2)
     a = At(m).ao(P[own], N[own], bn[own], pose[own], rng.random((int(own.sum()), 2)), 48)
     a = np.where(np.repeat(m['lab'], 3)[at][own, None], np.maximum(a, 0.5), a)
-    d, o, w = dirt.dust(P[own], N[own], a[:, 1], bn[own]) * np.where(vm[own] == MATS.index('skirt'), CLEAN, 1.0), dirt.oil(P[own], N[own], a[:, 1], bn[own]), dirt.hand(P[own], N[own], bn[own], vm[own], MATS)
+    d, o, w = dirt.dust(P[own], N[own], a[:, 1], bn[own]) * clean(P[own], vm[own]), dirt.oil(P[own], N[own], a[:, 1], bn[own]), dirt.hand(P[own], N[own], bn[own], vm[own], MATS)
     col[own, 0] = lift(a[:, 0], np.zeros(int(own.sum()), bool)) * (0.55 + 0.45 * a[:, 1])
     col[own, 1] = np.clip(0.5 + 0.5 * d * (1 - o) - 0.5 * o, 0, 1)
     col[own, 2] = w
@@ -733,7 +736,10 @@ def step_link(D):
     n1, n2 = dirt.NZ.rough(P * 1.0 + 3.0, 9.0), dirt.NZ.rough(P + 9.0, 40.0)
     pad = np.isin(mt, [MATS.index('pad')])
     du = np.clip(0.18 + 0.62 * (1 - ao[:, 1]) * (0.4 + 0.9 * n2) + 0.30 * n1 * n2, 0, 1) * np.where(pad & (P[:, 1] < -0.03), 0.6, 1.0)
-    wear = np.where(mt == MATS.index('guide'), 0.75, np.where(kd == 1, 0.25 + 0.4 * n2, 0.12))
+    # 깎인 모서리는 땅과 바퀴에 갈려 반들거림(셰이더가 0.8부터 밝은 쇠로 그림)
+    q = np.sort(np.abs(N), 1)[:, 1]
+    rub = np.where(np.array([it['p'].barrel for it in items])[vp], (np.abs(N[:, 0]) > 0.35) & (np.abs(N[:, 0]) < 0.94), q > 0.35) & (mt == MATS.index('link'))
+    wear = np.where(rub, 0.82 + 0.18 * n2, np.where(mt == MATS.index('guide'), 0.75, np.where(kd == 1, 0.25 + 0.4 * n2, 0.12)))
     col = np.column_stack([lift(ao[:, 0], np.zeros(len(P), bool)) * (0.55 + 0.45 * ao[:, 1]), np.clip(0.5 + 0.5 * du, 0, 1), wear, rng.random(len(items))[vp]])
     code = (mt + 64 * kd).astype(np.float32)
     A = np.column_stack([N, col[:, :3]]).astype(np.float32)

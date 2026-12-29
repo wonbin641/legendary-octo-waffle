@@ -22,6 +22,7 @@ func _ready() -> void:
 	_yard(); sun = get_children().filter(func(n: Node) -> bool: return n is DirectionalLight3D and (n as DirectionalLight3D).light_specular > 0.0)[0]
 	var held := [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)]; var t0 := Time.get_ticks_usec()
 	gun = BihoArt.make(self, Transform3D.IDENTITY, int(args.get("number", "0")))
+	if Gfx.fplus: gun.near(BihoArt.NEAR[2])      # (as at 최고)
 	if args.has("time"): print("made in %.0f ms; its pictures hold %.0f MB, its meshes %.0f MB" % [(Time.get_ticks_usec() - t0) / 1000.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) - held[0]) / 1048576.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) - held[1]) / 1048576.0])
 	gun.around(Color(0.60, 0.68, 0.74), Color(0.13, 0.28, 0.56), Color(0.24, 0.23, 0.20)); gun.pose(); _go.call_deferred(Vector3.ZERO)
 

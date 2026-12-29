@@ -18,7 +18,7 @@ from PIL import Image
 def steps(a, s, c): return np.clip(np.round((a - c) / s) * s + c, 0, 255)
 
 for path in sys.argv[1:]:
-    im0 = Image.open(path); stem = path[:-len('.webp')]; to = stem + '_s.webp'; kind = re.split(r'[_/]', stem)[-1]; own = kind in ('mask', 'label', 'camo', 'mark', 'skin', 'sky')
+    im0 = Image.open(path); stem = path[:-len('.webp')]; to = stem + '_s.webp'; kind = re.split(r'[_/]', stem)[-1]; own = kind in ('mask', 'label', 'camo', 'mark', 'skin', 'sky', 'wear')
     a = np.asarray(im0 if own and im0.mode == 'RGBA' else im0.convert('RGB')).astype(np.float64); four = lambda q: (q[0::2, 0::2] + q[1::2, 0::2] + q[0::2, 1::2] + q[1::2, 1::2]) / 4; h = four(a)
     if kind in ('label', 'mark'): w = four(a[..., 3:]); h[..., :3] = np.where(w > 0, four(a[..., :3] * a[..., 3:]) / np.maximum(w, 1e-9), h[..., :3])
     if kind == 'nrm': h = np.dstack([steps(h[..., 0], 3, 128), steps(h[..., 1], 3, 128), steps(h[..., 2], 8, 255)])

@@ -32,11 +32,13 @@ def lv(x, y):
 
 
 def body(b):
-    front = prism([(y, z) for z, y in FRONT + [(-1.40, ROOF), (-1.40, TBOT)]], SW * 2, b=0, axis='x')
+    nose = round2(FRONT + [(-1.40, ROOF), (-1.40, TBOT)], [0.018, 0.085, 0.020, 0.0, 0.0, 0.0], 9)
+    front = prism([(y, z) for z, y in nose], SW * 2, b=0, axis='x')
     plan = PLAN + [(-x, z) for x, z in PLAN[::-1]]
     back = prism([(z, x) for x, z in plan], ROOF - TBOT, b=0, axis='y').at(0, (ROOF + TBOT) / 2, 0)
     s = boolean(boolean(front, back, 'UNION'), box(NOTCH[0] * 2, 0.40, 0.46, 0).at(0, NOTCH[1] + 0.20, -2.420), 'DIFFERENCE')      # 뒷벽 위의 홈: 레이더 기둥의 버팀이 서는 자리
-    s = bevel(s, 0.006, 1, 20)
+    s = bevel(s, 0.014, 4, 40, lambda m, d: abs(abs(m[0]) - SW) < 1e-3 and abs(d[0]) < 1e-5 and m[2] > 0.09)       # (앞판의 옆 모서리)
+    s = bevel(s, 0.006, 1, 26)
     b.add(s, 'skin', 'tur')
     # 밑의 둥근 턱
     c = lathe([(0.0, TBOT + 0.004), (0.925, TBOT + 0.004), (0.945, TBOT - 0.004), (0.950, TBOT - 0.020), (0.950, DECK + 0.030), (1.070, DECK + 0.026), (1.080, DECK + 0.018), (1.080, DECK - 0.030), (0.0, DECK - 0.030)], 112, 'z', smooth=34)
@@ -47,13 +49,20 @@ def body(b):
     # 모서리의 용접 자국
     e = 0.003
     P = lambda i: np.array([0, FRONT[i][1], FRONT[i][0]])
-    b.add(bead([P(2) + [SW - 0.01, -e * 0.4, 0], P(2) + [-SW + 0.01, -e * 0.4, 0]], 0.0055), 'weld', 'tur', tag='bead')
     b.add(bead([P(3) + [SW - 0.01, -e * 0.3, 0], P(3) + [-SW + 0.01, -e * 0.3, 0]], 0.0050), 'weld', 'tur', tag='bead')
-    b.add(bead([P(1) + [SW - 0.01, 0, -e], P(1) + [-SW + 0.01, 0, -e]], 0.0050), 'weld', 'tur', tag='bead')
-    for q in ([P(0) + [SW - e, 0.004, -0.004], P(1) + [SW - e, 0, -e], P(2) + [SW - e, -e, -e], P(3) + [SW - e, -e, 0], np.array([SW - e, ROOF - e, PLAN[0][1]])],
+    for q in ([P(3) + [SW - e, -e, 0], np.array([SW - e, ROOF - e, PLAN[0][1]])],
               [np.array([SW - e * 0, ROOF - e, PLAN[0][1]]), np.array([RW - e, ROOF - e, PLAN[1][1]]), np.array([RW - e, ROOF - e, PLAN[2][1]]), np.array([PLAN[3][0], ROOF - e, PLAN[3][1] + e])],
               [np.array([RW - e, TBOT + 0.01, PLAN[1][1]]), np.array([RW - e, ROOF - 0.005, PLAN[1][1]])], [np.array([SW - 0.004 + e, TBOT + 0.01, PLAN[0][1] + 0.008]), np.array([SW - 0.004 + e, ROOF - 0.01, PLAN[0][1] + 0.008])]):
         b.both(bead(q, 0.0050, up=(1, 1, 0) if abs(q[-1][1] - q[0][1]) < 0.4 else (1, 0, 0)), 'weld', 'tur', tag='bead')
+    # 앞판: 옆판의 둘레를 따라 도는 이음 줄, 지붕 가장자리의 줄, 볼트
+    k = round2([(z - 0.020 if i else z + 0.004, y + (0.0 if i == 1 else (0.020 if i == 0 else -0.018))) for i, (z, y) in enumerate(FRONT)] + [(-1.0, ROOF - 0.018)], [0.0, 0.072, 0.010, 0.0, 0.0], 9)[:-1]
+    L_ = On(b, LEFT, 'tur', both=True)
+    L_.line([(-z, y) for z, y in k], closed=False, w=0.0045, h=0.0010)
+    On(b, SLOPE_, 'tur').line([(-SW + 0.02, 0.024), (SW - 0.02, 0.024)], closed=False, w=0.0045, h=0.0010)
+    up_, lo_ = P(2) - P(1), P(1) - P(0)
+    U_, D_ = On(b, Face(P(1), (1, 0, 0), up_ / np.linalg.norm(up_)), 'tur', both=True), On(b, Face(P(1), (1, 0, 0), lo_ / np.linalg.norm(lo_)), 'tur', both=True)
+    U_.domes([(SW - 0.050, np.linalg.norm(up_) - 0.040), (SW - 0.046, 0.066)], 0.0100)
+    D_.domes([(SW - 0.046, -0.066)], 0.0100)
     b.both(bead([np.array([PLAN[3][0] - 0.01, ROOF - e, PLAN[3][1] + e]), np.array([NOTCH[0] + 0.01, ROOF - e, PLAN[3][1] + e])], 0.0050), 'weld', 'tur', tag='bead')
 
 
@@ -71,10 +80,9 @@ def side(b):
     s.domes([lv(*p) for p in ((100, 528), (74, 607), (178, 698), (300, 698))], 0.0095)
     # 앞 상자 발치의 뚜껑 달린 통
     x, y = lv(345, 680)
-    s.add(cyl(0.050, 0.120, 'y', 0.006, 28), x, y, 0.075)
-    s.add(cyl(0.056, 0.022, 'y', 0.004, 28), x - 0.012, y + 0.066, 0.075, 8)
-    s.add(box(0.120, 0.090, 0.050, 0.006), x, y - 0.005, 0.022)
-    s.set([(hexbolt(0.009, 0.007), None)], x - 0.045, y + 0.020, 0.046)
+    s.add(lathe([(0, -0.086), (0.050, -0.086), (0.0525, -0.083), (0.0525, -0.068), (0.0480, -0.065), (0.0480, 0.030), (0.0525, 0.033), (0.0525, 0.050), (0.0490, 0.054), (0.0360, 0.057), (0.0170, 0.059), (0.0160, 0.062), (0.0160, 0.086), (0.0120, 0.091), (0, 0.091)], 32, 'y', smooth=34), x, y, 0.072, -6)
+    s.add(box(0.100, 0.070, 0.040, 0.006), x, y - 0.020, 0.018)
+    s.bolts([(x + u * 0.036, y - 0.020 + v * 0.0) for u in (1, -1) for v in (0,)], 0.0060, 0.0405, washer=False)
     # 뒤쪽 옆면: 여덟모 상자, 아래 상자, 세로 이음의 볼트
     r = On(b, LEFTR, 'tur', both=True)
     x, y = lv(840, 511)
@@ -82,8 +90,8 @@ def side(b):
     r.add(solid(bevel(loft([[(u, v, 0.0) for u, v in oc(0.098, 0.112, 0.036)], [(u, v, 0.050) for u, v in oc(0.098, 0.112, 0.036)], [(u, v, 0.072) for u, v in oc(0.078, 0.092, 0.030)]], smooth=30), 0.004, angle=25)), x, y, 0, mat='skin')
     r.bolts([(x + u, y + v) for u, v in oc(0.066, 0.080, 0.026)], 0.0070, 0.076, washer=False)
     r.add(box(0.360, 0.170, 0.055, 0.005), -(-1.395) + 0.125, 2.085, 0.026, mat='skin')
-    r.bolts([(1.395 + 0.125 + u * 0.150, 2.085 + v * 0.060) for u in (1, -1) for v in (1, -1)], 0.0090, 0.053)
-    r.bolts([(-PLAN[1][1] + 0.026, 2.24 + i * 0.105) for i in range(5)], 0.0085, 0.0)
+    r.bolts([(1.395 + 0.125 + u * 0.150, 2.085 + v * 0.060) for u in (1, -1) for v in (1, -1)], 0.0090, 0.0600)
+    r.bolts([(-PLAN[1][1] + 0.026, 2.24 + i * 0.105) for i in range(5)], 0.0085, 0.0070)
     # 유도탄 상자를 받치는 팔: 옆면의 판, 앞뒤의 버팀, 굴대
     z, y = POD
     r.add(prism(rrect(0.560, 0.360, 0.040), 0.026, b=0.005), -z, y - 0.02, 0.012, mat='skin')
@@ -128,21 +136,34 @@ def rear(b):
 
 
 def smoke(b):
-    """옆구리의 연막통 다섯: 앞쪽 바깥을 비스듬히 봄."""
-    r = On(b, LEFTR, 'tur', both=True)
-    o = np.array([RW + 0.10, 2.300, -1.330])
-    r.add(box(0.160, 0.200, 0.110, 0.008), 1.300, 2.285, 0.052)
-    b.both(prism([(-0.09, -0.10), (0.09, -0.10), (0.11, 0.09), (-0.07, 0.11)], 0.018, b=0.003, axis='x').rot('y', 38).at(RW + 0.125, 2.300, -1.275), 'fit', 'tur')
-    d = unit(np.array([0.66, 0.40, 0.95]))
+    """옆구리의 연막통(앞쪽 바깥을 비스듬히 봄): 그림에서 왼쪽은 두 줄로 넷, 오른쪽은 위에 둘 아래에 셋."""
+    o = np.array([1.160, 2.318, -1.203])                               # (포 덮개의 바깥: 포를 들고 내릴 때 덮개의 뒤 끝이 그 안쪽을 지나감)
+    d = unit(np.array([0.72, 0.30, 0.62]))
     up = unit(np.cross(np.cross(d, [0, 1, 0]), d))
     sd_ = np.cross(up, d)
-    for i, (u, v) in enumerate(((-0.075, 0.066), (0.075, 0.074), (0.0, 0.004), (-0.080, -0.066), (0.078, -0.058))):
-        p = o + sd_ * u + up * v + d * 0.035
-        q = lathe([(0.0, -0.02), (0.0385, -0.02), (0.0400, -0.014), (0.0400, 0.012), (0.0345, 0.016), (0.0345, 0.150), (0.0360, 0.152), (0.0360, 0.158), (0.0345, 0.160)], 26, smooth=36)
-        cap = lathe([(0.0345, 0.158), (0.0372, 0.160), (0.0380, 0.166), (0.0380, 0.196), (0.0360, 0.202), (0.0290, 0.204), (0.0, 0.205)], 26, smooth=36)
-        R_ = look(d)
-        b.both(q.mat3(R_).at(*p), 'fit', 'tur')
-        b.both(cap.mat3(R_).at(*p), 'black', 'tur')
+    R_ = look(d)
+    body = lathe([(0.0, -0.02), (0.0430, -0.02), (0.0448, -0.014), (0.0448, 0.014), (0.0385, 0.019), (0.0385, 0.092), (0.0400, 0.094), (0.0400, 0.102), (0.0385, 0.104), (0.0385, 0.158), (0.0400, 0.160), (0.0400, 0.166), (0.0385, 0.168)], 30, smooth=36).mat3(R_)
+    cap = lathe([(0.0385, 0.166), (0.0412, 0.168), (0.0422, 0.174), (0.0422, 0.204), (0.0402, 0.211), (0.0330, 0.213), (0.0300, 0.2115), (0.0, 0.2115)], 30, smooth=36).mat3(R_)
+    for e, spots in ((1, [(u * 0.054 + v * 0.008, v * 0.050) for v in (1, -1) for u in (1, -1)]), (-1, [(-0.054, 0.052), (0.054, 0.052), (-0.106, -0.042), (0.0, -0.048), (0.106, -0.054)])):
+        hand = (lambda p: p) if e > 0 else (lambda p: p.mirror())
+        W = max(abs(u) for u, _ in spots) + 0.062
+        # 통들이 박힌 비스듬한 판과, 포탑 옆면에서 나온 받침 상자
+        plate = prism(rrect(2 * W, 0.215, 0.014), 0.018, b=0.004, seg=1).mat3(R_)
+        plate.co = plate.co + o - d * 0.006
+        b.add(hand(solid(plate)), 'brown', 'tur')
+        back = o - d * 0.075
+        root = np.array([0.80, 2.285, -1.410])
+        q = [back + sd_ * u * W * 0.72 + up * v * 0.080 for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        f = [o - d * 0.010 + sd_ * u * W * 0.86 + up * v * 0.092 for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        r = [root + np.array([0, v * 0.085, u * 0.085]) for u, v in ((1, -1), (-1, -1), (-1, 1), (1, 1))]
+        b.add(hand(solid(loft([[tuple(p) for p in k] for k in (r, q, f)], smooth=20))), 'brown', 'tur')
+        for u, v in spots:
+            p = o + sd_ * u + up * v + d * 0.012
+            b.add(hand(body.copy().at(*p)), 'brown', 'tur')
+            b.add(hand(cap.copy().at(*p)), 'black', 'tur')
+        for u, v in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            p = o + sd_ * u * (W - 0.012) + up * v * 0.094 + d * 0.003
+            b.add(hand(hexbolt(0.0062, 0.0050, False).mat3(R_).at(*p)), 'brown', 'tur')
 
 
 def sights(b):
@@ -166,7 +187,7 @@ def sights(b):
     f.add(prism([(-0.205, 0.010), (0.205, 0.010), (0.194, L - 0.010), (-0.194, L - 0.010)], 0.014, [[(-0.178, 0.045), (-0.030, 0.045), (-0.030, L - 0.040), (-0.170, L - 0.040)], [(0.000, 0.045), (0.178, 0.045), (0.168, L - 0.040), (0.000, L - 0.040)]], b=0.003), 0, 0, 0.005)
     f.add(prism([(-0.180, 0.043), (-0.028, 0.043), (-0.028, L - 0.038), (-0.172, L - 0.038)], 0.003), 0, 0, 0.002, mat='pane_grey')
     f.add(prism([(-0.003, 0.043), (0.180, 0.043), (0.168, L - 0.038), (-0.003, L - 0.038)], 0.003), 0, 0, 0.002, mat='pane_blue')
-    f.bolts([(s_ * 0.190, y) for s_ in (1, -1) for y in (0.030, 0.13, 0.23, L - 0.028)], 0.0055, 0.011, washer=False)
+    f.bolts([(s_ * 0.190, y) for s_ in (1, -1) for y in (0.030, 0.13, 0.23, L - 0.028)], 0.0055, 0.0165, washer=False)
     for e in (1, -1):                                                  # 옆의 둥근 혹
         q = lathe([(0.066, 0.0), (0.066, 0.012), (0.058, 0.026), (0.030, 0.034), (0, 0.035)], 28, 'x', smooth=40).at(0.205, 2.752, 0.390)
         b.add(q if e > 0 else q.mirror(), 'fit', 'tur')
@@ -175,7 +196,7 @@ def sights(b):
     t = On(b, TOP, 'tur')
     lx, lz = -0.330, -0.775
     t.add(lathe([(0.205, 0.0), (0.205, 0.010), (0.200, 0.014), (0.160, 0.014), (0.156, 0.020), (0.156, 0.036), (0.150, 0.040), (0.0, 0.040)], 56, smooth=34), lx, -lz, mat='skin')
-    t.bolts([(lx + x, -lz + y) for x, y in ringbolts(10, 0.182)], 0.0085, 0.013)
+    t.bolts([(lx + x, -lz + y) for x, y in ringbolts(10, 0.182)], 0.0085, 0.0210)
     k = On(b, TOP, 'look')
     neck = [(0.136, 0.034)]
     for i in range(6):
@@ -183,7 +204,7 @@ def sights(b):
         neck += [(0.136, z), (0.128, z + 0.004), (0.128, z + 0.0085), (0.136, z + 0.0125)]
     neck += [(0.142, 0.150), (0.146, 0.156), (0.146, 0.166), (0.0, 0.166)]
     k.add(lathe([(0.0, 0.034)] + neck, 56, smooth=34), lx, -lz)
-    k.bolts([(lx + x, -lz + y) for x, y in ringbolts(8, 0.118)], 0.0060, 0.160, washer=False)
+    k.bolts([(lx + x, -lz + y) for x, y in ringbolts(8, 0.133)], 0.0060, 0.1715, washer=False)
     y0, y1 = 2.880, 3.142
     sq = lambda w, d, r, y: [(lx + x, y, lz + z) for x, z in rrect(w, d, r, 4)][::-1]
     h = loft([sq(0.250, 0.300, 0.040, y0), sq(0.288, 0.334, 0.050, y0 + 0.020), sq(0.290, 0.336, 0.050, y1 - 0.030), sq(0.268, 0.312, 0.050, y1 - 0.006), sq(0.236, 0.280, 0.044, y1)], smooth=32)
@@ -195,7 +216,7 @@ def sights(b):
     f.add(cyl(0.067, 0.004, b=0, n=36), -0.040, 3.010, 0.006, mat='lens')
     f.add(prism(rrect(0.058, 0.082, 0.010), 0.004), 0.076, 3.010, 0.006, mat='lens')
     f.add(ring(0.074, 0.065, 0.012, 'z', 0.002, 40), -0.040, 3.010, 0.024)
-    f.bolts([(s_ * 0.110, 3.010 + q * 0.086) for s_ in (1, -1) for q in (1, -1)], 0.0055, 0.022, washer=False)
+    f.bolts([(s_ * 0.110, 3.010 + q * 0.086) for s_ in (1, -1) for q in (1, -1)], 0.0055, 0.0280, washer=False)
     b.add(prism([(3.118, lz + 0.150), (3.130, lz + 0.150), (3.122, lz + 0.240), (3.114, lz + 0.240)], 0.262, b=0.002, axis='x').at(lx, 0, 0), 'fit', 'look')
     # 옆: 여덟모 덮개와 볼트. 뒤: 식힘살
     for e in (1, -1):
@@ -282,7 +303,7 @@ def roof(b):
     for x, z, top, r in ((-0.640, -1.980, 0.345, 0.045), (0.560, -2.060, 0.235, 0.048)):
         t.add(lathe([(0.090, 0.0), (0.090, 0.010), (0.085, 0.014), (r + 0.010, 0.016), (r + 0.006, 0.026), (r, 0.032), (r, top - 0.135), (0, top - 0.135)], 32, smooth=36), x, -z)
         t.add(lathe([(0, top - 0.137), (r + 0.006, top - 0.137), (r + 0.007, top - 0.130), (r + 0.007, top - 0.008), (r + 0.003, top), (r - 0.008, top), (r - 0.010, top - 0.03), (0, top - 0.03)], 32, smooth=36), x, -z, mat='black')
-        t.bolts([(x + a, -z + c) for a, c in ringbolts(6, 0.074)], 0.0065, 0.013)
+        t.bolts([(x + a, -z + c) for a, c in ringbolts(6, 0.074)], 0.0065, 0.0205)
     # 채찍 안테나: 종 모양 받침, 용수철, 막대
     from rig import WHIP
     for e, k in ((1, 'l'), (-1, 'r')):

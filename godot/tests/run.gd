@@ -26508,14 +26508,14 @@ func _bh_body() -> void:
 	var order := {"hull": BA.HULL, "tur": BA.TUR, "guns": BA.GUNS, "bar_l": BA.BAR, "pods": BA.PODS, "radar": BA.RADAR, "look": BA.LOOK, "whip_l": BA.WHIP, "arm0_l": BA.ARM, "arm0_r": BA.ARM + 6, "wheel0_l": BA.WHEEL, "wheel0_r": BA.WHEEL + 6, "spr_l": BA.SPR, "idl_l": BA.IDL, "rol0_l": BA.ROL, "rol0_r": BA.ROL + 3}
 	for k: String in order: if not names.has(k) or names[order[k]] != k: bad.push_back([k, names[order[k]]])
 	for k: String in mats: if not BA.MATS.has(k): bad.push_back("no stuff " + k)
-	check(BH + "its mesh of some 390,000 triangles in one surface (one call), six lighter ones by distance in it, each well under the one before (the last under 3,000), one link of its two tracks, and the light one that casts its shadow; every corner on one of the 44 bones and of one of the stuffs in MATS, the shaders' tables as long; 7.1 m long and 3.7 m wide as it is with its guns and its mirrors",
-		bad.is_empty() and names.size() == BA.NB and rode.size() == BA.NB and Array(mats).filter(func(q: String) -> bool: return not used.has(Array(mats).find(q))) == ["crate", "tarp", "strap"] and mats.size() <= 52 and tri.size() == 7 and int(tri[0]) > 330000 and int(tri[0]) < 420000 and less and int(tri[6]) < 3000 and int(said["biho_shade.res"][1]) < 30000 and int(said["biho_link.res"][1]) < 1600
+	check(BH + "its mesh of some 470,000 triangles in one surface (one call), six lighter ones by distance in it, each well under the one before (the last under 3,000), one link of its two tracks, and the light one that casts its shadow; every corner on one of the 44 bones and of one of the stuffs in MATS, the shaders' tables as long; 7.1 m long and 3.7 m wide as it is with its guns and its mirrors",
+		bad.is_empty() and names.size() == BA.NB and rode.size() == BA.NB and Array(mats).filter(func(q: String) -> bool: return not used.has(Array(mats).find(q))) == ["crate", "tarp", "strap"] and mats.size() <= 52 and tri.size() == 7 and int(tri[0]) > 400000 and int(tri[0]) < 500000 and less and int(tri[6]) < 3000 and int(said["biho_shade.res"][1]) < 30000 and int(said["biho_link.res"][1]) < 1600
 		and [BA.BODY_SHADER, BA.SHADE_SHADER].all(func(c: String) -> bool: return c.contains("uniform vec4 bones[%d];" % (BA.NB * 3))) and BA.BODY_SHADER.contains("uniform vec4 mat_a[52];")
 		and absf(box.size.z - 7.06) < 0.08 and absf(box.size.x - 3.65) < 0.08 and absf(box.position.x + box.size.x * 0.5) < 0.01, [bad, said, used.size(), mats.size()])
 	# ---- its pictures, the four numbers they wear, and what it all weighs
 	var pics := []; var kb := 0
-	for q: String in ["mask", "camo", "mark", "ground"]: var t: Texture2D = load(BA.DIR + "biho_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
-	for q: String in ["biho.res", "biho_link.res", "biho_shade.res", "biho_mask.webp", "biho_camo.webp", "biho_mark.webp", "biho_ground.webp"]: kb += FileAccess.open(BA.DIR + q, FileAccess.READ).get_length() / 1000
+	for q: String in ["mask", "camo", "mark", "ground", "wear"]: var t: Texture2D = load(BA.DIR + "biho_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	for q: String in ["biho.res", "biho_link.res", "biho_shade.res", "biho_mask.webp", "biho_camo.webp", "biho_mark.webp", "biho_ground.webp", "biho_wear.webp"]: kb += FileAccess.open(BA.DIR + q, FileAccess.READ).get_length() / 1000
 	var arr := m.surface_get_arrays(0); var c0: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]; var u2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]; var lo := Vector2.ONE * 9.0; var hi := -lo; var no := Array(mats).find("number")
 	for i in c0.size(): if (int(c0[i]) >> 6) & 63 == no: lo = lo.min(u2[i]); hi = hi.max(u2[i])
 	var mark: Image = (load(BA.DIR + "biho_mark.webp") as Texture2D).get_image(); mark.decompress(); var worn := []; var ink := []
@@ -26527,7 +26527,7 @@ func _bh_body() -> void:
 	for i in 4: for j in i:
 		var d := 0; for k in 3600: d += int(worn[i][k] != worn[j][k])
 		alike = mini(alike, d)
-	check(BH + "its pictures shrink without shimmering: the shade, wear and dirt of the whole of it 4096 pixels square, how its four paints lie, what is written on it, its shade on the ground; the four that come each wear a number of their own; all it is made of comes to less than 13 MB",
+	check(BH + "its pictures shrink without shimmering: the shade, wear and dirt of the whole of it 4096 pixels square, how its four paints lie, what is written on it, its shade on the ground, the fine scratches laid over its paint; the four that come each wear a number of their own; all it is made of comes to less than 13 MB",
 		pics[0] == [4096, 4096, true] and pics.all(func(q: Array) -> bool: return q[2]) and ink.min() > 200 and ink.max() < 1200 and alike > ink.min() * 0.08 and kb < 13000, [pics, ink, alike, kb])
 	# ---- its parts where the maker's own rig puts them (tools/biho/rig.py worked these stances out)
 	var root := Node3D.new(); add_child(root); var far := []; var r: BihoArt.Rig
@@ -26600,6 +26600,21 @@ func _bh_body() -> void:
 		for w in range(63, 160): if over[w] - floor_[w] < least[0]: least = [snappedf(over[w] - floor_[w], 0.001), w * 0.02, snappedf(floor_[w], 0.001)]
 		room[up] = least
 	check(BH + "turned all the way round with its guns and boxes at any height they go to, its turret, the baskets at its sides and the boxes clear all that stands on the deck (its covers, the lifting eyes, the driver's hatch, the exhaust) by 8 mm and more", stood.size() > 5000 and borne.size() > 20000 and room.values().all(func(q: Array) -> bool: return q[0] > 0.008 and q[0] < 0.2), [room, stood.size(), borne.size()])
+	# ---- nor do its gun covers and its boxes come down on what its turret wears at its sides (the smoke tubes): no cube of 2 cm holds something of both
+	var worn_ := {}; var swung := []; var met := {}; var room3 := AABB(Vector3(0.9, 2.15, -1.6), Vector3(0.7, 0.45, 0.75))
+	var dots := func(i: int, f: Callable) -> void:
+		var a3 := r.g[int(c0[fi[i]]) & 63] * fv[fi[i]]; var b3 := r.g[int(c0[fi[i + 1]]) & 63] * fv[fi[i + 1]] - a3; var c3 := r.g[int(c0[fi[i + 2]]) & 63] * fv[fi[i + 2]] - a3; var k := clampi(ceili(maxf(b3.length(), c3.length()) / 0.012), 1, 90)
+		var from3 := Vector3(absf(a3.x), a3.y, a3.z); var to3 := from3
+		for q: Vector3 in [a3 + b3, a3 + c3]: var w := Vector3(absf(q.x), q.y, q.z); from3 = from3.min(w); to3 = to3.max(w)
+		if not AABB(from3, to3 - from3).grow(0.001).intersects(room3): return
+		for u in k + 1:
+			for v in k + 1 - u: var p := a3 + b3 * (float(u) / k) + c3 * (float(v) / k); if room3.has_point(Vector3(absf(p.x), p.y, p.z)): f.call(Vector3i((p / 0.02).floor()))
+	r.turn = 0.0; r.up = 0.0; r.pod = 0.0; r.pose()
+	for i in range(0, fi.size(), 3):
+		var b := int(c0[fi[i]]) & 63; if b == BA.TUR: dots.call(i, func(c: Vector3i) -> void: worn_[c] = true)
+		elif b in [BA.GUNS, BA.PODS]: swung.push_back(i)
+	for up: float in [-5.0, 4.0, 13.0, 22.0, 34.0, 47.0]: r.up = up; r.pod = up; r.pose(); for i: int in swung: dots.call(i, func(c: Vector3i) -> void: if worn_.has(c): met[[up, names[int(c0[fi[i]]) & 63]]] = int(met.get([up, names[int(c0[fi[i]]) & 63]], 0)) + 1)
+	check(BH + "raised and lowered, the covers of its guns and its boxes pass the smoke tubes at the sides of its turret and touch none of them", worn_.size() > 300 and swung.size() > 20000 and met.is_empty(), [worn_.size(), swung.size(), met])
 	# ---- how it is drawn: by two renderers, a body that casts nothing and the light mesh that does; its tracks one call; its shade on the ground
 	var drawn := []
 	for f: bool in [true, false]:
@@ -26661,6 +26676,11 @@ func _bh_ways() -> void:
 	check(BH + "they come by the road from far off (%s: when each sets out, how far from your gun), each is at its place to the moment, two at either side of the battery and outside its fence, level and looking out to sea; on the way none leans more than 17 degrees, its wheels go over the ground (99 of 100 within 12 cm of it; one hangs in the air for a moment only as it noses over the top), it is off every pine, rock and post, clear of the wire that leans out over the fence, and never on another's heels" % [first.values()],
 		first.size() == 4 and first.values().all(func(e: Array) -> bool: return e[0] < -15.0 and e[0] > -Rescue.COME + 1.0 and e[1] > 240) and late.size() == 4 and late.max() < 0.02 and tilt.max() < 17.0 and gap[0] > -0.25 and gap[1] < 0.45 and sunk * 100 < trod and wire > 0.5 and hit.is_empty() and near > 9.0 and fast < 45.0 / 3.6 + 0.1
 		and lies.all(func(e: Array) -> bool: return e[3] < 6.0 and e[4] < 14.0) and lies[0][0] < Rescue.SIDES[0] - 3.0 and lies[1][0] < Rescue.SIDES[0] - 3.0 and lies[2][0] > Rescue.SIDES[1] + 3.0 and lies[3][0] > Rescue.SIDES[1] + 3.0, [first, late, tilt, gap, snappedf(100.0 * sunk / trod, 0.01), snappedf(wire, 0.01), hit.keys().slice(0, 12), snappedf(near, 0.1), snappedf(fast, 0.1), lies])
+	# ---- how far off its lighter meshes begin: 최고 chosen while the stage stands, and left again
+	var had := [Gfx.step, World.shadow_map_size, Finest.on]; var begins := []; World.shadow_map_size = 2048
+	for f: Array in [[0, false], [World.TOP, false], [World.TOP, true], [2, false]]: Gfx.step = f[0]; Finest.on = f[1]; c.regrade(); begins.push_back(c.vans.map(func(v: BihoArt.Rig) -> Array: return [v.mi.lod_bias, v.belts.lod_bias]))
+	Gfx.step = had[0]; World.shadow_map_size = had[1]; Finest.on = had[2]; c.regrade()
+	check(BH + "at 최고 their lighter meshes begin three and a half times as far off, so that a wheel is round however close you stand; at every other level where they did, chosen in the middle of the stage as well", begins == [1.0, 1.0, 3.5, 1.0].map(func(k: float) -> Array: return range(4).map(func(_i: int) -> Array: return [k, k])), begins)
 	# ---- once there, whichever way its turret looks it is clear of the wire that leans out over the fence, and it is solid
 	var most := 0.0; var sa := BihoArt.shade_mesh().surface_get_arrays(0); var vs: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]; var cs: PackedFloat32Array = sa[Mesh.ARRAY_CUSTOM0]; var o0: Vector3 = axis._p[BihoArt.TUR]
 	for up: float in [-5.0, 12.0, 30.0, 47.0]: axis.turn = 0.0; axis.up = up; axis.pod = up; axis.pose(); for i in vs.size(): if int(cs[i]) > 0 and int(cs[i]) < BihoArt.ARM and not int(cs[i]) in [BihoArt.WHIP, BihoArt.WHIP + 1]: var p := axis.g[int(cs[i])] * vs[i]; if p.y < 3.1: most = maxf(most, Vector2(p.x, p.z - o0.z).length())

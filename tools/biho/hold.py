@@ -102,14 +102,16 @@ class On:
             self.add(p, x, y, h, turn, m, '%s%d' % (share, i) if share else None)
 
     def bolts(self, pts, r=0.0095, h=0.007, mat=None, washer=True):
+        """육각 볼트. h는 겉면에서 잰 머리의 끝(판 위에 앉으면 판의 두께까지 더한 값. 그보다 작으면 판 속에 묻힘)."""
         p = hexbolt(r, h, washer)
         for i, (x, y) in enumerate(pts):
             self.add(p, x, y, 0.0, (i * 37.0 + x * 911.0 + y * 577.0) % 60.0, mat, 'bolt%d_%d_%d' % (round(r * 1e4), round(h * 1e4), washer))
 
-    def domes(self, pts, r=0.011, h=0.0065, mat=None):
+    def domes(self, pts, r=0.011, h=0.0065, mat=None, up=0.0):
+        """둥근 머리 볼트. up은 그것이 앉는 판의 겉까지의 높이(볼트는 키 h가 판의 두께보다 커야 밖으로 나옴)."""
         p = lathe([(r * 1.28, 0.0), (r * 1.26, 0.0016), (r * 1.02, 0.0020), (r * 0.94, h * 0.62), (r * 0.62, h * 0.94), (0, h)], 12, smooth=60)
         for x, y in pts:
-            self.add(p, x, y, 0.0, 0.0, mat, 'dome%d' % round(r * 1e4))
+            self.add(p, x, y, up, 0.0, mat, 'dome%d_%d' % (round(r * 1e4), round(h * 1e4)))
 
     def plate(self, w, h, x, y, t=0.006, r=0.025, bolts=None, mat=None, inset=0.022, gap=0.004, turn=0.0, br=0.0085, dome=True, tag=''):
         """모서리가 둥근 덧판. bolts=(가로 수, 세로 수)면 둘레에 볼트."""
@@ -187,6 +189,18 @@ def latch(w=0.034, l=0.075):
     """걸쇠: 받침, 당기는 손잡이, 고리."""
     return [(box(w, l * 0.50, 0.007, 0.0012).at(0, l * 0.26, 0.003), None), (box(w * 0.72, l * 0.62, 0.006, 0.0014).rot('x', 6).at(0, l * 0.16, 0.0125), None), (cyl(0.0045, w * 0.95, 'x', 0.001, 10).at(0, l * 0.40, 0.010), None),
             (tube([(-w * 0.30, l * 0.10, 0.010), (-w * 0.30, -l * 0.34, 0.012), (w * 0.30, -l * 0.34, 0.012), (w * 0.30, l * 0.10, 0.010)], 0.0024, 6, bend=0.006), None), (box(w * 0.8, l * 0.24, 0.012, 0.002).at(0, -l * 0.36, 0.0055), None)]
+
+
+def clasp(w=0.050, l=0.150):
+    """두 판을 가로질러 잡는 걸쇠(y = 0이 틈): 위 판의 고리 받침, 틈을 건너는 네모 고리, 아래 판의 바탕과 젖히는 손잡이."""
+    up, dn = l * 0.36, -l * 0.42
+    ps = [(box(w, l * 0.24, 0.0070, 0.0015).at(0, up, 0.0030), None), (prism([(-w * 0.36, 0), (w * 0.36, 0), (w * 0.36, 0.010), (w * 0.24, 0.016), (-w * 0.24, 0.016), (-w * 0.36, 0.010)], l * 0.085, b=0.0015).rot('x', 90).at(0, up - l * 0.02, 0.0060), None)]
+    ps += [(hexbolt(0.0052, 0.0040, False).at(e * w * 0.27, up + l * 0.075, 0.0062), None) for e in (1, -1)]
+    ps += [(box(w * 0.92, l * 0.36, 0.0070, 0.0015).at(0, dn, 0.0030), None), (box(w * 0.52, l * 0.34, 0.0080, 0.0022).rot('x', -5).at(0, dn - l * 0.02, 0.0140), None), (box(w * 0.34, l * 0.10, 0.0060, 0.0018).at(0, dn - l * 0.20, 0.0120), None)]
+    ps += [(cyl(0.0050, w * 0.98, 'x', 0.0012, 12).at(0, dn + l * 0.13, 0.0120), None)]
+    r = [(-w * 0.40, dn + l * 0.13), (w * 0.40, dn + l * 0.13), (w * 0.40, up - l * 0.005), (-w * 0.40, up - l * 0.005)]
+    ps.append((tube([(x, y, 0.0155) for x, y in r], 0.0032, 8, bend=0.007, closed=True), None))
+    return ps
 
 
 def tab(w=0.040, l=0.055, n=2, t=0.008, r=0.0052):
