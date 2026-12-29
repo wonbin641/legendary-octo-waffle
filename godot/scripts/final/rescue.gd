@@ -116,8 +116,8 @@ func _stand(v: Van) -> void:
 func _smoke(v: Van, dt: float) -> void:
 	v.puff -= dt; if v.puff > 0.0 or dt <= 0.0: return
 	var go := clampf(v.d.v / 6.0, 0.0, 1.0); v.puff = (0.30 if go < 0.05 else lerpf(0.15, 0.08, go)) * (2.0 if CoastArt.low() else 1.0); var b := v.n.global_basis; var p := v.rig.at(BihoArt.HULL, PIPE)
-	ab.boom.soft_at(p, b * Vector3(-0.8, 0.5, -0.4) * (0.6 + go) + Vector3(0, 0.7, 0), 0.7 + 0.9 * go, 0.09 + 0.15 * go, 3.2, AirBoom.FLAK)      # (grey, and more of it as it works: a lighter kind shines white under the flares)
-	if go > 0.4 and v.d.far > 0.0: var s := 1.3 if randf() < 0.5 else -1.3; ab.boom.soft_at(v.rig.at(BihoArt.HULL, Vector3(s, 0.25, -3.1)), b * Vector3(randf_range(-0.6, 0.6), 1.6, -1.8), 0.55, 0.16, 1.8, AirBoom.EARTH)
+	ab.boom.soft_at(p, b * Vector3(-0.8, 0.5, -0.4) * (0.6 + go) + Vector3(0, 0.7, 0), 1.0 + 1.0 * go, 0.10 + 0.14 * go, 4.4, AirBoom.FUME)
+	if go > 0.4 and v.d.far > 0.0: var s := 1.3 if randf() < 0.5 else -1.3; ab.boom.soft_at(v.rig.at(BihoArt.HULL, Vector3(s, 0.22, -2.9)), b * Vector3(randf_range(-0.5, 0.5), 0.55, -0.9), randf_range(1.4, 2.2), 0.36, 3.2 * go, AirBoom.WAKE)      # (not the clods a bomb throws up: under the flares they looked like balls of fire)
 func _noise() -> void:
 	var g := 0.0; var k := 0.0; var e := Snd.listener
 	for v in trucks: if v.d.on: g = maxf(g, 1.0 / (1.0 + pow(v.n.position.distance_to(e) / 42.0, 1.6))); k = maxf(k, clampf(v.d.v / BihoDrive.FAST, 0.0, 1.0))

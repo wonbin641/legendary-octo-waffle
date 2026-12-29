@@ -26582,16 +26582,24 @@ func _bh_ways() -> void:
 			if v.on != null and v.hot == 1.0: shot += 1; var o := v.rig.at(BihoArt.GUNS, axis._p[BihoArt.GUNS]); var to: Vector3 = v.on.at + v.on.vel * (o.distance_to(v.on.at) / Rescue.V); off = maxf(off, rad_to_deg(v.rig.aim().angle_to(to - o)))
 	check(BH + "a dozen sent at them at once are down %.0f seconds later: each takes one that no other has, turns to it no faster than it can and fires only while it looks at it; and nobody is paid for those" % (n * DT), not r.list.any(func(f) -> bool: return f.live) and n < 840 and shot > 60 and off < 3.0 and twice == 0 and quick <= 1.001 and r.passed == told and m.game.kills == kills, [n, shot, snappedf(off, 0.01), twice, snappedf(quick, 0.001), downed.call(), m.game.kills - kills])
 	# ---- the same way at any frame rate, for it goes by the clock (and so on every screen in 협동); and what held them lets go
-	q.gone(); var solid_left := Phys.colliders.size() - boxes; var apart := 0.0
+	q.gone(); var solid_left := Phys.colliders.size() - boxes; var apart := 0.0; var real := c.boom; var puffs := Puffs.new(); c.boom = puffs
 	for fps: float in [30.0, 144.0]:
 		q = Rescue.new(r)
 		for k in range(1, 9):
 			while q.t < -Rescue.COME + k * 5.0 - 1e-4: var dt := minf(1.0 / fps, -Rescue.COME + k * 5.0 - q.t); q.t += dt; q._move(dt)
 			for v in q.trucks: apart = maxf(apart, Vector2(v.n.position.x, v.n.position.z).distance_to(at[[k, v.i]]))
 		q.gone()
+	c.boom = real; var raised: Array = puffs.kinds.keys(); raised.sort(); puffs.free()
+	check(BH + "what their tracks raise off the ground and what comes out of their engines is soft and without an edge (never the clods a bomb throws up: under the flares those looked like balls of fire)", raised == [AirBoom.WAKE, AirBoom.FUME], raised)
 	check(BH + "at 30, 60 and 144 frames a second each is at the same place at the same time, to a centimetre or two; let go of, they are out of sight and nothing solid is left of them", apart < 0.03 and solid_left == 0 and not c.vans.any(func(v: BihoArt.Rig) -> bool: return v.root.visible), [snappedf(apart, 0.0001), solid_left, snappedf(used / 1000.0 / maxi(1, n), 0.001), (Time.get_ticks_usec() - tick) / 1000])
 	for w: Node in warm: w.free()
 	r.rescue = null; _ab_done(m); await get_tree().process_frame
+
+## what is told to go up, by its kind, and nothing of it drawn
+class Puffs extends AirBoom:
+	var kinds := {}
+	func soft_at(_p: Vector3, _v: Vector3, _life: float, _size: float, _grow: float, kind: int, _after := 0.0) -> void: kinds[kind] = int(kinds.get(kind, 0)) + 1
+	func glow_at(_p: Vector3, _v: Vector3, _life: float, _size: float, _grow: float, kind: int, _after := 0.0) -> void: kinds[100 + kind] = 1
 
 # ---- the closing look: won, the four by the light of the morning, then the result, behind which they go on living
 ## where a place is on a screen of 16:9, as this camera sees it (0..1 from its left and from its top; INF: behind it)

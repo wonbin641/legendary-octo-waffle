@@ -8,7 +8,7 @@ extends Node3D
 ## takes the smoke of what burns north of you away from you, what drifts right before your eyes thins out (and is not drawn), and
 ## no flash, however near, is wider than a third of what you see.
 
-const FIRE := 0; const SMOKE := 1; const EARTH := 2; const FLAK := 3; const SPRAY := 4; const TRAIL := 5; const FLAME := 6; const DUST := 7; const JET := 8; const REEK := 9; const PALL := 20      # the soft ones (10 more: over and over, from its beginning on; PALL: the haze that hangs over it all)
+const FIRE := 0; const SMOKE := 1; const EARTH := 2; const FLAK := 3; const SPRAY := 4; const TRAIL := 5; const FLAME := 6; const DUST := 7; const JET := 8; const REEK := 9; const PALL := 20; const WAKE := 21; const FUME := 22      # the soft ones (10 more: over and over, from its beginning on; PALL: the haze that hangs over it all; WAKE, FUME: what tracks raise off the ground and an engine's smoke, without an edge and little brighter than the ground)
 const FLASH := 0; const SPARK := 1; const RING := 2; const GLOW := 3                                                          # the glowing ones
 var now := 100.0; var gleam := 1.0
 var soft: MultiMesh; var glow: MultiMesh; var clod: MultiMesh; var stay: MultiMesh
@@ -90,6 +90,7 @@ void fragment() {
 		else if (kind == 2.0) { base = vec3(0.42, 0.335, 0.235); op = 0.95 * (1.0 - smoothstep(0.55, 1.0, k)); }
 		else if (kind == 9.0) { base = mix(vec3(0.165, 0.140, 0.115), vec3(0.50, 0.455, 0.395), smoothstep(0.0, 0.75, k)); op = 0.88 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.05); }
 		else if (kind == 20.0) { base = vec3(0.47, 0.445, 0.415); op = 0.36 * smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.55, 1.0, k)); a = smoothstep(1.0, 0.25, r) * (0.35 + 1.1 * n); lit = 0.55 * lit + 0.25; }
+		else if (kind > 20.5) { base = kind < 21.5 ? vec3(0.250, 0.193, 0.135) : vec3(0.200, 0.198, 0.200); op = 0.62 * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4); a = smoothstep(1.0, 0.10, r) * (0.25 + 1.25 * n); lit = 0.55 * lit + 0.25; }
 		else if (kind == 7.0) { base = vec3(0.66, 0.585, 0.47); op = 0.62 * smoothstep(0.0, 0.08, k) * pow(1.0 - k, 1.2); }
 		else if (kind == 3.0) { base = vec3(0.24, 0.235, 0.235); op = 0.85 * pow(1.0 - k, 1.3); }
 		else if (kind == 4.0) { base = vec3(0.92, 0.95, 0.97); op = 0.8 * pow(1.0 - k, 1.1); }
