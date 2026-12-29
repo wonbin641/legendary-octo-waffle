@@ -3,7 +3,7 @@ extends RefCounted
 ## 협동's own screens (1.112.0), hung on the menus (Ui) by a few lines there:
 ##   door   the 메인메뉴's 협동 with no room yet: a name, 방 만들기, a room's number and 들어가기, the rooms on this network
 ##   room   the 내무반 between two stages: who is there and ready, and the money and coins each has with him, his own; any of us hands any
-##          other of his (C-38, 1.118.0). The host picks the stage and sends everybody off; the others get ready. The shops, the
+##          other of his (C-38, 1.118.0), over the account's server (C-41, 1.120.0). The host picks the stage and sends everybody off; the others get ready. The shops, the
 ##          layout and one's own hero are open meanwhile. After a stage it lies over the barracks themselves, all of us in them (CoopCamp)
 ##   and what the other screens say of it: the 메인메뉴's line, the sheet under a menu in the fight, the result and the records
 ## In the fight itself: CoopHud
@@ -16,12 +16,13 @@ const LINES := {"live": "다른 곳에 있는 친구도, 같은 네트워크에 
 	"none": "인터넷 서버에 연결하지 못했어요 · 지금은 같은 네트워크에 있는 친구만 들어올 수 있어요", "": "같은 네트워크에 있는 친구가 이 번호로 들어올 수 있어요"}
 const RULES := ["방장의 게임을 함께 깹니다. 깬 기록과 깨서 번 돈은 방장의 게임에만 남고, 함께한 사람의 진행은 그대로입니다",
 	"적의 수와 체력이 함께 늘어납니다 · 2명 1.5배 · 3명 2배 · 4명 2.5배 · 깨서 얻는 돈은 혼자 깰 때와 같습니다",
-	"아군끼리는 다치지 않습니다. 로켓런처의 폭발만 아군도 다칩니다", "코인은 쓴 사람만 일으킵니다. 총과 돈과 코인과 주인공은 저마다 자기 것으로 하고, 스테이지 사이에는 내무반에서 돈과 코인을 서로 건넬 수 있습니다"]
+	"아군끼리는 다치지 않습니다. 로켓런처의 폭발만 아군도 다칩니다", "코인은 쓴 사람만 일으킵니다. 총과 돈과 코인과 주인공은 저마다 자기 것으로 하고, 스테이지 사이에는 내무반에서 돈과 코인을 서로 건넬 수 있습니다(둘 다 로그인해야 합니다)"]
 
 var ui: Ui
 var root: Control = null; var body: VBoxContainer; var foot: Container; var code: Label; var title: Label
 var net: Label = null; var name_in: LineEdit = null; var code_in: LineEdit = null; var list: VBoxContainer = null; var go: Button = null
 var to := -1; var to_name := ""; var g_won := 0; var g_coin := 0   # whom something is being handed to (his seat; -1: nobody), and how much so far
+var may := {}                  # what may go to him today (Cloud.give_room); {}: not known yet
 var _seen := ""; var _was := ""; var _clock: Timer = null
 
 func _init(u: Ui) -> void: ui = u
@@ -50,6 +51,8 @@ func heard(what: String) -> void:
 	elif what.begins_with("gift:"): ui.gift_come(what.get_slice(":", 1).get_slice("|", 0), what.get_slice("|", 1)); return   # (...paid for something for me)
 	elif what == "iam":
 		if ui.cur == "coins": ui.render_coins()   # (which account a friend is signed in with: the gift's list)
+		if to >= 0 and may.is_empty(): _ask_room()   # (...and what may be handed to him)
+		if ui.cur == "coop": render()
 		return
 	if what == "over" and Coop.last_why != "": ui.notice(Coop.last_why, 6.0); Coop.last_why = ""
 	if ui.cur == "coop": render()
@@ -60,7 +63,7 @@ func render() -> void:
 	if root == null: return
 	var had := ui.get_viewport().gui_get_focus_owner() if ui.is_inside_tree() else null; var key := str(had.get_meta("k", "")) if had != null and root.is_ancestor_of(had) else ""
 	var now := "room" if Coop.on() else "call" if Coop.state == "call" else "door"
-	if now == "door" and _was == "door" and name_in != null: _rooms(); return   # (somebody may be typing there)
+	if now == "door" and _was == "door" and name_in != null: _signs(); _rooms(); return   # (somebody may be typing there)
 	if now != _was: (body.get_parent() as ScrollContainer).scroll_vertical = 0
 	else: ui._hold_scroll(body)
 	_was = now; ui.clear(body); name_in = null; code_in = null; list = null; net = null
@@ -98,10 +101,16 @@ func _door() -> void:
 	var row := ui.hbox(10); body.add_child(row); var cl := ui.lbl("방 번호", ui.f_bold, 14, Ui.STEEL); cl.custom_minimum_size.x = 76.0; cl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(cl)
 	code_in = _box("친구가 알려 준 여섯 자리", 40); row.add_child(code_in); code_in.text_submitted.connect(func(_t: String) -> void: _join(code_in.text))
 	var b := ui.btn("들어가기", "ghost", func() -> void: _join(code_in.text)); b.custom_minimum_size.x = 110.0; b.set_meta("k", "join"); row.add_child(b)
+	sign_row = ui.hbox(10); body.add_child(sign_row); var st := ui.lbl("로그인하고 들어가면 내무반에서 돈과 코인을 서로 건넬 수 있어요", ui.f_body, 13, Ui.STEEL, true); st.size_flags_horizontal = Control.SIZE_EXPAND_FILL; st.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sign_row.add_child(st)
+	var sb := ui.btn("로그인", "small", ui.open_account); sb.custom_minimum_size.x = 110.0; sb.set_meta("k", "sign"); sign_row.add_child(sb); _signs()
 	list = ui.vbox(6); body.add_child(list); _seen = "?"; _rooms()
 	var r := ui.vbox(4); body.add_child(r); r.add_child(ui.lbl("협동의 규칙", ui.f_bold, 14, Ui.INK))
 	for t: String in RULES: r.add_child(ui.lbl("· " + t, ui.f_body, 13, Ui.STEEL, true))
 	_foot([["방 만들기", "primary", _make, "make"], ["돌아가기", "ghost", ui.close_sub, "back"]])
+
+## signed out: that it can't be done once in a room
+var sign_row: Control = null
+func _signs() -> void: sign_row.visible = Cloud.enabled() and not Cloud.signed_in()
 
 func _box(hint: String, most: int) -> LineEdit:
 	var e := LineEdit.new(); e.custom_minimum_size = Vector2(0, 46); e.placeholder_text = hint; e.max_length = most; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -230,9 +239,39 @@ func _seat(i: int) -> Control:
 	return p
 
 ## money and coins of mine to one of the others (C-38: "내무반에서 팀원과 팀장끼리 자유롭게 코인과 돈을 교환할 수 있다"): how much first, then
-## handed over, his to keep
+## handed over, his to keep. It goes from account to account (1.120.0): his game is asked which is his, then the server what may go there today
 func _give_to(i: int) -> void: give_to(-1 if to == i else i); render()
-func give_to(i: int) -> void: to = i; to_name = Coop.who(i); g_won = 0; g_coin = 0; _show_it = i >= 0
+func give_to(i: int) -> void: to = i; to_name = Coop.who(i); g_won = 0; g_coin = 0; _show_it = i >= 0; _ask()
+func _ask() -> void:
+	may = {}
+	if to >= 0 and Cloud.signed_in(): Coop.accounts.erase(to); Coop.ask_account(to)   # (whose he is his own game says, each time: a seat may be another's by now)
+var _asking := ""
+func _ask_room() -> void:
+	var s := to; var a := str(Coop.accounts.get(s, ""))
+	if a == "" or a == Cloud.id or a == _asking: return
+	_asking = a; var r := await Cloud.give_room(a); _asking = ""
+	if to != s or str(Coop.accounts.get(s, "")) != a: return
+	may = r; _show_it = true
+	if ui.cur == "coop": render()
+## what keeps me from handing him anything just now: [in words, whether to look again helps]; []: nothing does
+func _bar() -> Array:
+	if Coop.owed():
+		var g := Coop.giving; var it := "%s에게 %s" % [str(g.name), Coop.sum(int(g.money), int(g.coin))]
+		return ["%s 건네는 중이에요…" % it if not bool(g.lost) else "%s · 서버의 대답을 기다리는 중이에요. 건네졌는지 확인되면 알려 드려요" % it, false]
+	if not Cloud.signed_in(): return ["돈과 코인은 계정에서 계정으로 건네요 · 방을 나가서 로그인하고 다시 들어오면 건넬 수 있어요", false]
+	if Cloud.asking(): return ["이 기기와 계정의 진행 상황이 달라 먼저 골라야 해요 · 방을 나간 뒤 메인메뉴에서 고르면 건넬 수 있어요", false]
+	if not Coop.accounts.has(to): return ["%s의 계정을 확인하는 중이에요…" % to_name, true]
+	var a := str(Coop.accounts[to])
+	if a == "": return ["%s 로그인하지 않아서 건넬 수 없어요 · 방을 나가서 로그인하고 다시 들어오면 건넬 수 있어요" % Races.josa(to_name, "이가"), true]
+	if a == Cloud.id: return ["%s 나와 같은 계정으로 들어와 있어요 · 같은 계정끼리는 돈과 코인을 이미 함께 써요" % Races.josa(to_name, "은는"), false]
+	if may.is_empty(): return ["오늘 건넬 수 있는 만큼을 확인하는 중이에요…", true]
+	return [] if bool(may.ok) else [str(may.get("error", "")), true]
+## what was not bought has a day's limit: how much of that is left today
+static func room_line(d: Dictionary, name_: String) -> String:
+	var his := bool(d.get("won_his", false)) or bool(d.get("coin_his", false)); var l := "오늘 더 건넬 수 있는 것 · 돈 %s · 코인 %d개" % [Store.won(int(d.won)), int(d.coin)]
+	if his: l += " (%s 오늘 더 받을 수 있는 만큼)" % Races.josa(name_, "이가")
+	if int(d.won) + int(d.coin) == 0: l = ("%s 오늘 받을 수 있는 만큼을 모두 받았어요" % Races.josa(name_, "이가") if his else "오늘 건넬 수 있는 만큼을 모두 건넸어요") + " · 한국 시각 자정에 다시 생겨요"
+	return l + " · 결제해서 산 것은 한도가 없어요"
 var _show_it := false   # what he is to be handed, just asked for: brought into sight, in a low window too
 func _in_sight() -> void:
 	_show_it = false
@@ -241,12 +280,19 @@ func _in_sight() -> void:
 		for q: Control in body.find_children("*", "PanelContainer", true, false):
 			if q.has_meta("giving") and not q.is_queued_for_deletion(): (body.get_parent() as ScrollContainer).ensure_control_visible(q)
 func _giving() -> Control:
-	g_won = mini(g_won, Store.purse()); g_coin = mini(g_coin, Store.coins())
+	var bar := _bar(); var most := Store.most(may) if bar.is_empty() else [0, 0]
+	g_won = mini(g_won, most[0]) if bar.is_empty() else g_won; g_coin = mini(g_coin, most[1]) if bar.is_empty() else g_coin
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", ui._box(Color(Ui.SODIUM, 0.06), Color(Ui.SODIUM, 0.6), 1, 10)); p.set_meta("giving", to); var v := ui.vbox(8); p.add_child(v)
 	v.add_child(ui.lbl("%s에게 건네기 · 건넨 것은 그 사람의 것이 되고, 되돌릴 수 없습니다" % to_name, ui.f_body, 13, Ui.INK, true))
+	var said := ui.lbl(str(bar[0]) if not bar.is_empty() else room_line(may, to_name), ui.f_body, 13, Ui.INK if not bar.is_empty() else Ui.STEEL, true); said.set_meta("bar", not bar.is_empty()); v.add_child(said)
+	if not bar.is_empty():
+		var w := HFlowContainer.new(); w.add_theme_constant_override("h_separation", 8); w.add_theme_constant_override("v_separation", 6); v.add_child(w)
+		if bool(bar[1]): var again := ui.btn("다시 확인", "small", func() -> void: _ask(); render()); again.set_meta("k", "again"); w.add_child(again)
+		var shut := ui.btn("닫기", "small", _give_to.bind(to)); shut.set_meta("k", "stop"); w.add_child(shut)
+		return p
 	for money: bool in [true, false]:
 		var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 6); f.add_theme_constant_override("v_separation", 6); v.add_child(f)
-		var had := Store.purse() if money else Store.coins(); var now := g_won if money else g_coin; var key := "w" if money else "c"
+		var had: int = most[0] if money else most[1]; var now := g_won if money else g_coin; var key := "w" if money else "c"
 		var l := ui.lbl("돈" if money else "코인", ui.f_bold, 14, Ui.STEEL); l.custom_minimum_size.x = 34.0; f.add_child(l)
 		for n: int in STEPS if money else COIN_STEPS:
 			var b := ui.btn("+" + (Store.won(n) if money else "%d개" % n), "small", _more.bind(money, n)); b.set_meta("k", "%s+%d" % [key, n]); b.disabled = now >= had; f.add_child(b)
@@ -259,13 +305,18 @@ func _giving() -> Control:
 	var c := ui.btn("그만두기", "small", _give_to.bind(to)); c.set_meta("k", "stop"); h.add_child(c)
 	return p
 func _more(money: bool, n: int) -> void:
-	if money: g_won = mini(g_won + n, Store.purse())
-	else: g_coin = mini(g_coin + n, Store.coins())
+	var most := Store.most(may)
+	if money: g_won = mini(g_won + n, most[0])
+	else: g_coin = mini(g_coin + n, most[1])
 	Snd.play("ui_press"); render()
 func _hand() -> void:
-	var said := "%s에게 %s 건넸습니다" % [to_name, Races.josa(Coop.sum(g_won, g_coin), "을를")]
-	if Coop.who(to) != to_name or not Coop.give(to, g_won, g_coin): ui.notice("지금은 건넬 수 없어요"); Snd.play("empty"); render(); return
-	Snd.play("coin_in"); ui.notice(said, 5.0); to = -1; render()
+	var said := "%s에게 %s 건넸습니다" % [to_name, Races.josa(Coop.sum(g_won, g_coin), "을를")]; var s := to; Snd.play("ui_press")
+	var no := await Coop.give(s, g_won, g_coin, may) if Coop.who(s) == to_name else "지금은 건넬 수 없어요"
+	Snd.play("coin_in" if no == "" else "empty"); ui.notice(said if no == "" else no, 5.0)
+	if to == s:   # (done: the sheet closed. Not done: what may go, asked afresh)
+		if no == "": to = -1
+		else: _ask()
+	if ui.cur == "coop": render()
 
 # ---------------- what the other screens say of it ----------------
 ## the 메인메뉴's top line

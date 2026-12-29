@@ -29,10 +29,10 @@ SUITES = {   # a suite and its sources (a suite's final test in final/ as well: 
     'run': ['godot/tests/run.gd', 'godot/tests/final/final.gd'],
     'fight': ['godot/tests/fight.gd', 'godot/tests/final/final_fight.gd'], 'touch': ['godot/tests/touch.gd', 'godot/tests/final/final_touch.gd'], 'aim': ['godot/tests/aim.gd', 'godot/tests/final/final_aim.gd'],
     'cloud': ['godot/tests/cloud.gd'], 'web_sound': ['godot/tests/web_sound.js'],
-    'web_touch': ['godot/tests/web_touch.js'], 'server': ['server/test/server.test.mjs'],
+    'web_touch': ['godot/tests/web_touch.js'], 'server': ['server/test/server.test.mjs', 'server/test/shop.test.mjs', 'server/test/give.test.mjs'],
     'server_web': ['server/test/web.test.mjs'], 'live': ['server/test/live.py'],
 }
-FINAL_MODE = {'run', 'aim', 'touch', 'fight', 'web_sound'}   # the suites that have a final test of their own (final_check and a final run; touch since 1.90.0, fight since 1.101.0, web_sound since 1.108.0: --final)
+FINAL_MODE = {'run', 'aim', 'touch', 'fight', 'web_sound', 'server'}   # the suites that have a final test of their own (final_check and a final run; touch since 1.90.0, fight since 1.101.0, web_sound since 1.108.0 and server since 1.120.0: --final)
 NUM = re.compile(r'[0-9]+(?:\.[0-9]+)*')
 
 
@@ -392,7 +392,7 @@ def back():
     for s, _, _ in failed:
         if s.suite not in FINAL_MODE: continue
         src = open(os.path.join(ROOT, s.file), encoding='utf-8').read()
-        if s.file != SUITES[s.suite][0] or _gated(src, s.off): hand.append(s)
+        if '/tests/final/' in s.file or _gated(src, s.off): hand.append(s)   # (final/ holds the work an everyday run leaves out; a suite may have more files than one)
         else: by_file[s.file].append(s)
     for rel, ss in by_file.items():
         path = os.path.join(ROOT, rel)

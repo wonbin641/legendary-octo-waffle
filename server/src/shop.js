@@ -16,8 +16,8 @@
 //   GET  /shop                                -> 200 {open, test, why, packs, cash}   (the token optional: a tester's shop opens in test mode)
 //   POST /shop/order {o, n, cur, kind, to}    -> 201 {o, url}   403 shut / test   404 who   409 taken   429 wait   400 bad   (signed in; o: the
 //                                                game's new id; kind "coin" (or none) or "cash", n its coins or won; to: a gift, for this id)
-//   GET  /shop/order/<o>                      -> 200 {state, n, kind, to, buy, tbuy, cash, tcash}   404   (signed in, who gets it or who pays; the
-//                                                maps are the asker's own)
+//   GET  /shop/order/<o>                      -> 200 {state, n, kind, to, buy, tbuy, cash, tcash, ...}   404   (signed in, who gets it or who
+//                                                pays; the maps are the asker's own ledger, below)
 //   GET  /shop/orders                         -> 200 {orders: [{o, n, kept, cur, amount, test, state, paid, back}]}   (signed in: the coin
 //                                                history's purchases, 1.91.0, the newest first: the coins this account holds)
 //   GET  /shop/orders?v=2                     -> the same with {kind, gift, who}: money too, gifts given ("to") and got ("from"; 1.118.0)
@@ -71,6 +71,7 @@ export function shopMode(env) {
   return ck[1];
 }
 const testers = (env) => String(env.SHOP_TESTERS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+export const isTester = (env, id) => testers(env).includes(id);
 function openFor(env, mode, id) {
   if (!id) return false;
   return mode === "live" || (mode === "test" && testers(env).includes(id));
@@ -105,66 +106,108 @@ function sameAmount(a, b, cur) {
 }
 const one = (env, id) => env.DB.prepare("SELECT * FROM orders WHERE id = ?1").bind(id).first();
 
-// ---------- the account's bought coins, in its save ----------
-// {buy, tbuy}: the paid orders {order: coins}, the oldest past BUY_KEEP added up under "_". buy: bought with live keys (real money),
-// always. tbuy: bought with test keys, only while the keys are test keys; counted and used apart (tspent), so that when the shop
-// goes live the test coins simply go, and the ones a tester used never eat into coins bought with money. {cash, tcash}: the same of
-// the game's money (1.118.0). What somebody else paid for is in it as well: it is the account's that got it. null: the orders could
-// not be read (the save is then left as it is, the game's copy standing)
-export async function paidMap(env, id) {
+// ---------- the account's ledger, in its save ----------
+// What the server alone says of an account, each a map of numbers (null: it could not be read; the save is then left as it is, the
+// game's copy standing):
+//   buy, tbuy     the coins it bought, {order: coins}: what is kept of its paid orders. buy: with live keys (real money), always. tbuy:
+//                 with test keys, only while the keys are test keys; counted and used apart (tspent), so that when the shop goes live
+//                 the test coins simply go, and the ones a tester used never eat into coins bought with money
+//   cash, tcash   the same of the game's money (1.118.0). What somebody else paid for is in it as well: it is the account's that got it
+//                 All four since 1.120.0 with what friends handed over of theirs (src/give.js), under the hand-over's own name, and
+//                 without what this account handed over of its own, taken off the oldest of them; the oldest past BUY_KEEP
+//                 (CASH_KEEP) added up under "_"
+//   got, wgot     {ONE: n}: the coins, and the money, that friends handed over of what a game gives for nothing, less what was handed on
+//                 of it (1.120.0; until then the game said it, and could say anything)
+//   gave, wgave   {ONE: n}: of the free coins and of the money a game paid out, how much this account handed over, all in all. In a save
+//                 gave stands among the free coins used (use), as if a device of that name had used them, so that every game since 1.80.0
+//                 counts them as gone; the money the game takes off what it has earned itself (wdone: how much of it is off already)
+const PAID = ["buy", "tbuy", "cash", "tcash"], LEDGER = [...PAID, "got", "wgot", "wgave"];
+export const ONE = "ace";   // (a device's name to the games, which know such maps by devices: letters and digits of a hexadecimal number)
+export async function ledger(env, id) {
   try {
-    const rows = (await env.DB.prepare("SELECT id, kept, mode, kind FROM orders WHERE user = ?1 AND kept > 0 ORDER BY created, id").bind(id).all()).results;
-    const test = shopMode(env) === "test";
-    const of = (kind, mode, keep) => fold(rows.filter((r) => r.mode === mode && (r.kind === "cash") === (kind === "cash")), keep);
-    return { buy: of("coin", "live", BUY_KEEP), tbuy: test ? of("coin", "test", BUY_KEEP) : {}, cash: of("cash", "live", CASH_KEEP), tcash: test ? of("cash", "test", CASH_KEEP) : {} };
+    const q = (sql) => env.DB.prepare(sql).bind(id);
+    const [orders, came, sums, went] = (await env.DB.batch([
+      q("SELECT id, kept, mode, kind, created FROM orders WHERE user = ?1 AND kept > 0"),
+      q("SELECT id, cash, tcash, buy, tbuy, at FROM gives WHERE taker = ?1 AND cash + tcash + buy + tbuy > 0"),
+      q("SELECT COALESCE(SUM(won + wgot), 0) AS wgot, COALESCE(SUM(free + got), 0) AS got FROM gives WHERE taker = ?1"),
+      q("SELECT " + ["won", "free", "wgot", "got", ...PAID].map((k) => `COALESCE(SUM(${k}), 0) AS ${k}`).join(", ") + " FROM gives WHERE giver = ?1"),
+    ])).map((r) => r.results);
+    const test = shopMode(env) === "test", out = {}, all = (n) => (n > 0 ? { [ONE]: n } : {});
+    for (const k of PAID) {
+      const cash = k.endsWith("cash"), mode = k[0] === "t" ? "test" : "live";
+      const rows = orders.filter((r) => r.mode === mode && (r.kind === "cash") === cash).map((r) => ({ id: r.id, n: r.kept, at: r.created * 1000 }))
+        .concat(came.filter((r) => r[k] > 0).map((r) => ({ id: r.id, n: r[k], at: r.at }))).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+      out[k] = mode === "test" && !test ? {} : fold(rows, went[0][k], cash ? CASH_KEEP : BUY_KEEP);
+    }
+    for (const k of ["got", "wgot"]) out[k] = all(sums[0][k] - went[0][k]);
+    out.gave = all(went[0].free);
+    out.wgave = all(went[0].won);
+    return out;
   } catch (e) {
-    console.error("paidMap", String(e));
+    console.error("ledger", String(e));
     return null;
   }
 }
-function fold(rows, keep) {
+// what is left of the rows once so many are gone, the oldest first; and of those the oldest past keep added up. (More gone than there
+// are, as after a refund of what was handed over: none left, and what is short comes off whatever is bought next)
+function fold(rows, gone, keep) {
+  const left = [];
+  for (const r of rows) {
+    const x = Math.min(r.n, gone);
+    gone -= x;
+    if (r.n > x) left.push([r.id, r.n - x]);
+  }
   const out = {};
   let old = 0;
-  const cut = rows.length > keep ? rows.length - (keep - 1) : 0;
-  rows.forEach((r, i) => { if (i < cut) old += r.kept; else out[r.id] = r.kept; });
+  const cut = left.length > keep ? left.length - (keep - 1) : 0;
+  left.forEach(([id, n], i) => { if (i < cut) old += n; else out[id] = (out[id] || 0) + n; });
   if (old > 0) out._ = old;
   return out;
 }
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const PAID = ["buy", "tbuy", "cash", "tcash"], USED = ["spent", "tspent", "cspent", "tcspent"], GIVEN = ["got", "gspent"], LISTS = ["log", "gifts"], KEEP = [...USED, ...GIVEN, ...LISTS, "t0"];
-// a save as it goes to a device: the account's bought coins in its coin record. With none bought the save stays as it was
-// (a "buy" the game sent is taken out: only the server says what was bought)
-export function putBuy(data, paid) {
-  if (paid === null || !isObj(data)) return data;
-  for (const k of PAID) {
-    if (Object.keys(paid[k]).length === 0) {
-      if (isObj(data.coin)) delete data.coin[k];
-      continue;
-    }
-    if (!isObj(data.coin)) data.coin = {};
-    data.coin[k] = paid[k];
+// a map's numbers added up, as the game does it (what is no number counts nothing), but the server's own (ONE)
+export const sumOf = (m) => (isObj(m) ? Object.keys(m).reduce((s, k) => s + (k !== ONE && Number.isFinite(m[k]) && m[k] > 0 ? Math.floor(m[k]) : 0), 0) : 0);
+// a save as it goes to a device: the account's ledger in its coin record. With nothing in it the save stays as it was (a "buy" the
+// game sent is taken out: only the server says what was bought, and what friends handed over)
+export function putLedger(data, led) {
+  if (led === null || !isObj(data)) return data;
+  const rec = (k) => (isObj(data[k]) ? data[k] : (data[k] = {}));
+  for (const k of LEDGER) {
+    if (Object.keys(led[k]).length > 0) rec("coin")[k] = led[k];
+    else if (isObj(data.coin)) delete data.coin[k];
   }
+  if (ONE in led.gave) {
+    const c = rec("coin");
+    if (!isObj(c.use)) c.use = {};
+    c.use[ONE] = led.gave[ONE];
+  } else if (isObj(data.coin) && isObj(data.coin.use)) delete data.coin.use[ONE];
   return data;
 }
-// a save as it is written: the bought coins the server's (whatever the game sent), and the bought coins used kept from the save
-// before when the game sent none (an earlier game, which drops what it does not know); so too the coin history's own (1.91.0): log,
-// when coins were used and where, and t0, when the coins began; and what friends handed over in the 내무반 (1.118.0): got, how many coins
-// came that way, gspent, how many of those are used, and gifts, the list of it
-export function withPaid(data, before, paid) {
+// a save as it is written: the ledger the server's (whatever the game sent), and what an earlier game does not know, and so drops, kept
+// from the save before: how many are used of the bought ones (1.86.0), of the money bought and of what friends handed over (1.118.0,
+// 1.120.0: wspent); how much of the money handed over is off what this progress earned (wdone); and the coin history's own: log, when
+// coins were used and where, and t0, when the coins began (1.91.0), and gifts, the list the games of 1.118 and 1.119 kept of what they
+// handed over between themselves (since then it is here: GET /gives)
+const COUNTS = ["spent", "tspent", "cspent", "tcspent", "gspent", "wspent"], LISTS = ["log", "gifts"], KEEP = [...COUNTS, ...LISTS, "t0", "wdone"];
+export function asKept(data, before, led) {
   if (!isObj(data)) return data;
-  if (paid !== null) putBuy(data, paid);
+  putLedger(data, led);
+  const was = before && isObj(before.coin) ? before.coin : {};
   for (const k of KEEP) {
-    const old = before && isObj(before.coin) && (isObj(before.coin[k]) || (Array.isArray(before.coin[k]) && LISTS.includes(k)) || (k === "t0" && Number.isFinite(before.coin[k]))) ? before.coin[k] : null;
-    if (!(isObj(data.coin) && k in data.coin) && old !== null && (typeof old !== "object" || Object.keys(old).length > 0)) {
-      if (!isObj(data.coin)) data.coin = {};
-      data.coin[k] = old;
-    }
+    const v = was[k], some = LISTS.includes(k) ? Array.isArray(v) && v.length > 0 : COUNTS.includes(k) ? isObj(v) && Object.keys(v).length > 0 : Number.isFinite(v);
+    if (!some || (isObj(data.coin) && k in data.coin)) continue;
+    if (!isObj(data.coin)) data.coin = {};
+    data.coin[k] = v;
+  }
+  // what is used is used (1.120.0): a save that says fewer than the one before has, by each device, the more of the two. (A game joins
+  // the account's record to its own before it writes, so none of them ever says fewer; a save mended by hand does)
+  if (isObj(data.coin)) for (const k of ["use", ...COUNTS]) {
+    if (sumOf(was[k]) <= sumOf(data.coin[k])) continue;
+    const m = isObj(data.coin[k]) ? data.coin[k] : (data.coin[k] = {});
+    for (const d in was[k]) if (d !== ONE && Number.isFinite(was[k][d]) && !(m[d] >= was[k][d])) m[d] = was[k][d];
   }
   return data;
 }
-// whether a save as the game sent it says all that only the game knows (how many bought coins were used, 1.86.0; when, the coin
-// history's log, 1.91.0; the money bought and what friends handed over, 1.118.0), or the save before is needed
-export const saysUsed = (data) => isObj(data.coin) && [...USED, ...GIVEN, ...LISTS].every((k) => k in data.coin);
 
 // ---------- the requests ----------
 // tools: {who, take} from the accounts' own code (index.js). Returns a Response, or null for a path that is not the shop's
@@ -220,12 +263,12 @@ async function orderState(env, me, o, t) {
   let r = await env.DB.prepare("SELECT * FROM orders WHERE id = ?1 AND (user = ?2 OR payer = ?2)").bind(o, me.id).first();
   if (!r) return json(404, { error: "nope" });
   if (r.state === "paying" && r.updated < t - 20 && shopMode(env) !== "off") r = await settle(env, r, t);   // (a confirmation not heard back: asked again)
-  const paid = await paidMap(env, me.id);
-  return json(200, { state: r.state, n: r.coins, kind: r.kind, to: r.payer === me.id ? named(r.user) : "", ...(paid || Object.fromEntries(PAID.map((k) => [k, null]))) });
+  const led = await ledger(env, me.id);
+  return json(200, { state: r.state, n: r.coins, kind: r.kind, to: r.payer === me.id ? named(r.user) : "", ...(led || Object.fromEntries([...LEDGER, "gave"].map((k) => [k, null]))) });
 }
 
 // the coin history's purchases (1.91.0, the owner's B-86: "언제 몇시 몇분 몇초에 코인을 샀고"): the account's orders ever paid, the
-// newest first, as many as ORDERS_SHOWN; those bought in a test only while the keys are test keys (as paidMap counts them). paid:
+// newest first, as many as ORDERS_SHOWN; those bought in a test only while the keys are test keys (as the ledger counts them). paid:
 // when it was paid (an order paid before 1.91.0 has only updated, its time then unless refunded since: then when it was made);
 // back: when it was refunded, kept the coins it still holds.
 // all (v=2, 1.118.0): the game's money too, and the gifts: gift "to" for one this account paid for (who: whose it is), "from" for one it
@@ -246,7 +289,7 @@ async function orderList(env, me, all) {
   return json(200, { orders });
 }
 // an account's id as it is told to another ("" once the account is deleted: forgetOrders)
-const named = (id) => (String(id).startsWith("-") ? "" : String(id));
+export const named = (id) => (String(id).startsWith("-") ? "" : String(id));
 
 // ---------- the payment and its answer ----------
 // confirmed with Toss: the order taken first (two pages at once cannot both confirm it), the amount Toss is asked for the order's own
@@ -358,7 +401,7 @@ ${inner}
 </main>
 <footer>
 <p>결제는 토스페이먼츠가 처리해요. 이 페이지는 카드 번호 같은 결제 정보를 받지도 저장하지도 않아요.</p>
-<p>코인과 게임 돈은 결제가 끝나면 바로 계정에 들어가요. 쓰지 않은 것은 결제한 날부터 7일 안에 환불을 요청할 수 있어요(일부를 썼으면 남은 만큼, 선물은 받은 사람이 쓰지 않은 만큼). 환불은 아래 연락처로 결제한 계정의 아이디와 주문번호를 알려 주세요.</p>
+<p>코인과 게임 돈은 결제가 끝나면 바로 계정에 들어가요. 쓰지 않은 것은 결제한 날부터 7일 안에 환불을 요청할 수 있어요(일부를 썼으면 남은 만큼, 선물은 받은 사람이 쓰지 않은 만큼). 협동에서 친구에게 건넨 것은 쓴 것과 같아서 환불되지 않아요. 환불은 아래 연락처로 결제한 계정의 아이디와 주문번호를 알려 주세요.</p>
 <p>코인과 게임 돈은 게임 안에서만 쓰고, 진짜 돈으로 바꿀 수 없어요.</p>
 ${seller.map((s) => `<p>${esc(s)}</p>`).join("")}
 </footer></body></html>`;

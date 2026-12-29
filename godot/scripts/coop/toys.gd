@@ -8,7 +8,7 @@ extends CrewPart
 ##                   there (minds): what follows of a move once begun they do as it is done here
 ##   what each is at a state that lasts (fix), as the ship's robots
 ##   the train       (the vacuum, the duck, the airship) carries and pushes, so it is to be at the same place: by the host's clock
-##   brick figures   the wall one builds, the bricks that fall off it and go on again
+##   brick figures   the wall one builds, the bricks that fall off it and go on again; which of these lie about, by the host's word (1.120.0)
 
 var tf: ToyFoes
 var rm = null                    # the room (ToyRoom, ToyKitchen, ToyBathroom, ToyLiving)
@@ -102,6 +102,7 @@ func placed(e: Enemies.Foe) -> void:
 # ---------------- each frame, and the letters ----------------
 func step(dt: float) -> void:
 	if not _go.is_empty(): _tell()
+	if c.host: _lying(dt)
 	if rm == null or (rm.train as Dictionary).is_empty(): return
 	if c.host:
 		_train_t -= dt
@@ -114,6 +115,7 @@ func word(from: int, what: String, l: Array) -> void:
 			if absf(_lag) > TOO_FAR: rm.train.t = float(l[0]); _lag = 0.0
 		"wall": tf._put_wall((l[0] as Vector3).x, (l[0] as Vector3).y, (l[0] as Vector3).z, bool(l[1]))
 		"brick": _off(l[0], 1.2)
+		"lie": _lie(l[0])
 		_:
 			var e: Enemies.Foe = c.by.get(int(l[0]))
 			if e == null or not e.alive: return
@@ -141,4 +143,30 @@ func _off(p: Vector3, r: float) -> void:
 	for i in tf.bricks.size():
 		var d := (tf.bricks[i].pos as Vector3).distance_to(p)
 		if d < r: r = d; best = i
-	if best >= 0: (tf.bricks[best].n as Node3D).queue_free(); tf.bricks.remove_at(best)
+	if best >= 0: _take(best)
+func _take(i: int) -> void: (tf.bricks[i].n as Node3D).queue_free(); tf.bricks.remove_at(i)
+## Shot by two of us at once, one can be down here before the other's shot at it is told, and not there: it sheds a brick more on one copy
+## than on the other, and that one lay there alone till it was old (1.120.0). Which of them lie about is the host's to say, as often as
+## this while any do and three times more; what a friend's copy has too many or too few twice running, with nothing changed between, is put right
+const LIE_T := 0.4
+var _lie_t := 0.0; var _lie_more := 0; var _lay := Vector2i.ZERO
+func _lying(dt: float) -> void:
+	_lie_t -= dt
+	if _lie_t > 0.0: return
+	_lie_t = LIE_T; _lie_more = 3 if not tf.bricks.is_empty() else _lie_more - 1
+	if _lie_more >= 0: say(["lie", tf.bricks.map(func(b: Dictionary) -> Array: return [b.pos, (b.n as Node3D).rotation.y, b.tint, snappedf(b.t, 0.1)])])
+func _lie(l: Array) -> void:
+	var now := Vector2i(tf.bricks.size(), l.size()); var stays := now == _lay and now.x != now.y; _lay = now
+	if not stays: return
+	var here := func() -> Array: return tf.bricks.map(func(b: Dictionary) -> Vector3: return b.pos)
+	var there := l.map(func(b: Array) -> Vector3: return b[0])
+	while tf.bricks.size() > l.size(): _take(_lone(here.call(), there))
+	while tf.bricks.size() < l.size(): var b: Array = l[_lone(there, here.call())]; tf.lay_brick(b[0], b[1], b[2], b[3])
+## the one of these places that is farthest from any of those
+static func _lone(these: Array, those: Array) -> int:
+	var far := 0; var fd := -1.0
+	for i in these.size():
+		var d := INF
+		for q: Vector3 in those: d = minf(d, q.distance_to(these[i]))
+		if d > fd: fd = d; far = i
+	return far

@@ -29,7 +29,7 @@ const PATIENCE := 16.0    # how long an answer is waited for: two addresses that
 
 ## "sign": signed in or out. "sync": a save has gone up, or could not. "ask": a choice to make. "applied": the account's
 ## progress is now this device's. "guest": signed out, the device starts again as a new player's (1.85.1; 1.85.0: the guest's own back). "busy":
-## working (the key, a request): progress has how far. "came": coins or money have come by orders this device had not seen (came)
+## working (the key, a request): progress has how far. "came": coins or money have come that this device had not seen: by an order, from a friend (came)
 signal changed(what: String)
 
 var base := BASE
@@ -47,10 +47,10 @@ var own := false               # since signing in, the device's save is still it
                                # taken its place, nor has it gone up (only while the player is asked which progress)
 var _due := {}                 # signed out by the server under a stage in play: a new player's progress in the menu (_go_guest)
 var left_behind := false       # signed out by an earlier version with progress on the device: the player is asked once (clean_up)
-var came := {}                 # what has just come that way: the order's name -> [money and not coins, how many] (1.118.0: a friend's gift, or paid for elsewhere)
+var came := {}                 # what has just come that way: the order's name -> [money and not coins, how many] (1.118.0: a friend's gift, or paid for elsewhere; 1.120.0: a hand-over's name, or "got" and "wgot": handed over by friends)
 var _wait := 0.0; var _fails := 0; var _applying := false; var _talking := false
 var _miss := 0                 # what the last request failed of (_unheard)
-var _asks := 0; var _told := 0  # the requests that bring the coins bought, numbered as they go; the latest whose answer is in (_coin_merge)
+var _asks := 0; var _told := 0  # the requests that bring the ledger (what was bought, what changed hands), numbered as they go; the latest whose answer is in (_coin_merge)
 func _asked() -> int: _asks += 1; return _asks
 
 func enabled() -> bool: return base != ""
@@ -388,13 +388,13 @@ func _settle(remote) -> void:
 	if not own and rev > 0 and int(remote.get("rev", 0)) == rev: dirty = true; await _push(); return   # what the account left here (_pick_up), nobody having written since: it goes up
 	ask = remote; changed.emit("ask")
 
-func _in_step(remote: Dictionary) -> void:
+func _in_step(remote: Dictionary, n := 0) -> void:   # (n: the number of the request the account's save came with, _asked)
 	_guest_keep()   # (the device's progress and the account's are one from here)
 	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); offline = false; _fails = 0
 	dirty = _mode_merge(remote.get("data", {}))   # (the same progress: only this device's mode, chosen later, has to go up)
-	dirty = _coin_merge(remote.get("data", {})) or dirty   # (...or coins of this device's the account has not seen, 1.80.0)
+	dirty = _coin_merge(remote.get("data", {}), n, true) or dirty   # (...or coins of this device's the account has not seen, 1.80.0)
 	if dirty: _wait = 0.0
-	_keep(); changed.emit("sync")
+	_keep(); changed.emit("sync"); _even_up()
 
 ## the mode chosen on the 초기화면 (Store.wanted) is not progress: between this device and the account the one chosen later wins,
 ## and nobody is asked. The account's, if later, comes down here; true when this device's is the later (it has to go up)
@@ -411,32 +411,51 @@ func _mode_merge(remote_data) -> bool:
 ## the coins (1.80.0, Store.coin_merge): the account's and this device's records joined whichever progress is kept, nobody asked,
 ## at rest or in a stage (a coin used on another device is used here too). true when the account lacks some of this device's
 ## (they have to go up)
-## The coins bought come with the account's record, the server's word (1.86.0): asked, the number of the request it came in answer
-## to (_asked); an answer overtaken on its way by a later one's leaves them as the later said
-func _coin_merge(remote_data, asked := 0) -> bool:
+## The coins bought come with the account's record, the server's word (1.86.0), and since 1.120.0 what friends handed each other (Store.LEDGER):
+## asked, the number of the request it came in answer to (_asked); an answer overtaken on its way by a later one's leaves them as the later said.
+## settled: the account's progress and the one here are the same, or are to be, and so is how much of the money handed over is off it (Store.done_as)
+func _coin_merge(remote_data, asked := 0, settled := false) -> bool:
 	if not (remote_data is Dictionary): return false
 	var day := Store.today(); var o := Store.own(); var theirs := Store.coin_fix(remote_data.get("coin"), day); var mine := Store.coin_fix(o.get("coin"), day)
 	if asked > 0:
-		if asked < _told:
-			for k in Store.PAID:
-				if mine.has(k): theirs[k] = mine[k]
-				else: theirs.erase(k)
+		if asked < _told: theirs = Store.led_as(theirs, mine)
 		else: _told = asked
 	var both := Store.coin_merge(mine, theirs)
+	if own or settled: both = Store.done_as(both, theirs)   # (a guest's progress has paid for nothing the account handed over, nor owes it: the account's own did)
 	if both != mine:
 		_applying = true; o.coin = both; Store.persist(); _applying = false
 		changed.emit("coin")
 		if not own: _newly(mine, both)   # (just signing in: what the account has had all along is no news)
 	return both != theirs
 ## the orders whose coins or money this device had not seen yet: bought on another device or after the game was shut, or by a friend
-## for this player (선물하기, 1.118.0)
+## for this player (선물하기, 1.118.0); and what friends handed over (1.120.0) that nobody has told of yet: in a room it is said as it comes (Coop)
 func _newly(was: Dictionary, now: Dictionary) -> void:
-	came = {}
+	came = {}; var here := Coop.on()
 	for k in Store.PAID:
 		if Store._sum(now.get(k)) <= Store._sum(was.get(k)): continue   # (an old one only listed by its name again)
 		for n: String in now[k]:
-			if n != "_" and not (was.get(k, {}) as Dictionary).has(n): came[n] = [Store.MONEY.has(k), int(now[k][n])]
+			if n != "_" and not (was.get(k, {}) as Dictionary).has(n) and not (here and n.begins_with(GIVE)): came[n] = [Store.MONEY.has(k), int(now[k][n])]
+	for k in ["got", "wgot"]:
+		var more := Store._sum(now.get(k)) - Store._sum(was.get(k))
+		if more > 0 and not here: came[k] = [k == "wgot", more]
 	if not came.is_empty(): changed.emit("came")
+## the money this account has handed over comes off the progress here (Store.settle), once it is settled whose progress that is
+func _even_up() -> void:
+	if own or asking() or not incoming.is_empty(): return
+	if Store.settle(): changed.emit("coin")
+## a record's part that is the server's, out of an answer that carries it ({got, buy, ..., gave}), joined to this device's record
+func _ledger(m: Dictionary, asked: int) -> void:
+	var c := Store.coin_rec(); var some := false
+	for k: String in Store.LEDGER + ["gave"]:
+		if not (m.get(k) is Dictionary): continue   # (null, or not there: the server could not read them just then)
+		some = true
+		if k == "gave":   # (the free ones: under GAVE among those used)
+			(c.use as Dictionary).erase(Store.GAVE)
+			if m.gave.has(Store.GAVE): c.use[Store.GAVE] = m.gave[Store.GAVE]
+		elif (m[k] as Dictionary).is_empty(): c.erase(k)
+		else: c[k] = m[k]
+	if some: _coin_merge({"coin": c}, asked)
+	_even_up()
 ## the progress of the mode to play to the top of the save (Store.align, 1.70.0), when the game is at rest: under a stage in play
 ## it goes on in the mode it began in, and the move waits for the 메인메뉴 (main.to_menu)
 func _line_up() -> bool:
@@ -450,8 +469,8 @@ func _apply(remote: Dictionary) -> void:
 	_applying = true
 	Store._write(store_key + "_before", Store.stored())
 	Store.save = Store.save0(); Store.save.merge((remote.data as Dictionary).duplicate(true), true); Store.fix_save()
-	var coin := Store.coin_merge(my_coin, Store.save.coin); var coin_up: bool = coin != Store.coin_fix((remote.data as Dictionary).get("coin"), Store.today())
-	Store.save.coin = coin   # (the coins are the player's whichever progress is taken: this device's used ones stay used, 1.80.0)
+	var coin := Store.led_as(Store.done_as(Store.coin_merge(my_coin, Store.save.coin), Store.save.coin), my_coin); var coin_up: bool = Store.coin_mine(coin, Store.today()) != Store.coin_mine((remote.data as Dictionary).get("coin"), Store.today())
+	Store.save.coin = coin   # (the coins are the player's whichever progress is taken: this device's used ones stay used, 1.80.0. The server's part is here already, and may be newer than this save, which the player was asked of)
 	var keep: bool = int(mine[1]) > int(Store.save.mode_t)   # (this device's mode was chosen later than the account's: it stays, and goes up)
 	if keep: Store.save.mode = mine[0]; Store.save.mode_t = mine[1]
 	keep = keep or coin_up
@@ -459,7 +478,7 @@ func _apply(remote: Dictionary) -> void:
 	_applying = false
 	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); dirty = keep; incoming = {}; ask = {}; offline = false; _fails = 0
 	if keep: _wait = 0.0
-	_keep(); changed.emit("applied")
+	_keep(); changed.emit("applied"); _even_up()
 
 func _lose() -> void:
 	var st := _leaving(); _forget(true)
@@ -482,14 +501,15 @@ func _push(force := false) -> void:   # (in a friend's game too, your own save a
 		200:
 			rev = int(r.json.get("rev", rev)); at = int(r.json.get("updated", at)); offline = false; _fails = 0
 			if r.json.get("coin") is Dictionary: _coin_merge({"coin": r.json.coin}, n)   # (the coin record as kept: the coins bought as the server says, 1.86.0)
-			dirty = not same(data, Store.stored()) or mode_of(data) != mode_of(Store.own()) or Store.coin_mine(data.get("coin"), Store.today()) != Store.coin_mine(Store.own().get("coin"), Store.today())   # (the game may have saved again meanwhile, a mode been chosen or a coin used: that goes up next. The coins bought are the server's: not this device's to send)
 			if force: ask = {}
+			_even_up()
+			dirty = not same(data, Store.stored()) or mode_of(data) != mode_of(Store.own()) or Store.coin_mine(data.get("coin"), Store.today()) != Store.coin_mine(Store.own().get("coin"), Store.today())   # (the game may have saved again meanwhile, a mode been chosen or a coin used: that goes up next. The coins bought are the server's: not this device's to send)
 			_keep(); changed.emit("sync")
 		409:
 			var remote = r.json.get("save")
 			if remote is Dictionary and remote.get("data") is Dictionary:
-				_mode_merge(remote.data); _coin_merge(remote.data)
-				if same(remote.data, data): _in_step(remote)
+				_mode_merge(remote.data); _coin_merge(remote.data, n)
+				if same(remote.data, data): _in_step(remote, n)
 				else: offline = false; ask = remote; changed.emit("ask")
 			else: _missed()
 		401: _lose()
@@ -507,9 +527,9 @@ func refresh() -> void:
 	offline = false; _fails = 0
 	var remote = r.json.get("save")
 	if not (remote is Dictionary) or not (remote.get("data") is Dictionary): dirty = true; _wait = 0.0; _keep(); return   # nothing there: this device's goes up
-	if int(remote.get("rev", 0)) == rev: _coin_merge(remote.data, n); changed.emit("sync"); return   # nobody else has written (what this device still has to send goes up by itself); coins bought meanwhile come in all the same (1.86.0)
+	if int(remote.get("rev", 0)) == rev: _coin_merge(remote.data, n); changed.emit("sync"); _even_up(); return   # nobody else has written (what this device still has to send goes up by itself); coins bought meanwhile come in all the same (1.86.0)
 	_mode_merge(remote.data); _coin_merge(remote.data, n)
-	if same(remote.data, Store.stored()): _in_step(remote); return
+	if same(remote.data, Store.stored()): _in_step(remote, n); return
 	if dirty: ask = remote; changed.emit("ask")
 	else: incoming = remote; _take()
 
@@ -523,7 +543,7 @@ func _take() -> void:
 func choose(which: String) -> void:
 	if ask.is_empty() or busy: return
 	if which == "account": _apply(ask); return
-	_mode_merge(ask.get("data")); _coin_merge(ask.get("data"))   # (this device's progress goes up, with the mode chosen later and both one's coins)
+	_mode_merge(ask.get("data"))   # (this device's progress goes up, with the mode chosen later and both one's coins: joined as the question came, _settle, _push, refresh)
 	_guest_keep(); _busy(true); dirty = true; await _push(true); _busy(false)
 
 ## send now what is waiting, and see what the account has (the account screen's button)
@@ -543,7 +563,7 @@ func _process(dt: float) -> void:
 	if not _due.is_empty() and not signed_in() and not busy and (not idle.is_valid() or idle.call()): _go_guest(_due); return
 	if not enabled() or not signed_in() or busy or _talking: return
 	if not incoming.is_empty(): _take(); return
-	if not dirty or not ask.is_empty() or Coop.owed(): return   # (what is on its way to a friend may yet be this player's again: told once it is known, 1.118.0)
+	if not dirty or not ask.is_empty(): return
 	_wait -= dt
 	if _wait <= 0.0: _wait = 5.0; _push()
 
@@ -588,13 +608,7 @@ func order_state(o: String) -> Dictionary:
 	if token != tok: return {"ok": false, "status": 401}
 	if int(r.status) == 401: _lose(); return {"ok": false, "status": 401}
 	if int(r.status) != 200: return {"ok": false, "status": int(r.status)}
-	var c := Store.coin_rec(); var some := false
-	for k in Store.PAID:
-		if not (r.json.get(k) is Dictionary): continue   # (null: the server could not read them just then)
-		some = true
-		if (r.json[k] as Dictionary).is_empty(): c.erase(k)
-		else: c[k] = r.json[k]
-	if some: _coin_merge({"coin": c}, n)
+	_ledger(r.json, n)
 	var out := {"ok": true, "state": str(r.json.get("state", "")), "n": int(r.json.get("n", 0))}
 	if str(r.json.get("kind", "")) == "cash": out["kind"] = "cash"
 	if str(r.json.get("to", "")) != "": out["to"] = str(r.json.to).left(ID_MAX)
@@ -624,6 +638,87 @@ func orders() -> Dictionary:
 		if str(x.get("kind", "")) == "cash": out[-1]["kind"] = "cash"
 		if str(x.get("gift", "")) in ["to", "from"]: out[-1]["gift"] = str(x.gift); out[-1]["who"] = str(x.get("who", "")).left(ID_MAX)
 	return {"ok": true, "orders": out}
+
+# ---------------- handing over (1.120.0) ----------------
+## The owner's C-41: "건네기를 계정 서버가 맡게 고쳐." What friends hand each other in the 내무반 the server moves (server/src/give.js): off the
+## one's account and onto the other's at once, or not at all. The giver's game asks for it here (give), the friend's asks what came
+## (give_state); between themselves they say only which one it was (Coop: HAND)
+const GIVE := "y791fe"    # a hand-over's name: this and 10 random bytes in hex (the server's GIVE_RE)
+static func new_give() -> String: return GIVE + Crypto.new().generate_random_bytes(10).hex_encode()
+static func _both(j: Dictionary) -> Dictionary:   # (what has a limit: as much as the one may still give today and the other still be given)
+	var out := {}
+	for k in ["won", "coin"]:
+		var a := int((j.give as Dictionary).get(k, 0)) if j.get("give") is Dictionary else 0; var b := int((j.take as Dictionary).get(k, 0)) if j.get("take") is Dictionary else 0
+		out[k] = mini(a, b); out[k + "_his"] = b < a   # (his, the friend's, is the less)
+	return out
+## what may go to an account today: {ok, won, coin (of what one earned, was given or got free; what was bought has no limit), won_his,
+## coin_his (true: he can be given no more), test (what was bought in a test may go)}, or {ok: false, status, error}
+func give_room(to: String) -> Dictionary:
+	if not signed_in(): return {"ok": false, "status": 401, "error": give_why({"status": 401, "json": {"error": "auth"}})}
+	var tok := token; var r := await _call("GET", "/give?to=" + to.uri_encode(), null, tok)
+	if token != tok: return {"ok": false, "status": 401, "error": give_why({"status": 401, "json": {"error": "auth"}})}
+	if int(r.status) == 401: _lose()
+	if int(r.status) != 200: return {"ok": false, "status": int(r.status), "error": give_why(r)}
+	return {"ok": true, "test": bool(r.json.get("test", false))}.merged(_both(r.json))
+## so much of each pocket (Store.parts) to an account, under a name of its own: {ok, from, to, won, coin (what went, of all pockets)}, or
+## {ok: false, status, error}; with may, what may go still, where that was what was wrong. Not answered, it is asked again under the same name,
+## which moves nothing twice; status 0: whether it was done is not known (give_state says). What is on its way is out of hand here
+## (Store.held) until it is known: as the answer comes, the ledger says it
+func give(name_: String, to: String, parts: Dictionary) -> Dictionary:
+	if not signed_in(): return {"ok": false, "status": 401, "error": give_why({"status": 401, "json": {"error": "auth"}})}
+	Store.held = parts.merged({"id": name_})
+	var tok := token; var r := {"status": 0, "json": {}}; var n := 0
+	for i in 3:
+		n = _asked(); r = await _call("POST", "/give", {"id": name_, "to": to, "used": Store.used(), "d0": int(Store.coin_rec().d0)}.merged(parts), tok)
+		if token != tok: Store.held = {}; return {"ok": false, "status": 401, "error": give_why({"status": 401, "json": {"error": "auth"}})}
+		if int(r.status) != 0 and int(r.status) < 500: break
+		if i < 2: await get_tree().create_timer(1.0, true, false, true).timeout
+	return _given(r, n, name_)
+## a hand-over by its name, as it was done: {ok, from, to, won, coin}; {ok: false, status 404}: there is none (of mine)
+func give_state(name_: String) -> Dictionary:
+	if not signed_in(): return {"ok": false, "status": 401}
+	var tok := token; var n := _asked(); var r := await _call("GET", "/give/" + name_, null, tok)
+	if token != tok: return {"ok": false, "status": 401}
+	return _given(r, n, name_)
+func _given(r: Dictionary, n: int, name_: String) -> Dictionary:
+	var st := int(r.status)
+	if st == 0 or st >= 500: return {"ok": false, "status": 0, "error": give_why(r)}
+	if str(Store.held.get("id", "")) == name_: Store.held = {}
+	if st == 401: _lose(); return {"ok": false, "status": 401, "error": give_why(r)}
+	if r.json.get("coin") is Dictionary: _ledger(r.json.coin, n)
+	if st != 200:
+		var no := {"ok": false, "status": st, "error": give_why(r)}
+		if r.json.get("give") is Dictionary: no["may"] = _both(r.json)
+		return no
+	var add := func(ks: Array) -> int: return ks.reduce(func(a: int, k: String) -> int: return a + int(r.json.get(k, 0)), 0)
+	return {"ok": true, "from": str(r.json.get("from", "")), "to": str(r.json.get("to", "")), "won": add.call(Store.WON), "coin": add.call(Store.COIN)}
+## what changed hands, for the coin history (Ui.render_coinlog, the server's GET /gives): {ok, gives, all}; gives, the newest hundred, each {way
+## ("to": I handed it over, "from": it came), who (the account, "" gone), won, coin, test, at (when: milliseconds since 1970)}; all, the
+## sums of all there are: {to: {won, coin}, from: {won, coin}}
+func gives() -> Dictionary:
+	if not signed_in(): return {"ok": false, "status": 401}
+	var tok := token; var r := await _call("GET", "/gives", null, tok)
+	if token != tok: return {"ok": false, "status": 401}
+	if int(r.status) == 401: _lose(); return {"ok": false, "status": 401}
+	if int(r.status) != 200 or not (r.json.get("gives") is Array) or not (r.json.get("all") is Dictionary): return {"ok": false, "status": int(r.status)}
+	var num := func(v) -> int: return int(v) if (v is float or v is int) and is_finite(float(v)) and float(v) > 0.0 else 0
+	var out := {"ok": true, "gives": [], "all": {}}
+	for x in r.json.gives:
+		if x is Dictionary and str(x.get("way", "")) in ["to", "from"] and num.call(x.get("at")) > 0:
+			out.gives.push_back({"way": str(x.way), "who": str(x.get("who", "")).left(ID_MAX), "won": num.call(x.get("won")), "coin": num.call(x.get("coin")), "test": bool(x.get("test", false)), "at": num.call(x.at)})
+	for w in ["to", "from"]:
+		var a = r.json.all.get(w); out.all[w] = {"won": num.call(a.get("won")) if a is Dictionary else 0, "coin": num.call(a.get("coin")) if a is Dictionary else 0}
+	return out
+## why nothing went, for the player
+static func give_why(r: Dictionary) -> String:
+	match int(r.status):
+		0: return unheard(int(r.get("why", 0)))
+		401: return "로그인이 끝났습니다. 방을 나간 뒤 다시 로그인해 주세요."
+		403: return "시험으로 산 것은 시험하는 사람에게만 건넬 수 있습니다"
+		404: return "그 친구의 계정을 찾지 못했습니다"
+		409: return str({"day": "오늘 건넬 수 있는 만큼을 넘었습니다", "full": "그 친구가 오늘 받을 수 있는 만큼을 넘었습니다", "short": "계정에 그만큼 남아 있지 않습니다"}.get(str((r.json as Dictionary).get("error", "")), "건네지 못했습니다. 다시 해 주세요."))
+		429: return "너무 자주 건넸습니다. 약 %d분 뒤에 다시 해 주세요." % maxi(1, ceili(float((r.json as Dictionary).get("wait", 60)) / 60.0))
+	return "건네지 못했습니다. 다시 해 주세요." if int(r.status) < 500 else "서버에 문제가 있습니다. 잠시 뒤에 다시 해 주세요."
 
 ## where things stand, in a line
 func status_text() -> String:

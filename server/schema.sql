@@ -72,3 +72,25 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS orders_user ON orders (user, created);
 CREATE INDEX IF NOT EXISTS orders_payer ON orders (payer, created);
 CREATE INDEX IF NOT EXISTS orders_state ON orders (state, updated);
+
+-- money and coins handed to a friend (1.120.0, src/give.js): one row, one hand-over, written once and never changed; what it moved, by
+-- the giver's pocket it came out of. won and free are the friend's as wgot and got, the rest as what it was. The first four have a
+-- day's limit. An account deleted leaves its rows, for others' coins hang on them, under a name no new account can have. (Put this
+-- table in before the server of 1.120.0 goes up: this file again, it is safe to run)
+CREATE TABLE IF NOT EXISTS gives (
+  id TEXT PRIMARY KEY,               -- the game's new name for it: y791fe and 20 hex digits
+  giver TEXT NOT NULL,
+  taker TEXT NOT NULL,
+  day INTEGER NOT NULL,              -- the day in Korea, counted from 1970-01-01 (the limits are a day's)
+  at INTEGER NOT NULL,               -- when: milliseconds since 1970
+  won INTEGER NOT NULL,              -- of the money the game paid him
+  free INTEGER NOT NULL,             -- of the free coins: five at first and one a day
+  wgot INTEGER NOT NULL,             -- of the money friends had handed over to him (their won and wgot)
+  got INTEGER NOT NULL,              -- of the coins friends had handed over to him (their free and got)
+  cash INTEGER NOT NULL,             -- of the game's money bought
+  tcash INTEGER NOT NULL,            -- ...bought in a test
+  buy INTEGER NOT NULL,              -- of the coins bought
+  tbuy INTEGER NOT NULL              -- ...bought in a test
+) STRICT;
+CREATE INDEX IF NOT EXISTS gives_giver ON gives (giver, day);
+CREATE INDEX IF NOT EXISTS gives_taker ON gives (taker, day);

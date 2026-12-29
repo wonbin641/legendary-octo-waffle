@@ -7,7 +7,9 @@ extends "res://tests/bench.gd"
 ##   --late=40 --lose=2   a bad line: ms on the way, of a hundred lost       --immortal   nobody is hurt
 ##   --do="5:1:die;7:1:coin;12:0:pause;20:2:leave"   at 5 s of the fight seat 1 falls, and so on (see _act)
 ##   --relay=ws://127.0.0.1:8787   not straight to each other but over the internet's relay (node server/test/coop.test.mjs --serve=8787)
-##   --give=5000,2   what the host hands each of them in the 내무반 before the start, theirs to keep, and --back=1000,1 what each hands him after it       --look   nobody plays: they stand there (--still=0,2: these do not)
+##   --accounts=http://127.0.0.1:8790   the account server (server/src, as tests/coop_check.js runs it here): each of them signs up there (1.120.0)
+##   --give=5000,2   what the host hands each of them in the 내무반 before the start, theirs to keep, and --back=1000,1 what each hands him after it: from
+##   account to account, so with --accounts       --look   nobody plays: they stand there (--still=0,2: these do not)
 ##   --near=6   they go on to within so many metres of what they shoot at (26; a flamethrower needs it)
 ##   --fast=4   the fight four times as fast as the clock (only where a frame's work is small: 최종장1), the seconds then the fight's
 ##   --coins=9   each of them has so many of his own, and uses one two seconds after he falls (what he used is in the log: how hard it was)
@@ -39,7 +41,11 @@ func _ready() -> void:
 	Store.fix_save()
 	if o.has("coins"): Store.save.coin.d0 = Store.today() - maxi(0, int(o.coins) - Store.COIN_START); Store.save.coin.use = {"test": maxi(0, Store.COIN_START - int(o.coins))}
 	Store.fix_save(); Store.settings.coopName = ["방장", "가나", "다라", "마바"][me]; Store.settings.hero = ["man", "woman", "man", "woman"][me]; Store.settings.dev = false; Store.settings.god = false
-	log_.me = me; log_.before = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "guns": [Store.save.owned.duplicate(), Store.save.loadout.duplicate()]}; log_.look = Custom.told()
+	if o.has("accounts"):
+		for i in 3: await get_tree().process_frame   # (a request's time is counted in frames, and the first is as long as the whole loading was)
+		Cloud.store_key = "coop_account"; Cloud.base = str(o.accounts); Cloud.rounds = 300; Cloud._forget(); var up: Dictionary = await Cloud.sign_up("copy_%s_%d" % [o.port, me], "pass word 1")
+		if not bool(up.ok): print("%d: never met: no account: %s" % [me, up])
+	log_.me = me; log_.id = Cloud.id; log_.before = {"money": Store.purse(), "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "guns": [Store.save.owned.duplicate(), Store.save.loadout.duplicate()]}; log_.look = Custom.told()
 	main.look_mode = "drag"; main.guns.look_mode = "drag"   # (no window to lock the mouse in)
 	main.command("gfx " + str(o.level)); main.set_process(false); Coop.changed.connect(func(w: String) -> void: log_.said.push_back(w))
 	if not await _meet(): print("%d: never met: %s '%s'" % [me, Coop.state, Coop.last_why]); _write(); get_tree().quit(1); return
@@ -80,16 +86,22 @@ func _meet() -> bool:
 		if not await _until(_all_in, 25.0): return false
 		if str(o.give) != "":
 			var g := str(o.give).split(",")
-			for s in range(1, n_): Coop.give(s, int(g[0]), int(g[1]))
-			if not await _until(func() -> bool: return not Coop.owed(), 5.0): return false
+			for s in range(1, n_): if not await _hand(s, int(g[0]), int(g[1])): return false
 		if not await _until(_ready_all, 10.0): return false
-		log_.start = {"money": Store.save.money, "coins": Store.coins()}; var no := Coop.start(int(o.stage))
+		log_.start = {"money": Store.purse(), "coins": Store.coins()}; var no := Coop.start(int(o.stage))
 		if no != "": print("host: ", no); return false
 	else:
 		if not await _until(_in_room, 5.0): return false
 		var g := str(o.give).split(","); await _until(func() -> bool: return str(o.give) == "" or (Store.purse() >= int(log_.before.money) + int(g[0]) and Store.coins() >= int(log_.before.coins) + int(g[1])), 5.0)
-		log_.start = {"money": Store.save.money, "coins": Store.coins()}; Coop.set_ready(true)
+		log_.start = {"money": Store.purse(), "coins": Store.coins()}; Coop.set_ready(true)
 	return await _until(_skipping, 40.0)
+## (as the giving sheet does it: whose account he is, what may go there today, and over it goes)
+func _hand(s: int, money: int, coin: int) -> bool:
+	Coop.ask_account(s)
+	if not await _until(func() -> bool: return Coop.accounts.has(s), 5.0): print("%d: never met: whose account seat %d is, he does not say" % [me, s]); return false
+	var may: Dictionary = await Cloud.give_room(str(Coop.accounts[s])); var no: String = await Coop.give(s, money, coin, may) if bool(may.ok) else str(may.error)
+	if no != "": print("%d: never met: nothing handed over to seat %d: %s" % [me, s, no])
+	return no == ""
 
 func _together(secs: float) -> void:
 	var g = main.game; var pl = main.player; var en = main.enemies; var c: Crew = Coop.crew; t0 = Time.get_ticks_usec(); _t1 = t0; var ms := PackedFloat32Array(); var was := -1; var i := 0
@@ -136,11 +148,14 @@ func _together(secs: float) -> void:
 	log_.work = _spread(ms); log_.secs = snappedf(w, 0.1); log_.frames = ms.size(); log_.state = main.state; log_.result = g.result; log_.stats = g.stats.duplicate(); log_.conts = g.conts; log_.kills = g.kills; log_.crew = c.stats
 	if Coop.wire != null: log_.up = snappedf((Coop.wire.up - up0) / w / 1024.0, 0.1); log_.down = snappedf((Coop.wire.down - down0) / w / 1024.0, 0.1); log_.packs = snappedf((Coop.wire.packs - pk0) / w, 0.1)
 	if Coop.state == "fight" and str(o.get("stay", "")) == "": main.co.home(); await _until(_at_home, 6.0)
-	log_.back = {"state": Coop.state, "home": [main.state, main.game.stage, main.ui.cur, main.co.camp.crew.pals.size() if main.co.camp != null else -1, Coop.count() - 1], "money": Store.save.money, "coins": Store.coins(), "seats": Coop.seats.duplicate(true)}
-	if str(o.back) != "" and Coop.guest(): var b := str(o.back).split(","); log_.back.gave = Coop.give(0, int(b[0]), int(b[1])); await _until(func() -> bool: return not Coop.owed(), 3.0)   # (in the 내무반 after the stage: some of it to the host)
+	log_.back = {"state": Coop.state, "home": [main.state, main.game.stage, main.ui.cur, main.co.camp.crew.pals.size() if main.co.camp != null else -1, Coop.count() - 1], "money": Store.purse(), "coins": Store.coins(), "seats": Coop.seats.duplicate(true)}
+	if str(o.back) != "":   # (in the 내무반 after the stage: some of it to the host)
+		var b := str(o.back).split(",")
+		if Coop.guest(): log_.back.gave = await _hand(0, int(b[0]), int(b[1]))
+		else: await _until(func() -> bool: return Store.coins_got() >= int(b[1]) * (n_ - 1), 6.0)
 	await _until(func() -> bool: return false, 1.0 if me > 0 else 2.0)
 	if Coop.state != "": Coop.leave()
-	log_.after = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "rec": Store.save.get("rec", {}), "crew": Store.save.get("crew", {}), "away": Store.away, "guns": [Store.save.owned.duplicate(), Store.save.loadout.duplicate()]}
+	log_.after = {"money": Store.purse(), "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "rec": Store.save.get("rec", {}), "crew": Store.save.get("crew", {}), "away": Store.away, "guns": [Store.save.owned.duplicate(), Store.save.loadout.duplicate()]}
 
 ## 최종장1: at the Vulcan, with tests/raid_bot.gd's hand (--skill=0..1; --stay: in the seat while its belt is changed as well): whom, by how near they
 ## are to doing harm (each of us sees it a little differently, so that all do not go for the same one); the crosshair after the mark; off to

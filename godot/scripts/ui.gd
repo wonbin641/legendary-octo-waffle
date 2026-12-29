@@ -2432,10 +2432,14 @@ func render_coins() -> void:
 	var icon := Control.new(); icon.custom_minimum_size = Vector2(44, 44); icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; have.add_child(icon)
 	icon.draw.connect(func() -> void: if cash: bill_draw(icon, icon.size / 2.0, 42.0) else: coin_draw(icon, icon.size / 2.0, 18.0))
 	var hv := vbox(0); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.alignment = BoxContainer.ALIGNMENT_CENTER; have.add_child(hv)
-	var n := Store.purse() if cash else Store.coins(); var bought := Store.cash() if cash else Store.coins_bought()
+	var n := Store.purse() if cash else Store.coins(); var bought := Store.cash() if cash else Store.coins_bought(); var given := Store.won_got() if cash else Store.coins_got()   # (given: by friends, 1.120.0)
 	var big := lbl(goods(cs_kind, n), f_title, 26, INK); hv.add_child(big); cs_body.set_meta("count", big)
-	var sub := "무료 %d개 · 산 코인 %d개" % [n - bought, bought] if bought > 0 else "매일 한국 시각 자정에 무료 코인 1개"
-	if cash: sub = "번 돈 %s · 산 돈 %s" % [Store.won(n - bought), Store.won(bought)] if bought > 0 else "총을 빌리고, 탄과 장비를 사는 돈"
+	var sub := "총을 빌리고, 탄과 장비를 사는 돈" if cash else "매일 한국 시각 자정에 무료 코인 1개"
+	if bought + given > 0:
+		var of := PackedStringArray()
+		for k: Array in [["번 돈" if cash else "무료", n - bought - given], ["친구가 준 돈" if cash else "친구가 준 코인", given], ["산 돈" if cash else "산 코인", bought]]:
+			if int(k[1]) > 0 or of.is_empty(): of.push_back("%s %s" % [k[0], Store.won(int(k[1])) if cash else "%d개" % int(k[1])])
+		sub = " · ".join(of)
 	hv.add_child(lbl(sub, f_mono, 12, STEEL, true))
 	if cs_order != "": _coins_wait_card(); return
 	var whom := hbox(6); whom.size_flags_vertical = Control.SIZE_SHRINK_CENTER; have.add_child(whom)
@@ -2452,9 +2456,9 @@ func render_coins() -> void:
 	if cs_gift: cs_body.add_child(lbl("선물은 받는 사람의 계정에 들어가요. 값은 내가 살 때와 같아요.", f_body, 12, INK, true))
 	elif cash: cs_body.add_child(lbl("싸워서 번 돈과 똑같이 상점에서 써요. 게임 안에서만 쓰는 돈이라 진짜 돈으로 바꿀 수는 없어요.", f_body, 12, INK, true))
 	else: cs_body.add_child(lbl("쓰러졌을 때 10초 안에 코인을 쓰면 그 자리에서 다시 일어나요. 체력과 탄이 가득 차고 상태 이상이 풀려요.", f_body, 12, INK, true))
-	var where := "산 코인은 계정에 들어가 어느 기기에서든 쓸 수 있고, 무료 코인을 다 쓴 뒤에 쓰여요."
-	if cash: where = "산 돈은 계정에 들어가 이지모드와 하드모드, 어느 기기에서든 쓸 수 있고, 번 돈을 다 쓴 뒤에 쓰여요."
-	var back_ := "선물은 받은 사람이 쓰지 않은 만큼, 결제한 날부터 7일 안에 결제한 사람이 환불을 요청할 수 있어요." if cs_gift else "쓰지 않은 %s은 결제한 날부터 7일 안에 환불을 요청할 수 있어요." % ("돈" if cash else "코인")
+	var where := "산 코인은 계정에 들어가 어느 기기에서든 쓸 수 있고, 무료 코인과 친구가 준 코인을 다 쓴 뒤에 쓰여요."
+	if cash: where = "산 돈은 계정에 들어가 이지모드와 하드모드, 어느 기기에서든 쓸 수 있고, 번 돈과 친구가 준 돈을 다 쓴 뒤에 쓰여요."
+	var back_ := "선물은 받은 사람이 쓰지 않은 만큼, 결제한 날부터 7일 안에 결제한 사람이 환불을 요청할 수 있어요." if cs_gift else "쓰지 않은 %s은 결제한 날부터 7일 안에 환불을 요청할 수 있어요. 협동에서 친구에게 건넨 것은 환불되지 않아요." % ("돈" if cash else "코인")
 	cs_body.add_child(lbl("원화는 카드·간편결제, 달러는 PayPal로 토스페이먼츠의 결제 페이지(브라우저)에서 결제해요. %s %s 만 19세 미만은 법정대리인의 동의를 받아 결제해 주세요." % [where, back_], f_body, 11, STEEL, true))
 
 func _coins_kind(k: String) -> void:
@@ -2633,15 +2637,16 @@ func _coins_paid(n: int, o := "") -> void:
 ## a friend in the room has paid for something for me (Coop: GIFT): which order it is; my account has it, and says so (Cloud.came)
 func gift_come(o: String, from: String) -> void:
 	cs_from[o] = from; Cloud.order_state(o)
-## coins or money by orders this device had not heard of (Cloud.came): a friend's gift, or paid for after the shop was shut or on
-## another device. Said once; what comes in the middle of a fight, after it
+## coins or money this device had not heard of (Cloud.came): a friend's gift, or paid for after the shop was shut or on another device;
+## or handed over by a friend, his word of it lost (1.120.0: HAND). Said once; what comes in the middle of a fight, after it
 func _came() -> void:
 	var by := {}
 	for o: String in Cloud.came:
 		if o == cs_order: continue   # (the order waited for: _coins_paid says it)
-		var who := str(cs_from.get(o, "")); cs_from.erase(o); var a: Array = by.get(who, [0, 0]); a[0 if bool(Cloud.came[o][0]) else 1] += int(Cloud.came[o][1]); by[who] = a
+		var who := "\n" if o in ["got", "wgot"] or o.begins_with(Cloud.GIVE) else str(cs_from.get(o, "")); cs_from.erase(o); var a: Array = by.get(who, [0, 0]); a[0 if bool(Cloud.came[o][0]) else 1] += int(Cloud.came[o][1]); by[who] = a
 	for who: String in by:
 		var s := "게임 " + Coop.sum(by[who][0], by[who][1]) if int(by[who][0]) > 0 else Coop.sum(0, by[who][1])
+		if who == "\n": news.push_back("협동에서 친구가 건넨 %s 계정에 들어왔어요 · 코인 내역에서 볼 수 있어요" % Races.josa(s, "이가")); continue
 		news.push_back("%s %s 선물했어요" % [Races.josa(who, "이가"), Races.josa(s, "을를")] if who != "" else "%s 계정에 들어왔어요 · 코인 내역에서 볼 수 있어요" % Races.josa(s, "이가"))
 	say_news()
 func say_news() -> void:
@@ -2672,11 +2677,11 @@ func _coins_stop(why: String) -> void:
 ## its ring only for a key's or a pad's move (title_keyed), never a finger's or the mouse's
 const CL_PAGE := 60
 const CL_TABS := [["all", "전체"], ["got", "받은 코인"], ["buy", "산 코인"], ["use", "쓴 코인"], ["won", "게임 돈"]]
-const CL_KINDS := {"got": ["start", "day", "take", "got"], "buy": ["buy", "back"], "use": ["use", "old", "give"], "won": ["wbuy", "wback", "wgive", "wtake"]}
+const CL_KINDS := {"got": ["start", "day", "take", "got"], "buy": ["buy", "back"], "use": ["use", "old", "give", "gave"], "won": ["wbuy", "wback", "wgive", "wtake", "wgave", "wgot"]}
 const WEEKDAYS := ["일", "월", "화", "수", "목", "금", "토"]
 var cl_body: VBoxContainer; var cl_msg: Label
 var cl_tab := "all"; var cl_show := CL_PAGE
-var cl_orders := {}; var cl_asking := false   # the coins bought as the server has them (Cloud.orders), for whom (who); on its way
+var cl_orders := {}; var cl_asking := false   # the coins bought as the server has them (Cloud.orders) and what changed hands (gives: Cloud.gives, 1.120.0), for whom (who); on its way
 
 func _build_coinlog() -> void:
 	var s := sheet("coinlog", "코인 내역", "YRD-LOG", CS_W); cl_body = s[1]; cl_msg = s[3]
@@ -2692,6 +2697,10 @@ func _coinlog_ask() -> void:
 	if cl_asking or not cl_orders.is_empty() or not Cloud.signed_in(): return
 	cl_asking = true; var who := Cloud.id
 	var got := await Cloud.orders()
+	if bool(got.get("ok", false)):
+		var g := await Cloud.gives()
+		if bool(g.ok): got["gives"] = g
+		else: got = g   # (one of the two not had: asked again)
 	cl_asking = false; got["who"] = who; cl_orders = got
 	if cur == "coinlog": render_coinlog()
 
@@ -2713,9 +2722,11 @@ static func coinlog_words(l: Dictionary) -> Array:
 			var kind := str({"f": "무료 코인", "g": "친구에게 받은 코인", "t": "시험으로 산 코인", "b": "산 코인"}.get(str(l.get("p", "")), "코인"))
 			return ["코인 사용 · " + where, "%s%s · %s" % ["친구의 게임 · " if bool(l.get("v", false)) else "", "하드모드" if str(l.get("m", "")) == "h" else "이지모드", kind], t]
 		"old": return ["시각이 남지 않은 사용", "1.91.0 전에 썼거나, 최근 %d번보다 오래된 사용" % Store.LOG_KEEP, ""]
-		"give", "wgive": return ["%s에게 건넨 %s" % [str(l.get("who", "")), "코인" if str(l.k) == "give" else "게임 돈"], "협동의 내무반에서 건넴", t]
-		"take", "wtake": return ["%s에게서 받은 %s" % [str(l.get("who", "")), "코인" if str(l.k) == "take" else "게임 돈"], "협동의 내무반에서 받음", t]
-		"got": return ["친구에게서 받은 코인", "오래된 것은 한 줄로 모았어요", ""]
+		"give", "wgive", "take", "wtake":
+			var out_ := str(l.k).ends_with("give"); var whom := str(l.get("who", "")); var test_ := " · 시험으로 산 것" if bool(l.get("test", false)) else ""
+			return ["%s%s %s" % [whom if whom != "" else "지금은 없는 계정", "에게 건넨" if out_ else "에게서 받은", "게임 돈" if str(l.k).begins_with("w") else "코인"], ("협동의 내무반에서 건넴" if out_ else "협동의 내무반에서 받음") + test_, t]
+		"gave", "wgave", "got", "wgot":
+			return ["%s %s" % ["친구에게 건넨" if str(l.k).ends_with("gave") else "친구에게서 받은", "게임 돈" if str(l.k).begins_with("w") else "코인"], "오래된 것은 한 줄로 모았어요" if bool(l.get("folded", false)) else "언제였는지는 기록을 불러오면 볼 수 있어요", ""]
 		"buy", "back", "wbuy", "wback":
 			var usd := str(l.get("cur", "")) == "USD"
 			var price := ("$" + str(l.get("amount", ""))) if usd else Store.won(int(str(l.get("amount", "0")).to_int()))
@@ -2740,7 +2751,8 @@ func render_coinlog() -> void:
 	if not cl_orders.is_empty() and str(cl_orders.get("who", "")) != Cloud.id: cl_orders = {}   # (signed in or out since: asked again)
 	if Cloud.enabled() and Cloud.signed_in() and cl_orders.is_empty() and not cl_asking: _coinlog_ask.call_deferred()
 	var day := Store.today(); var c := Store.coin_rec()
-	var lines := Store.coin_history(c, day, cl_orders.orders if bool(cl_orders.get("ok", false)) else [])
+	var here := bool(cl_orders.get("ok", false)); var gv: Dictionary = cl_orders.get("gives", {}) if here else {}
+	var lines := Store.coin_history(c, day, cl_orders.orders if here else [], gv)
 	# the coins in hand, and how they came and went
 	var have := hbox(12); cl_body.add_child(have)
 	var icon := Control.new(); icon.custom_minimum_size = Vector2(44, 44); icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; have.add_child(icon)
@@ -2748,7 +2760,9 @@ func render_coinlog() -> void:
 	var hv := vbox(2); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.alignment = BoxContainer.ALIGNMENT_CENTER; have.add_child(hv)
 	var big := lbl("지금 코인 %d개" % Store.coins(), f_title, 24, INK); hv.add_child(big); cl_body.set_meta("count", big)
 	var got_free := Store.COIN_START + maxi(0, day - int(c.d0)); var bought := Store._sum(c.get("buy")) + Store._sum(c.get("tbuy"))
-	var used := Store.coins_gone(c); var had := Store._sum(c.get("got")); var gave := Store._gifts_sum(c, "c-")
+	var used := Store.coins_gone(c); var had := Store._sum(c.get("got")); var gave := int(c.use.get(Store.GAVE, 0))
+	if gv.has("all"):   # (the server's sums: of what was bought too some was handed on, or came from a friend, 1.120.0)
+		bought = maxi(0, bought + had - gave - int(gv.all.from.coin) + int(gv.all.to.coin)); had = int(gv.all.from.coin); gave = int(gv.all.to.coin)
 	var said := "받은 무료 코인 %d개 · 산 코인 %d개 · 쓴 코인 %d개" % [got_free, bought, used]
 	if had > 0: said += " · 친구에게서 받은 코인 %d개" % had
 	if gave > 0: said += " · 건넨 코인 %d개" % gave
@@ -3104,7 +3118,7 @@ func render_account() -> void:
 			ac_pw = _field("비밀번호 (%d자 이상)" % Cloud.PW_MIN, true, Cloud.PW_MAX); ac_body.add_child(ac_pw)
 			ac_pw2 = _field("비밀번호 한 번 더", true, Cloud.PW_MAX); ac_body.add_child(ac_pw2)
 			_row8().add_child(btn("이미 계정이 있어요 (로그인)", "small", func() -> void: _account_mode("in")))
-			_note("이메일이나 이름은 받지 않습니다. 서버에는 아이디, 알아볼 수 없게 바꾼 비밀번호, 게임 진행 상황만 저장됩니다. 가입하면 이 기기의 지금 진행 상황이 계정에 저장됩니다.")
+			_note("이메일이나 이름은 받지 않습니다. 서버에는 아이디, 알아볼 수 없게 바꾼 비밀번호, 게임 진행 상황, 결제하거나 친구와 주고받은 기록만 저장됩니다. 가입하면 이 기기의 지금 진행 상황이 계정에 저장됩니다.")
 		"rc":
 			ac_head.text = "계정 · 비밀번호 다시 정하기"; ac_ok.text = "새 비밀번호로 바꾸기"
 			ac_id = _field("아이디", false, Cloud.ID_MAX); ac_id.text = ac_last_id; ac_body.add_child(ac_id)
@@ -3152,6 +3166,7 @@ func render_account() -> void:
 			_note("계정(%s)과 계정에 저장된 진행 상황을 서버에서 모두 지웁니다. 되돌릴 수 없습니다. 이 기기에 있는 진행 상황은 그대로 남습니다. 비밀번호를 넣어 확인해 주세요." % Cloud.id, INK)
 			if Store.coins_bought() > 0: _note("계정에 산 코인 %d개도 함께 사라집니다. 사라진 코인은 돌려받을 수 없습니다." % Store.coins_bought(), ALARM)   # (they are the account's: 1.86.0)
 			if Store.cash() > 0: _note("계정에 산 게임 돈 %s도 함께 사라집니다. 사라진 돈은 돌려받을 수 없습니다." % Store.won(Store.cash()), ALARM)   # (and so is the money bought: 1.118.0)
+			if Store.won_got() + Store.coins_got() > 0: _note("친구에게서 받은 %s도 함께 사라집니다." % Coop.sum(Store.won_got(), Store.coins_got()), ALARM)   # (the account's too: 1.120.0)
 			ac_pw = _field("비밀번호", true, Cloud.PW_MAX); ac_body.add_child(ac_pw)
 	if is_touch and (ac_id != null or ac_pw != null):   # room to move a box up clear of the phone's keyboard
 		var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 240); sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; ac_body.add_child(sp)
