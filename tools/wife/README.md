@@ -25,6 +25,7 @@ uv venv -p 3.11 build/wife/finders && uv pip install --python build/wife/finders
 ./build.sh flesh    # 살이 어깨·엉덩이·팔꿈치·무릎에서 어떻게 밀리는지(한 시간쯤)
 ./build.sh films    # 두 영상의 뼈대, 웃는 얼굴, 게임의 몸짓(한 번이라도 pack을 한 뒤에: 몸의 무게를 게임의 메시에서 잽니다. 처음이면 pack, films, pack의 차례)
 ./build.sh pack     # 모두 묶어 godot/art/wife/와 wife_bones.gd로(6분쯤)
+./build.sh ear      # 귀의 골을 옆모습의 그림만큼 깊고 붉게(다섯 분쯤; 그다음 pack을 다시)
 ./build.sh hands    # 그림 여덟 장의 손 모양(다섯 분쯤). hands.py를 고쳤으면 다음에 films를 다시
 ./build.sh grips    # 병과 창살을 쥐고 가슴과 무릎에 얹는 손을 살갗으로 맞추기(두 분쯤; 나온 줄을 giant_tale.gd에 손으로 옮김)
 ./build.sh laugh    # 두 몸짓의 표정을 영상의 얼굴에 한 번 더 맞추기(네 번 되풀이, 20분쯤)
@@ -48,7 +49,7 @@ uv venv -p 3.11 build/wife/finders && uv pip install --python build/wife/finders
 | `base.py` `fit.py` `skin.py` `hands.py` | 바탕의 어른 여자와 거인과 같은 뼈 57개 / 여덟 장에 한꺼번에 맞추기(모양의 값, 관절, 카메라) / 값으로 안 되는 나머지를 윤곽까지 매끄럽게 / 손은 MakeHuman의 깨끗한 손으로 바꾸고, 엄지와 손바닥의 길이는 그림과 게임의 손을 같은 신경망으로 읽어 견준 만큼 줄임(`LONG`). 손가락의 뼈도 새 손의 마디 안으로 옮깁니다(`w/clean_J.npy`, `pose.rests`: 이것이 없으면 손가락이 마디가 아닌 곳에서 굽음) |
 | `faceview.py` `facefind.py` `facemarks.py` `face.py` `facefit.py` `prep.py` `relief.py` | 얼굴: 표시점 478개가 메시의 어디인지, 맞추기, 귀와 턱 밑, 입체(그림의 기운 방향까지) |
 | `grown.py` `whole.py` | 어른으로 다듬기 / 곱게 나눈 온몸(그림의 틀과 게임의 틀). 어깨 위와 바깥의 모서리를 둥글게 하는 것도 `whole.py`의 `shoulders` |
-| `colour.py` `blend.py` `paint.py` `crease.py` `eye.py` `lash.py` `lidfit.py` | 그림의 색에서 빛을 떼어 살빛을 읽고, 얼굴의 그림 4096 × 2048(눈썹은 한 올씩, 눈화장, 입술), 입과 콧구멍의 그늘, 눈, 속눈썹 한 올씩, 눈동자를 가리는 눈꺼풀의 선 |
+| `colour.py` `blend.py` `paint.py` `crease.py` `earpaint.py` `eye.py` `lash.py` `lidfit.py` | 그림의 색에서 빛을 떼어 살빛을 읽고, 얼굴의 그림 4096 × 2048(눈썹은 한 올씩, 눈화장, 입술), 입과 콧구멍의 그늘, 귀의 골(옆모습의 그림과 게임의 옆모습을 견줘 모자란 만큼), 눈, 속눈썹 한 올씩, 눈동자를 가리는 눈꺼풀의 선 |
 | `bodypic.py` `bodycol.py` | 팔·어깨·목·손의 그림(손마디와 손톱까지). 손의 색도 그림의 손과 같은 자리끼리 견준 값입니다: 손등은 아래팔만큼 희고, 손마디와 손가락이 붉고, 손끝이 가장 붉음 |
 | `hem.py` `suit.py` `seams.py` `sew.py` `drape.py` `trim.py` `shoe.py` | 운동복의 단(팔 둘레의 깊이는 `armholes`: 여섯 장이 서로 달라 가운데로), 팽팽한 천, 밝은 이음매, 바느질과 가장자리(단 가까이에서 그물을 3 mm로 나눈 뒤 자르고, 자른 자리의 바늘 같은 삼각형을 없앰), 오목한 곳을 건너는 천, 양말과 팔찌, 신발 |
 | `vest.py` `tuck.py` | 팔을 들 때 살은 움직이고 천은 몸통에 남아 살 위로 미끄러지는 만큼 / 컷씬과 두 영상의 자세 251개를 모두 잡아 보고, 어느 자세에서든 어깨끈과 팔 둘레의 가장자리를 넘는 살을 끈 밑으로 눌러 넣기(대부분 1 mm 안쪽; `pack.py`가 부릅니다) |

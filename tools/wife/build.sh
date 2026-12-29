@@ -1,5 +1,5 @@
 #!/bin/bash
-# the giant's wife, step by step: ./build.sh see|fit|head|suit|flesh|films|pack|hands|grips|laugh|guide (README.md says what each needs; everything it makes lies outside the repository but the last two steps' files)
+# the giant's wife, step by step: ./build.sh see|fit|head|suit|flesh|films|pack|ear|hands|grips|laugh|guide (README.md says what each needs; everything it makes lies outside the repository but the last two steps' files)
 set -e; cd "$(dirname "$0")"; HERE=$PWD; ROOT=$(cd ../.. && pwd); export WIFE_WORK=${WIFE_WORK:-$ROOT/build/wife}; GODOT=${GODOT:-godot}; GAME=${WIFE_GAME:-$ROOT/godot}
 PY=${PY:-$ROOT/build/wife/venv/bin/python}; FIND=${FIND:-$ROOT/build/wife/finders/bin/python}; W=$WIFE_WORK/w; mkdir -p "$W" "$WIFE_WORK/out"
 case "$1" in
@@ -15,6 +15,9 @@ films) $FIND mpvid.py v1; $FIND mpvid.py v3; $PY smiles.py; $PY calib.py; $PY he
        (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null); [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_takes.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_takes.res" ;;
 pack)  $PY pack.py; $PY pics.py "$W/pics"; cp "$W"/pics/*.webp "$ROOT/godot/art/wife/"; for p in "$W"/pics/*.webp; do $PY "$ROOT/tools/half_pictures.py" "$ROOT/godot/art/wife/$(basename "$p")"; done; cp "$W/wifebones.gd" "$ROOT/godot/scripts/giant/wife_bones.gd"; (cd "$GAME" && $GODOT --headless --path . -s "$HERE/pack.gd" -- "$W" < /dev/null)
        for n in 0 1 2 s shifts shifts_s locks locks_s; do [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_$n.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_$n.res"; done ;;
+ear)   # (after pack: her head drawn from the side, what the hollows of her ears lack put into her face's picture, and once more for a part of it; then pack again)
+       $PY posejson.py; mv -f "$W/ear_tone.npz" "$W/ear_tone_old.npz" 2>/dev/null || true; face() { $PY paint.py; $PY pics.py "$W/pics"; cp "$W/pics/wife_face.webp" "$W/pics/wife_face_aux.webp" "$GAME/art/wife/"; (cd "$GAME" && $GODOT --headless --path . --import < /dev/null); }; side() { xvfb-run -a -s "-screen 0 1200x1240x24" $GODOT --rendering-driver vulkan --resolution 1200x1240 --path "$GAME" res://tests/wife_show.tscn -- "--out=$WIFE_WORK/out/s_ear" "--poses=$W/poses.json" --shots=f --head=1 --box=610,120,910,430 < /dev/null; }
+       face; side; $PY earpaint.py "$WIFE_WORK/out/s_ear_00.png" 610,120,4; face; side; $PY earpaint.py "$WIFE_WORK/out/s_ear_00.png" 610,120,4 --on=.45; $PY paint.py ;;
 hands) $PY posejson.py; $FIND mphands.py; $PY handfit.py   # (after pack: her hands as the pictures have them, drawn, read with the same eyes beside theirs, and once more; films again after it if hands.py was changed)
        for r in 1 2 3; do xvfb-run -a -s "-screen 0 1500x2000x24" $GODOT --rendering-driver vulkan --resolution 1500x2000 --path "$GAME" res://tests/wife_show.tscn -- "--out=$WIFE_WORK/out/s_hp" "--poses=$W/poses.json" --shots=g,a,h,f,d,e,b,c --quick < /dev/null; $FIND mphands.py game; $PY handfit.py --again; done
        $PY -c "import pack; pack.bones()"; cp "$W/wifebones.gd" "$ROOT/godot/scripts/giant/wife_bones.gd" ;;
@@ -24,5 +27,5 @@ laugh) for r in 1 2 3 4; do   # (after pack: her face drawn through the films' l
          $PY smiled.py v1 v3; $PY takes.py v1 v3; $PY takes.py pack; (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null); done
        [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_takes.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_takes.res" ;;
 guide) xvfb-run -a -s "-screen 0 1024x1024x24" $GODOT --rendering-driver vulkan --resolution 1024x1024 --path "$GAME" res://tests/wife_face.tscn -- "out=$WIFE_WORK/out/face" < /dev/null; $PY guideface.py "$WIFE_WORK/out/face" ;;
-*)     echo "see|fit|head|suit|flesh|films|pack|hands|grips|laugh|guide (README.md)"; exit 1 ;;
+*)     echo "see|fit|head|suit|flesh|films|pack|ear|hands|grips|laugh|guide (README.md)"; exit 1 ;;
 esac
