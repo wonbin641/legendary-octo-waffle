@@ -164,6 +164,7 @@ func turn(f: Realm.Fighter, dt: float) -> void:
 		else:
 			if f.ammo < rm.kit.mag(f) and f.reload_t <= 0.0 and (f.race == "elf" or f.race == "dwarf"): I.reload = true
 			if want.length() > 0.1: _aim_to(f, Vector3(want.x, 0, want.y), dt, 6.0)
+			elif b.get("face") != null: _aim_to(f, b.face, dt, 4.0)   # (at his place: the way the mode has him look)
 			b.cool = false; b.draw = false
 		if float(b.dodge) > 0.0: b.dodge = float(b.dodge) - dt; want = b.dodge_dir
 		var fix := _to_mend(f, tg)
@@ -257,7 +258,7 @@ func target(f: Realm.Fighter):
 	if fz != null: return fz
 	var cands: Array = []
 	for e: Realm.Fighter in rm.all:
-		if e.alive and e.team != f.team: cands.push_back([f.pos.distance_to(e.pos) - (10.0 if e.carrying else 0.0) - (6.0 if e.mark_t > 0.0 else 0.0), e])
+		if e.alive and e.team != f.team and rm.mode.minds(f, e): cands.push_back([f.pos.distance_to(e.pos) - (10.0 if e.carrying else 0.0) - (6.0 if e.mark_t > 0.0 else 0.0), e])
 	cands.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for i in mini(4, cands.size()):
 		var e: Realm.Fighter = cands[i][1]
@@ -286,7 +287,8 @@ func _goal(f: Realm.Fighter) -> Dictionary:
 
 func _set_goal(f: Realm.Fighter, g: Dictionary) -> void:
 	var b := f.brain
-	if g.is_empty(): b.path = []; b.gat = null; return
+	b.face = g.get("face")
+	if not g.has("at"): b.path = []; b.gat = null; return
 	var at: Vector3 = g.at; b.near = float(g.get("near", 1.2)); b.hurry = bool(g.get("hurry", false)); b.repath = float(b.repath) - 0.35; b.need_y = bool(g.get("y", false))   # (y: he is there only at its height too)
 	var old = b.gat
 	if old == null or (old as Vector3).distance_to(at) > 5.0 or float(b.repath) <= 0.0 or (b.path as Array).is_empty():

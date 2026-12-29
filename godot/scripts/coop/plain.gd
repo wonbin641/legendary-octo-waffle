@@ -6,6 +6,9 @@ extends CrewHosted
 ## As many times more of theirs as the owner's rule says: so many more of a landmark's standing at once (cap), called as much more often
 ## (every), more of them at home (guards); each as many times harder to bring down, and the landmarks with them. Ours stay three, who
 ## strike and stand as so many. A coming-back is each one's own, while our landmark stands; once it is down whoever has fallen looks on
+## The rows they all stand in before it begins ((다음 버전), C-ㄷ-16) are there on every copy already, each man of them with the same number
+## (_init); twelve of a people, however many of us. Theirs are as many times harder to bring down, and as many times more go out at once
+## (sally); who has left his row is told (went)
 
 const TOOK_T := 0.3              # so often a friend's copy tells what theirs have done to him (what fills their gauge)
 
@@ -17,6 +20,12 @@ func _init(crew: Crew) -> void:
 	for s: int in them: (them[s] as Realm.Fighter).shards = int(ModePlain.SHARDS.start)
 	for r: String in md.halls:
 		var th: Dictionary = md.halls[r]; th.tag = "hall_" + r; th.max = roundf(ModePlain.HP * c.more); th.hp = th.max; md.said_hp(r)
+	for r: String in Races.ORDER:
+		for f: Realm.Fighter in md.row_of(r):
+			if theirs(f): f.max_hp = roundf(f.max_hp * tough()); f.hp = f.max_hp
+			_is(f, _next)
+			if not c.host: f.brain = {"pal": _next}; said[_next] = {}
+			_next += 1
 func end() -> void: md = null; super()
 
 # ---------------- how many more of them ----------------
@@ -27,6 +36,8 @@ func cap(race: String) -> int:
 	return all * (k + 1) / L.size() - all * k / L.size()
 func every() -> float: return ModePlain.SUMMON / c.more
 func guards() -> int: return roundi(int(ModePlain.GUARDS.them) * c.more)
+## of their rows: how many go out at once, where alone it were so many
+func sally(alone: float) -> float: return alone * c.more
 ## what one of theirs felled is worth to whoever felled him: as much for each of us in the end as one has alone
 func shards() -> int: return roundi(int(ModePlain.SHARDS.kill) * c.n / c.more)
 ## each of us at a spot of his own before our landmark
@@ -55,12 +66,21 @@ func came(f: Realm.Fighter, race: String) -> void:
 	if c.live: say(["came", _next, race, f.pos, f.yaw])
 	_next += 1
 func left(f: Realm.Fighter) -> void: _took.erase(no_of(f)); super(f)
+## those who have left their row, and those who are back in it, on the host's copy (ModePlain._rows)
+func went(out: Array, back: Array) -> void:
+	if c.live and not (out.is_empty() and back.is_empty()): say(["went", out.map(func(f: Realm.Fighter) -> int: return no_of(f)), back.map(func(f: Realm.Fighter) -> int: return no_of(f))])
 func word(from: int, what: String, l: Array) -> void:
 	match what:
 		"came":
 			if from != 0 or c.host or not md.halls.has(str(l[1])): return
 			var f := md.called(str(l[1])); var no := int(l[0]); _is(f, no); f.brain = {"pal": no}; said[no] = {}
 			f.hp = f.max_hp; f.pos = l[2]; f.yaw = float(l[3]); f.aim = Vector3(-sin(f.yaw), 0, -cos(f.yaw)); f.inv = Realm.SPAWN_SAFE; md.calls(str(l[1]))
+		"went":
+			if from != 0 or c.host: return
+			for k in 2:
+				for no in l[k]:
+					var f: Realm.Fighter = who.get(int(no))
+					if f != null and md.role.has(f.id): md.role[f.id] = ["sally", "row"][k]
 		"took":
 			if not c.host: return
 			for i in range(0, (l[0] as Array).size() - 1, 2):

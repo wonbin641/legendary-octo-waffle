@@ -2105,18 +2105,20 @@ func _plain_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: W
 	final_check("6-2's map: a square of grass 144 m a side inside cliffs (you are stopped at 72 m), a landmark in each corner 50 m out both ways (the elves' north-west, the dwarves' north-east, the orcs' south-west, the demons' south-east), each landmark's boxes carrying it, groves and boulders for cover, and waypoints over the open ground with a way across",
 		corners_ok and spots_ok and walled and boxed and rm.ai.nodes.size() > 150 and way.size() >= 2 and P.trees.size() > 20 and P.rocks.size() >= 20, [corners_ok, spots_ok, walled, boxed, rm.ai.nodes.size(), way.size(), P.trees.size(), P.rocks.size()])
 	# ---- who stands on it first ----
-	var lone: bool = rm.all.size() == 1 and me.race == "orc" and md.mine == "orc" and md.halls.orc.team == "us" and ["elf", "dwarf", "demon"].all(func(r): return md.halls[r].team == "them")
-	var at_home: bool = near_hall.call(me.pos, "orc", 12.0)
+	# (the four peoples' rows, (다음 버전): twelve of each; you behind yours. What the landmarks do is looked at with them off the field, for one calls nobody while three of its own stand)
+	var lone: bool = rm.all.size() == 49 and Races.ORDER.all(func(r): return md.row_of(r).size() == 12) and me.race == "orc" and md.mine == "orc" and md.halls.orc.team == "us" and ["elf", "dwarf", "demon"].all(func(r): return md.halls[r].team == "them")
+	var at_home: bool = me.pos.distance_to(-BannerPlain.front("orc") * (BannerPlain.ROW + ModePlain.BEHIND)) < 0.1
 	var prep0 := md.phase == "prep" and absf(md.phase_t - ModePlain.PREP) < 0.5 and md.altar_ok() and md.held(me)
 	step.call(ModePlain.PREP + 0.2)
 	var fighting := md.phase == "fight"
+	for f: Realm.Fighter in rm.all.duplicate(): if md.line.has(f.id): rm.drop(f)
 	step.call(8.0)
 	var first := {}
 	for r: String in Races.ORDER: first[r] = md.of(r).size()
 	var roles_first: Array = md.of("elf").map(func(f): return md.role[f.id])
 	var hardy: bool = md.of("dwarf").all(func(f): return absf(f.max_hp - float(Races.R.dwarf.hp) * ModePlain.HARDY) < 0.01)
 	var teams: bool = md.of("orc").all(func(f): return f.team == "us") and md.of("demon").all(func(f): return f.team == "them")
-	final_check("6-2 begins with you alone at your own people's landmark with ten seconds to get ready (the rune altar open, no blows), then each landmark summons one of its people before its door: yours an ally, the other three foes, each the first of his to keep watch at home; the summoned three quarters as hardy as in a battle of five",
+	final_check("6-2 begins with you behind your own people's row, twelve of each people in theirs, with ten seconds to get ready (the rune altar open, no blows); and with nobody of its own standing each landmark summons one of its people before its door: yours an ally, the other three foes, each the first of his to keep watch at home; the summoned three quarters as hardy as in a battle of five",
 		lone and at_home and prep0 and fighting and first == {"elf": 1, "dwarf": 1, "orc": 1, "demon": 1} and roles_first == ["guard"] and hardy and teams and rm.all.size() == 5, [lone, at_home, prep0, fighting, first, roles_first, hardy, teams, rm.all.size()])
 	# ---- the caps and the parts they play ----
 	for i in 5:
@@ -2179,8 +2181,8 @@ func _plain_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: W
 	# ---- the screens ----
 	var H := md.hud()
 	var hud_ok: bool = (H.halls as Array).size() == 4 and not bool(H.roster) and (H.halls as Array).filter(func(q): return bool(q.mine)).size() == 1 and str(H.title).begins_with("네 깃발 평원")
-	final_check("6-2's screen: the four landmarks at the top (yours marked, a broken one crossed out) with no rosters; the map's four marks (yours blue), the view's marks on theirs still standing; the battle's own music",
-		hud_ok and md.tac().size() == 4 and str(md.tac()[2].c) == "5f9cff" and md.marks().size() == 2 and TacMap.half_of(11) == BannerPlain.HALF, [H, md.marks().size()])
+	final_check("6-2's screen: the four landmarks at the top (yours marked, a broken one crossed out) with no rosters; the map's four marks (yours blue) and the ring in the middle that mends, the view's marks on theirs still standing; the battle's own music",
+		hud_ok and md.tac().size() == 5 and str(md.tac()[2].c) == "5f9cff" and str(md.tac()[4].label) == "회복의 원" and md.marks().size() == 2 and TacMap.half_of(11) == BannerPlain.HALF, [H, md.marks().size()])
 	# ---- falling, coming back, and the end of it ----
 	reset_test_state(); Store.settings.realmRace = "demon"; gm.begin(11); rm = gm.rm; md = rm.mode; kit = rm.kit; me = rm.me; P = w.plain; rm.ai_off = true; md.set_phase("fight")
 	for r: String in Races.ORDER: md.next[r] = 999.0

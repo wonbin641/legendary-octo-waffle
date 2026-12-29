@@ -15,16 +15,17 @@ extends RefCounted
 ## - and where the elves' would come down while yours is ready (kind "aim"): a dashed line round the place.
 ## Nothing is worked out here but how it looks: RealmLook (stage 6) and HeroTower (the dwarf's reward) say what stands where,
 ## how long it has left and whose it is.
+## And one that is nobody's (class Spring, (다음 버전), C-ㄷ-16): the ring in the middle of 6-2 that mends whoever stands in it.
 
-const KIND := {"star": 0, "dome": 1, "furnace": 2, "rage": 3, "aim": 5}
+const KIND := {"star": 0, "dome": 1, "furnace": 2, "rage": 3, "aim": 5, "spring": 6}
 ## [the line, the ground within] as the screen shows them, for you and yours
 const OWN := {"star": [Color("6a4dff"), Color("a9b8ff")], "dome": [Color("ffa21f"), Color("ffcf7a")], "furnace": [Color("ff6a0a"), Color("ff8a1e")],
-	"rage": [Color("ffb52e"), Color("e01818")], "aim": [Color("8f74ff"), Color("efe8ff")]}
+	"rage": [Color("ffb52e"), Color("e01818")], "aim": [Color("8f74ff"), Color("efe8ff")], "spring": [Color("1fd6b0"), Color("a8fff0")]}
 const FOE_IN := {"star": Color("c98bff"), "dome": Color("ffb0a0"), "furnace": Color("ff5a1e"), "rage": Color("e01818"), "aim": Color("ff5260")}
 const SIDES := 72          # how many places round it what stands on its line is put on the ground at
 const IN := 0.12; const OUT := 0.4   # (s) coming and going
 const SHOCK := 0.42        # (s) the light that runs from its middle to its line as it begins
-const TALL := {"star": 1.7, "furnace": 1.55, "rage": 0.9, "aim": 1.1}   # (m) how high what stands on the line is: from far off, low over the ground, it is all there is to be seen of it
+const TALL := {"star": 1.7, "furnace": 1.55, "rage": 0.9, "aim": 1.1, "spring": 2.0}   # (m) how high what stands on the line is: from far off, low over the ground, it is all there is to be seen of it
 const SKY := 13.5          # (m) how high the elves' circle hangs (their arrows fall from there)
 const PAINT := 4.5         # (m) how far up a wall the line is drawn
 const DOWN := 2.5          # (m) how far under its middle it reaches (RealmKit.inside)
@@ -88,6 +89,38 @@ class Area extends Node3D:
 			var j := _from; _from = (_from + 1) % SIDES; _due -= 1; var a := TAU * j / SIDES
 			hs[j] = clampf(Phys.ground_at(at.x + cos(a) * r, at.y + 1.6, at.z + sin(a) * r, 0.12) - at.y, -DOWN, DOWN)
 		(wall.material_override as ShaderMaterial).set_shader_parameter("u_h", hs)
+
+# ---------------- the ring that mends (6-2's middle) ----------------
+## always there, so it is laid on the ground as a sheet of its own and asks nothing of the picture's depths: rings of light going out
+## from its middle as a drop's do on water, thicker toward its line; and on the line a low wall of light with small crosses rising in
+## it, to be seen from across the plain. Its colour is the moonwell's (6-1), which no people's ultimate has
+class Spring extends Node3D:
+	const HEM := 0.35; const LIE := 0.05   # (how far past its line the sheet goes; how high over the ground it lies)
+	var r := 10.0; var age := 0.0; var work := 0.0; var pool: MeshInstance3D; var wall: MeshInstance3D; var all: Array[ShaderMaterial] = []
+
+	## high: how high the ground lies at so many metres from its middle, [[metres, height], ...] from the middle outward
+	func _init(reach: float, high: Array) -> void:
+		r = reach; name = "Spring"
+		pool = _mi(_sheet_of(high), "pool"); (pool.material_override as ShaderMaterial).render_priority = -45   # (under the ultimates' own)
+		wall = _mi(UltArt.ribbon(), "wall"); wall.custom_aabb = AABB(Vector3(-r - 1.0, -1.0, -r - 1.0), Vector3(2.0 * r + 2.0, 5.0, 2.0 * r + 2.0))
+		var hs := PackedFloat32Array(); hs.resize(SIDES); hs.fill(0.0); (wall.material_override as ShaderMaterial).set_shader_parameter("u_h", hs)
+		for m in all:
+			m.set_shader_parameter("u_kind", int(KIND.spring)); m.set_shader_parameter("u_r", r); m.set_shader_parameter("u_tall", float(TALL.spring))
+			m.set_shader_parameter("u_line", UltArt.rgb(OWN.spring[0])); m.set_shader_parameter("u_in", UltArt.rgb(OWN.spring[1]))
+	func _mi(mesh: Mesh, look: String) -> MeshInstance3D:
+		var n := MeshInstance3D.new(); var m := UltArt.look(look); n.mesh = mesh; n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; all.push_back(m); add_child(n); return n
+	func _sheet_of(high: Array) -> ArrayMesh:
+		var rows: Array = high.filter(func(q: Array) -> bool: return float(q[0]) < r) + [[r + HEM, float(high.back()[1])]]; var v := PackedVector3Array(); var ix := PackedInt32Array(); var n := rows.size()
+		for i in SIDES + 1:
+			var a := TAU * i / SIDES
+			for q: Array in rows: v.push_back(Vector3(cos(a) * float(q[0]), float(q[1]) + LIE, sin(a) * float(q[0])))
+		for i in SIDES:
+			for j in n - 1: var o := i * n + j; ix.append_array([o, o + 1, o + n, o + 1, o + n + 1, o + n])
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+	## on: somebody is being mended in it (it shines the stronger)
+	func step(on: bool, dt: float) -> void:
+		age += dt; work = move_toward(work, 1.0 if on else 0.0, dt * 2.5); var still := bool(Store.settings.get("motionLess", false))
+		for m in all: m.set_shader_parameter("u_clock", age); m.set_shader_parameter("u_turn", 0.0 if still else age); m.set_shader_parameter("u_fill", work); m.set_shader_parameter("u_plain", 1.0 if UltArt.plain else 0.0)
 
 # ---------------- the arrows ----------------
 ## the elves' arrows as they come down, and what each leaves on the ground: all of them two meshes
@@ -215,7 +248,7 @@ static func look(key: String) -> ShaderMaterial:
 		var sh := Shader.new(); var head := HEAD
 		if key == "mark": head = HEAD.replace("cull_disabled", "cull_front, depth_test_disabled")
 		elif key == "arrow": head = HEAD.replace("unshaded,", "unshaded, skip_vertex_transform,")
-		sh.code = head + Gfx.ALBEDO_GLSL + SHOWS + Gfx.UNSHOW_GLSL + "#endif\n" + Gfx.SHOWN_GLSL + SHARED + str({"mark": MARK, "wall": WALL, "dome": DOME, "sky": SKY_GLSL, "arrow": ARROW, "ring": RING, "coat": COAT, "wave": WAVE}[key]).replace("$SHOW", SHOW); _shaders[key] = sh
+		sh.code = head + Gfx.ALBEDO_GLSL + SHOWS + Gfx.UNSHOW_GLSL + "#endif\n" + Gfx.SHOWN_GLSL + SHARED + str({"mark": MARK, "pool": POOL, "wall": WALL, "dome": DOME, "sky": SKY_GLSL, "arrow": ARROW, "ring": RING, "coat": COAT, "wave": WAVE}[key]).replace("$SHOW", SHOW); _shaders[key] = sh
 	var m := ShaderMaterial.new(); m.shader = _shaders[key]
 	if key in ["mark", "wall", "dome", "coat"]: m.set_shader_parameter("u_noise", RaceArt.noise_tex())
 	if not Gfx.fplus: m.set_shader_parameter("exposure", Gfx.exposure(Fx.exposure))
@@ -331,6 +364,21 @@ void fragment() {
 $SHOW
 }
 """
+## the ground within the ring that mends (a sheet of its own: class Spring)
+const POOL := """
+varying vec2 at;
+void vertex() { at = VERTEX.xz; }
+void fragment() {
+	float q = length(at); float in_ = u_r - q; float px = clamp(fwidth(q), 0.002, 0.7); float inside = smoothstep(-px, 0.0, in_); vec3 col = vec3(0.0); float a = 0.0; float wide = max(0.22, 2.4 * px);
+	over(col, a, u_line, inside * (0.10 + 0.05 * u_fill + 0.30 * exp(-in_ / 1.3)));
+	if (u_plain < 0.5) {   // (rings going out over it, one after the other)
+		float beat = fract(q / 3.3 - u_turn * 0.30); float crest = smoothstep(0.72, 0.965, beat) * (1.0 - smoothstep(0.965, 1.0, beat)); over(col, a, u_in, inside * crest * (0.22 + 0.24 * u_fill) * smoothstep(0.2, 2.2, q) * smoothstep(1.2, 0.35, px));
+	}
+	float hem = max(0.16, 1.2 * px); over(col, a, u_line * 0.14, (1.0 - smoothstep(hem * 0.5, hem, abs(in_ - wide * 0.5) - wide * 0.5)) * 0.6);
+	over(col, a, mix(u_in, vec3(1.0), 0.25), smoothstep(-px * 0.5, px * 0.5, in_) * (1.0 - smoothstep(wide, wide + px, in_)) * 0.95);
+$SHOW
+}
+"""
 ## what stands on it: the elves' starlight, the demons' fire; a low red haze for the orcs', short dashes where the elves' would be
 const WALL := """
 uniform sampler2D u_noise : filter_linear_mipmap, repeat_enable;
@@ -353,6 +401,11 @@ void fragment() {
 	} else if (u_kind == 3) {
 		float haze = texture(u_noise, vec2(at.x * 14.0 + u_clock * 0.01, at.y * 0.25 - u_clock * 0.35)).b; float low = 1.0 - at.y;
 		a = low * low * (0.34 + 0.75 * smoothstep(0.35, 0.8, haze)) * 0.8; col = mix(u_in, u_line, low * low * low);
+	} else if (u_kind == 6) {   // (the ring that mends: low on its line, small crosses rising out of it)
+		float low = 1.0 - at.y; a = (low * low * 0.42 + 0.5 * smoothstep(0.9, 1.0, low)) * (0.8 + 0.2 * u_fill); col = mix(u_line, u_in, low * 0.75);
+		float many = floor(far_ / 0.95); vec2 g = vec2(at.x * many, up / 0.95 - u_turn * 0.42); vec2 cell = floor(g); vec2 o = abs(fract(g) - 0.5); float aa = clamp(fwidth(g.y) * 0.7, 0.004, 0.2);
+		float sign_ = step(0.58, of(vec2(mod(cell.x, many), cell.y))) * max((1.0 - smoothstep(0.065, 0.065 + aa, o.x)) * (1.0 - smoothstep(0.21, 0.21 + aa, o.y)), (1.0 - smoothstep(0.065, 0.065 + aa, o.y)) * (1.0 - smoothstep(0.21, 0.21 + aa, o.x)));
+		over(col, a, vec3(0.94, 1.0, 0.98), sign_ * (1.0 - smoothstep(0.55, 1.0, at.y)) * (0.62 + 0.38 * u_fill) * smoothstep(1.2, 5.0, length(VERTEX)));   // (not in your face as you fight on its line)
 	} else {
 		float lick = texture(u_noise, vec2(at.x * 11.0, at.y * 0.32 - u_clock * 0.85)).b; float slow = texture(u_noise, vec2(at.x * 4.0 + 0.3, at.y * 0.16 - u_clock * 0.45)).r;
 		float tongue = 0.18 + 0.95 * lick * (0.55 + 0.75 * slow); float body = smoothstep(at.y - 0.06, at.y + 0.22, tongue); float hot = smoothstep(at.y, at.y + 0.6, tongue);

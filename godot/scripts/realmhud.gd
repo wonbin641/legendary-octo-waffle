@@ -77,14 +77,25 @@ func _marks(ci, rm: Realm, f: Realm.Fighter) -> void:
 				var q := cam.unproject_position(o.feet_mid())
 				ci.draw_polyline(PackedVector2Array([q + Vector2(0, -13), q + Vector2(10, 0), q + Vector2(0, 13), q + Vector2(-10, 0), q + Vector2(0, -13)]), VIOLET, 2.0)
 			if o.carrying: ci.draw_rect(Rect2(p.x - 5, p.y - 16, 10, 14), RED)
+	var took: Array = []
 	for q: Dictionary in rm.mode.marks():
 		var at: Vector3 = q.at
 		if cam.is_position_behind(at): continue
 		var p := cam.unproject_position(at)
 		if not p.is_finite() or not room.has_point(p): continue
-		var col := Color(str(q.c)); var d := at.distance_to(cam.global_position)
+		var col := Color(str(q.c)); var d := at.distance_to(cam.global_position); var words := "%s %dm" % [str(q.label), int(d)]
+		p = aside(p, h._w(fm, words, 10) * 0.5 + 2.0, took)
 		ci.draw_polyline(PackedVector2Array([p + Vector2(0, -8), p + Vector2(7, 0), p + Vector2(0, 8), p + Vector2(-7, 0), p + Vector2(0, -8)]), col, 2.0)
-		h._t(ci, fm, "%s %dm" % [str(q.label), int(d)], p.x, p.y + 10, 10, col, "center")
+		h._t(ci, fm, words, p.x, p.y + 10, 10, col, "center")
+## a mark that would lie over another's before it, or over its words, is shown just under or just over that one, whichever is nearer
+## ((다음 버전), C-ㄷ-16: from your own landmark the ring in the middle of 6-2 is always straight before the one across the plain).
+## took: the places taken so far; half: half its words' width
+const MARK_UP := 9.0; const MARK_DOWN := 25.0
+static func aside(p: Vector2, half: float, took: Array) -> Vector2:
+	for r: Rect2 in took:
+		if absf(p.x - r.get_center().x) >= half + r.size.x * 0.5 or p.y - MARK_UP >= r.end.y or p.y + MARK_DOWN <= r.position.y: continue
+		var down := r.end.y + MARK_UP - p.y; var up := p.y + MARK_DOWN - r.position.y; p.y += down if down <= up else -up
+	took.push_back(Rect2(p.x - half, p.y - MARK_UP, half * 2.0, MARK_UP + MARK_DOWN)); return p
 
 func _cross(ci, s: Vector2, c: Vector2, rm: Realm, f: Realm.Fighter) -> void:
 	var ink := Color(str(Store.settings.get("crossColor", "ece6d8"))); var t: float = h.m.time
@@ -210,6 +221,8 @@ func _vitals(ci, s: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
 	if touch and f.me and tower_chip(s, h.m._touch_rects().pad):
 		var th := own_tower(rm, f)
 		if not th.is_empty(): chips.push_back(["포탑 %d · %d초" % [ceili(float(th.hp)), ceili(f.ult_t)], BLUE if float(th.hp) > float(th.max) * 0.35 else Hud.ALARM])
+	var mends := rm.mode.mended(f)
+	if mends > 0.0: chips.push_back(["회복의 원 +%d/초" % int(mends), Hud.VITAL])   # (6-2)
 	if f.shield > 0.5: chips.push_back(["보호막 %d" % int(f.shield), Color("e8f4ff")])
 	if f.over > 0.5: chips.push_back(["광폭화 %.0f초" % f.ult_t, GOLD])
 	if f.stacks > 0: chips.push_back(["피의 갈증 ×%d" % f.stacks, RED])

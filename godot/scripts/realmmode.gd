@@ -75,6 +75,10 @@ func prize(_f: Realm.Fighter): return null
 func focus(_f: Realm.Fighter): return null
 ## whether the legendary relics count here (6-A, the raid: they are for fighting demons, not people)
 func relics() -> bool: return false
+## whether one of the others goes for that one of the other side at all (6-2: who holds his people's row leaves alone whoever is far off)
+func minds(_f: Realm.Fighter, _e: Realm.Fighter) -> bool: return true
+## what health a second the place gives him where he stands (6-2: the ring in the middle)
+func mended(_f: Realm.Fighter) -> float: return 0.0
 ## whether one of the others should jump now (6-A: a wave of fire coming at his feet)
 func jump(_f: Realm.Fighter) -> bool: return false
 ## whether a step to there would be the end of him (6-A: over the lava): the others do not walk off into it
