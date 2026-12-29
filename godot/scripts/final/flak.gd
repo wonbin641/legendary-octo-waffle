@@ -61,13 +61,14 @@ const STREAK := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
 uniform float now; uniform float fogD = 0.001; varying vec2 vP; varying float vK; varying float vF;
+const float NEAR = 0.0030;      // half of what theirs takes up, however close by it passes (a metre before your eyes its ten centimetres were a beam across the sky; yours leave your own barrels, and are as wide as they are)
 %s
 void vertex() {
 	vec3 P = MODEL_MATRIX[3].xyz; vec3 D = MODEL_MATRIX[0].xyz; vec3 T = MODEL_MATRIX[1].xyz; vec3 S = MODEL_MATRIX[2].xyz;
 	float age = now - T.x; float on = (T.y > 0.0 && age >= 0.0 && age < T.y) ? 1.0 : 0.0; float s1 = T.z * age; float s0 = max(0.0, s1 - S.x);
 	vec3 a = (VIEW_MATRIX * vec4(P + D * s0, 1.0)).xyz; vec3 b = (VIEW_MATRIX * vec4(P + D * s1, 1.0)).xyz;
 	if (a.z > -0.1) a = b + (a - b) * clamp((b.z + 0.1) / min(b.z - a.z, -1e-4), 0.0, 1.0); vec3 c = mix(a, b, UV.y); vec2 q = b.xy / max(-b.z, 0.1) - a.xy / max(-a.z, 0.1); vec2 n = normalize(vec2(-q.y, q.x) + vec2(1e-6, 0.0));
-	float px = -c.z * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y); float w = max(S.y, 1.35 * px) * on; c.xy += n * (UV.x * 2.0 - 1.0) * w;
+	float px = -c.z * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y); float w = max(S.z > 1.5 ? min(S.y, -c.z * NEAR) : S.y, 1.35 * px) * on; c.xy += n * (UV.x * 2.0 - 1.0) * w;
 	vP = vec2(UV.x * 2.0 - 1.0, UV.y); vK = S.z; vF = exp(-pow(fogD * length(c), 2.0)); VERTEX = c;
 }
 void fragment() {
