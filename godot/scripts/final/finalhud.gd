@@ -31,8 +31,11 @@ static func _on(cam: Camera3D, p: Vector3) -> Vector2:
 	var q := cam.unproject_position(p); return q if q.is_finite() else Vector2.INF
 
 # ---------------- over the view ----------------
-## where the words by them must not lie (the night's word for where the newest come from: NightHud)
-func _clear(_H: Hud, _s: Vector2, _c: Vector2, _touch: bool) -> Array[Rect2]: return []
+## where the words by them must not lie: on the banner while it is up (and the night's word for where the newest come from: NightHud)
+func _clear(H: Hud, s: Vector2, _c: Vector2, _touch: bool) -> Array[Rect2]:
+	var r: Array[Rect2] = []; var b := H.banner_rect(s)
+	if b.has_area(): r.push_back(b)
+	return r
 func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	var m = H.m; var raid: AirRaid = m.world.airbase.raid; var seat: Flak = raid.seat; var cam: Camera3D = m.vcam if m.vcam != null else m.cam; var pl: Player = m.player; var t: float = m.time; var e := seat.you(); var room := Rect2(Vector2.ZERO, s).grow(-6.0); var fs := 11 if touch else 12; var f: Font = m.f_mono
 	var z := seat.zoom; var pop: Array = []; var said := 0

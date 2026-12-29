@@ -26226,7 +26226,18 @@ func _nscreens() -> void:
 		r.calls = [{"kind": "an2", "n": 2, "deg": deg, "dist": 3000.0, "v": 45.0, "t": 1.0, "grp": 1, "some": false}]; var rec := DrawRec.new(); rec.size = Vector2(1280, 720); H.at_gun().sight(H, rec, rec.size, rec.size * 0.5, false); var out := []
 		for w: String in ["AN-2 900", "남동쪽"]: for q: Array in rec.texts: if str(q[0]) == w: out.push_back(Rect2(rec.spots[w] as Vector2 - Vector2(0, float(q[2])), Vector2((q[1] as Font).get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, q[2]).x, float(q[2]) * 1.2))); break
 		return out
-	var beside: Array = told.call(90.0); var ahead: Array = told.call(0.0); win.size = wide; m.hud.size = big
+	var beside: Array = told.call(90.0); var ahead: Array = told.call(0.0)
+	# the banner's big letters at the start of a part, and the names of what is behind them
+	var hidden := []; var on_it := []; var shown := 0; r.calls = []; H.banner_big = "총공격"; H.banner_small = "모두 한꺼번에 옵니다"
+	for y in range(150, 345, 15):
+		there.at = s.eye() + m.cam.project_ray_normal(Vector2(650, y)) * 900.0; var rec := DrawRec.new(); rec.size = Vector2(1280, 720)
+		for a: float in [0.0, 1.0]:
+			H.banner_a = a; rec.texts.clear(); rec.spots.clear(); H.at_gun().sight(H, rec, rec.size, rec.size * 0.5, false); var said: Array = rec.texts.filter(func(q: Array) -> bool: return str(q[0]) == "AN-2 900")
+			if a == 0.0: shown += mini(1, said.size()); continue      # (words are drawn twice: their shade, and themselves)
+			if said.is_empty(): hidden.push_back(y); continue
+			var q: Array = said[0]; var at := Rect2(rec.spots["AN-2 900"] as Vector2 - Vector2(0, float(q[2])), Vector2((q[1] as Font).get_string_size("AN-2 900", HORIZONTAL_ALIGNMENT_LEFT, -1, q[2]).x, float(q[2]) * 1.2)); if at.intersects(H.banner_rect(rec.size)): on_it.push_back([y, at])
+	H.banner_a = 0.0; H.banner_big = ""; win.size = wide; m.hud.size = big
+	check(NT + "no name lies on the banner's big letters at the start of a part: it goes over them where there is room and is left out for as long as they are up where there is none (its bracket stays)", shown == 13 and on_it.is_empty() and hidden.size() > 3 and hidden.size() < 13, [shown, on_it, hidden])
 	check(NT + "the word for which way to turn and the name of a big one that stands just there do not lie on one another: the name goes up over it for as long as the word is said", beside.size() == 2 and ahead.size() == 1 and not (beside[0] as Rect2).intersects(beside[1]) and (ahead[0] as Rect2).intersects(beside[1]) and (beside[0] as Rect2).position.y < (ahead[0] as Rect2).position.y - 10.0, [beside, ahead])
 	_ab_done(m); await get_tree().process_frame; _nt_sounds(); Store.set_mode("easy"); reset_test_state()
 func c_behind(m: Node) -> Vector3: var c: Coast = m.world.airbase; var q := c.behind(c.posts[0], 4.6); q.y = c.lay(q.x, q.z) + 0.02; return q

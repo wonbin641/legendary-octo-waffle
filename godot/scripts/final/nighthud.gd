@@ -109,8 +109,8 @@ func _turn(H: Hud, s: Vector2, touch: bool) -> float:
 	var d := wrapf(float(n.calls[-1].deg) - rad_to_deg(-(m.player as Player).yaw), -180.0, 180.0); var half := rad_to_deg(atan(tan(deg_to_rad(m.cam.fov) * 0.5) * s.x / s.y)); return 0.0 if absf(d) < half * 0.8 else signf(d)
 static func _turn_at(s: Vector2, c: Vector2, side: float, touch: bool) -> Vector2: return Vector2(c.x + side * s.x * (0.20 if touch else 0.24), c.y)
 func _clear(H: Hud, s: Vector2, c: Vector2, touch: bool) -> Array[Rect2]:
-	var side := _turn(H, s, touch); if side == 0.0: return []
-	var p := _turn_at(s, c, side, touch); return [Rect2(p.x + side * 10.0 - 34.0, p.y - 12.0, 68.0, 46.0)]
+	var r := super._clear(H, s, c, touch); var side := _turn(H, s, touch); if side == 0.0: return r
+	var p := _turn_at(s, c, side, touch); r.push_back(Rect2(p.x + side * 10.0 - 34.0, p.y - 12.0, 68.0, 46.0)); return r
 
 # ---------------- the radar, the radio, the flares ----------------
 ## what has been told of: about there, as rings that close as it comes
