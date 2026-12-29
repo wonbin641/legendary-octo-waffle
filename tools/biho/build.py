@@ -213,7 +213,7 @@ def step_mesh(D):
     say('돌려 깎은 조각', len(rd))
     say('무늬를 입는 삼각형', int((area >= 0).sum()), {n: int((area == i).sum()) for n, i in skin.ID.items() if (area == i).any()})
     np.savez(D + '/mesh.npz', co=g['co'], tri=tri, piece=pc, nor=g['nor'][k].astype(np.float32), first=pose, start=start, rep=rep, flip=flip, vao=vao | tagged, uv2=np.nan_to_num(uv2).astype(np.float32), uvl=uvl, lab=lab,
-             mat=np.array([MATS.index(it['mat']) for it in items])[pc], bone=bone, smooth=np.array([float(it['p'].smooth) for it in items]), near=late[k], flat=np.array([it['tag'] == 'flat' for it in items]), w=np.array([weight(it) for it in items]),
+             mat=np.array([MATS.index(it['mat']) for it in items])[pc], bone=bone, smooth=np.array([float(it['p'].smooth) for it in items]), near=late[k], flat=np.array([it['tag'] == 'flat' for it in items]), rod=np.array([it['tag'] == 'rod' for it in items]), w=np.array([weight(it) for it in items]),
              full=g['tri'], fullpiece=g['piece'], own=isown, area=area, rd=np.array(rd), rs=np.array(rs))
 
 
@@ -637,7 +637,9 @@ def step_pack(D):
     casts = []
     for e, small in SHADE:
         keep = ~m['flat'][piece] & (size[piece] > small)
-        sh = tool.slim(tri[keep].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], e)
+        thin = lambda k_, e_: tool.slim(tri[k_].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], e_)
+        rod = m['rod'][piece]                                          # (거울의 가는 대: 함께 줄이면 사라져 거울의 그림자만 땅에 떠 보임)
+        sh = np.concatenate([thin(keep & ~rod, e), thin(keep & rod, 0.004)]) if not casts else thin(keep, e)
         sa, si = np.unique(sh, return_inverse=True)
         vb = np.repeat(np.arange(len(m['start']) - 1), np.diff(m['start']))[sa]
         bc, bt = belts()
