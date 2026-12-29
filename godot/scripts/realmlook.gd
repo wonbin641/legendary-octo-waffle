@@ -687,7 +687,7 @@ func _calm(id: int) -> void:
 
 ## an elf's own, ready: a dashed line about the place his crosshair would call it down on; plainer once one of theirs is in it
 func _preview(dt: float) -> void:
-	var f := rm.me; var on := f != null and f.alive and f.race == "elf" and f.gauge >= float(Races.GAUGE.max) and f.ult_t <= 0.0 and not rm.mode.held(f)
+	var f := rm.me; var on := f != null and f.alive and f.race == "elf" and f.gauge >= Races.full(f.race) and f.ult_t <= 0.0 and not rm.mode.held(f)
 	if on and (_aim == null or not is_instance_valid(_aim)): _aim = _area("aim", false, float(Races.ULT.elf.r), 14.0)
 	if _aim == null or not is_instance_valid(_aim): return
 	if not on:
@@ -969,7 +969,7 @@ func fell(v: Realm.Fighter, _by, _o: Dictionary) -> void:
 			fx.chunks(c, 10, 0.16, "metal"); fx.puff(c + Vector3(0, 0.3, 0), 10, 0.95, 0.8)
 		"orc":   # a burst of red; only the sword is left, stuck in the ground
 			for i in 30: fx.glow(c, Vector3(randf_range(-1, 1), randf_range(-0.2, 1.2), randf_range(-1, 1)).normalized() * randf_range(2.0, 6.0), randf_range(0.5, 0.9), 0.4, 0.08, Color(0.8, 0.08, 0.08, 0.8), 1.0, 3.0)
-			if rm.en != null:   # (your own, in the wood where the next of your four steps in: a step before you and to the left, not through your eyes nor over the crosshair)
+			if rm.en != null:   # (your own, where a coin gets you up again, 6-B: a step before you and to the left, not through your eyes nor over the crosshair)
 				var ahead := Vector3(-sin(v.yaw), 0.0, -cos(v.yaw)) * 1.8 + Vector3(-cos(v.yaw), 0.0, sin(v.yaw)) * 0.9 if v.me else Vector3.ZERO
 				var s := Node3D.new(); _root().add_child(s); s.position = v.pos + ahead + Vector3(0, 0.25, 0); s.rotation = Vector3(0.18, randf() * TAU, 0.1)
 				var sm := MeshInstance3D.new(); sm.mesh = RaceArt.built("orc_sword_left", func(k: ArtKit) -> void: RaceArt.sword_left(k)); sm.material_override = RaceArt.body_mat(); s.add_child(sm)

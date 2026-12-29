@@ -190,12 +190,12 @@ func _stage_row() -> void:
 		var i := RaidLoot.DIFF_ORDER.find(q); var open := RaidLoot.diff_open(q); var b := ui.btn(str(RaidLoot.DIFF[q].name) + ("" if open else " · %s 승리 후" % str(RaidLoot.DIFF[RaidLoot.DIFF_ORDER[i - 1]].name)), "small", func() -> void: Coop.pick_raid(q); render())
 		ui._seg_look(b, q == k); b.disabled = not open; b.custom_minimum_size.x = 64.0; b.set_meta("k", "raid_" + q); f.add_child(b)
 
-## stage 6: whose people we all are there (1.115.0: the host's, one game being one people's), and how many warriors each of us has
+## stage 6: whose people we all are there (1.115.0: the host's, one game being one people's), and what health each of us has for the one life
 static func _people_line(st: int, r: String) -> String:
 	if not Races.ORDER.has(r): return "종족은 방장이 출동할 때 고릅니다 · 모두 그 종족으로 싸웁니다"
 	if st == Store.ST_ROAD: return "모두 방장의 종족인 %s 싸웁니다 · 다른 세 종족의 동료도 함께 갑니다" % Races.josa(str(Races.R[r].name), "으로")
 	if st == Store.ST_PLAIN: return "모두 방장의 종족인 %s 싸웁니다 · 우리 건물이 서 있는 동안은 쓰러져도 %d초 뒤 다시 일어납니다" % [Races.josa(str(Races.R[r].name), "으로"), int(ModePlain.BACK)]
-	return "모두 방장의 종족인 %s 싸웁니다 · 저마다 전사 %d명" % [Races.josa(str(Races.R[r].name), "으로"), ModeLone.men_of(r, st == Store.ST_ALTAR)]
+	return "모두 방장의 종족인 %s 싸웁니다 · 저마다 체력 %s · %s" % [Races.josa(str(Races.R[r].name), "으로"), ModeLone._n(ModeLone.HP[r]), ModeLone.fall_line(st == Store.ST_ALTAR)]
 
 ## 6-A: how hard it is set, and the comebacks we have between us
 static func raid_line(k: String, n: int) -> String:

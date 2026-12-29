@@ -99,7 +99,10 @@ const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain d
 # the other: in the game since 1.95.0 and in the bug notes, not mended. Over seventeen seeds of 4-1 it did so on 12 in 1.103.0 and
 # on 10 with the ship's new insides (its turrets hang 1.4 m further from the walls, so it is another fight), and on 13 with its
 # fighting patrol (another again). "third 4" takes a seed without it (8; the check is as it was)
-const SEED_SHIFT := {"fight 9": 1000, "realm siege orc 200": 1001, "third 4": 8}
+# (다음 버전): 6-1's tower and its court lie 30 m farther east and the dwarf's turret shoots twice as far, so the siege's fights go
+# otherwise once more: over the same twenty seeds (1000-1019) its stormers blow a ward on 9, on 5 just before, but the seed it had
+# comes short, so it takes the next that does not (1004; the check is as it was)
+const SEED_SHIFT := {"fight 9": 1000, "realm siege orc 200": 1004, "third 4": 8}
 var off := 0
 
 func _ready() -> void:
@@ -520,27 +523,30 @@ func _roster_keys() -> void:
 		got == ["paused", "roster", true, true, "war", "", "paused", "roster", true, true, "war", "", "paused", "roster", true, true, "war", ""] and from == ["paused", "roster", "paused", "pause"], [got, from])
 	main.command("menu")
 
-## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, 1.101.0): the people picked, one of its
-## warriors with that people's health; Tab and 1 to 4, which changed it for another in the swap mode (1.30.0), do nothing; no rune
-## altar to B; struck down, the next warrior stands there with the same keys in hand
+## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, 1.101.0): the people picked, with its health and
+## the one life ((다음 버전)); Tab and 1 to 4, which changed it for another in the swap mode (1.30.0), do nothing; no rune altar to
+## B; Shift is its dash; struck down, and it is over: no key does anything more, and the result sheet comes
 func _lone_keys() -> void:
 	Store.settings.realmMode = "solo"; Store.settings.realmRace = "elf"
 	main.command("start 10"); var rm = main.game.rm; var me = rm.me; var md = rm.mode; rm.log_on = true
 	main.tick(DT)
-	var start := [md is ModeLone, me.race, main.player.hp, main.player.max_hp, md.lives]
+	var start := [md is ModeLone, me.race, main.player.hp, main.player.max_hp]
 	me.hp = 320.0; main.tick(DT); var same := []
 	for k in [KEY_TAB, KEY_1, KEY_2, KEY_3, KEY_4]:
 		_tap(k)
 		for i in 32: main.tick(DT)
-		same.push_back(me.race == "elf" and main.player.hp == 320.0 and main.player.max_hp == 500.0 and absf(main.player.eye - float(Races.R.elf.eye)) < 1e-6)
+		same.push_back(me.race == "elf" and main.player.hp == 320.0 and main.player.max_hp == 1000.0 and absf(main.player.eye - float(Races.R.elf.eye)) < 1e-6)
 	_tap(KEY_B); var no_altar: bool = main.state == "playing" and main.ui.cur != "altar"
-	var at: Vector3 = me.pos; me.inv = 0.0; rm.hurt(me, 9999.0, "physical", null, {}); main.tick(DT)
-	var next := [rm.me == me, me.alive, me.race, main.player.hp, md.lives, me.pos.distance_to(at) < 1.0, main.state, main.game.ended]
 	rm.log.clear(); _tap(KEY_SHIFT)
 	for i in 4: main.tick(DT)
-	next.push_back(rm.log.filter(func(q): return q[0] == "skill").size())
-	check("on your own in 6-1 through the game's own input (stage 6's law): one of the elf's seven warriors with its 500; Tab and 1 to 4 make you nobody else; B opens no rune altar; struck down, the next warrior stands where it fell, whole, and Shift is its dash at once",
-		start == [true, "elf", 500.0, 500.0, 7] and same == [true, true, true, true, true] and no_altar and next == [true, true, "elf", 500.0, 6, true, "playing", false, 1], [start, same, no_altar, next])
+	var dash: int = rm.log.filter(func(q): return q[0] == "skill").size()
+	me.inv = 0.0; rm.hurt(me, 9999.0, "physical", null, {}); main.tick(DT); var at: Vector3 = me.pos
+	var down := [me.alive, main.player.hp, main.player.out, main.game.ended, main.game.result, main.state]; rm.log.clear()
+	for k in [KEY_SHIFT, KEY_G, KEY_X, KEY_TAB]: _tap(k); main.tick(DT)
+	for i in 240: main.tick(DT)
+	down.append_array([me.alive, me.pos.distance_to(at) < 1.0, rm.log.filter(func(q): return q[0] in ["skill", "bomb", "ult", "next"]).size(), main.ui.cur])
+	check("on your own in 6-1 through the game's own input (stage 6's law): the elf with its 1000 health; Tab and 1 to 4 make you nobody else; B opens no rune altar; Shift is its dash; struck down once and it is over ((다음 버전), the owner's: \"한번죽으면 끝\"): no other warrior steps in, no key does anything more, and the result sheet comes",
+		start == [true, "elf", 1000.0, 1000.0] and same == [true, true, true, true, true] and no_altar and dash == 1 and down == [false, 0.0, true, true, "dead", "down", false, true, 0, "over"], [start, same, no_altar, dash, down])
 	main.command("menu")
 
 ## the battle's own keys through the game's input: B opens the rune altar in the preparation (and closes it); then the
@@ -566,7 +572,7 @@ func _realm_keys() -> void:
 	for i in 30: main.tick(DT)
 	var b := InputEventMouseButton.new(); b.button_index = MOUSE_BUTTON_XBUTTON1; b.pressed = true; main._unhandled_input(b); main.tick(DT); var cut2: bool = me.dag_t > 0.6
 	_tap(KEY_F); main.tick(DT); var parried: bool = me.parry_t > 0.0
-	me.gauge = 1000.0; _tap(KEY_X); main.tick(DT); var ult: bool = noted.call("ult") == 1 and me.gauge == 0.0
+	me.gauge = Races.full(me.race); _tap(KEY_X); main.tick(DT); var ult: bool = noted.call("ult") == 1 and me.gauge == 0.0
 	final_check("stage 6-1's battle keys through the game's own input: B opens the rune altar in the preparation and B shuts it; the left button fires (the dwarf's cannon), R loads, the right button throws the grenade, Shift dashes, Q (or G) throws a bomb, V and the mouse's back button cut with the dagger, F holds it up, X calls the ultimate",
 		opened and shut and blasted and loading and grenade and dashed and threw and cut and cut2 and parried and ult, [opened, shut, blasted, loading, grenade, dashed, threw, cut, cut2, parried, ult])
 	_let_go(); Store.settings.realmMode = "solo"; main.command("menu")

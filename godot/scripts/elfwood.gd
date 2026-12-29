@@ -1,16 +1,22 @@
 class_name ElfWood
 extends RefCounted
-## Stage 6-1, the elves' place: the Silverwood border and the Archmage's spiral tower. Seven times as long as it is wide,
-## walked from its west end (the wood's edge) to its east end (the tower), with three ways up and down along it: the silver
-## stream under the ground, the root paths on it, the bridges between the boughs above.
-##   0-2  the Silverwood border   where you start; great roots as trenches; the wind path's circles (faster on your feet)
-##   2-4  the Moonwell glade      open ground, a white marble pavilion over a pond that mends you (and hides you in mist)
-##   4-6  the Resonance ravine    the crystal bridge between two gatehouses, the stream below, the tree bridges above
-##   6-7  the spiral tower        its court, the stair round its outside, the library, the observatory under the dome
+## Stage 6-1, the elves' place: the Silverwood border and the Archmage's spiral tower. Nearly eight times as long as it is
+## wide (338 m by 44; 308 until (다음 버전)), walked from its west end (the wood's edge) to its east end (the tower), with three
+## ways up and down along it: the silver stream under the ground, the root paths on it, the bridges between the boughs above.
+##   the Silverwood border   where you start; great roots as trenches; the wind path's circles (faster on your feet)
+##   the Moonwell glade      open ground, a white marble pavilion over a pond that mends you (and hides you in mist)
+##   the Resonance ravine    the crystal bridge between two gatehouses, the stream below, the tree bridges above
+##   the crags               past the ravine: rock on the north side of the way, a hill of terraces on the south side
+##   the spiral tower        its court, the stair round its outside, the library, the observatory under the dome
 ## Godot has no slopes or round walls here: all of it is boxes to walk on (the round things are drawn round over them).
 
-const HALF := 158.0
-const X0 := -154.0; const X1 := 154.0; const WZ := 22.0
+## where the crags end and the tower's court begins. The crags are 60 m of the way ((다음 버전), C-ㄷ-15, the owner's: this part of
+## the map "twice as long sideways, its height as it is"): what stands on them lies twice as far from the ravine as it did in
+## the 30 m they were (x' = PIT_X1 + 2 (x - PIT_X1)), as wide across as before; the tower and its court, as they were, lie 30 m
+## farther east, and the team battles' places in the court and before its gate with them (ModeSiege, RealmAI)
+const COURT := 142.0
+const HALF := COURT + 46.0
+const X0 := -154.0; const X1 := COURT + 42.0; const WZ := 22.0
 const START_Y := 3.0                                             # the terrace you start on
 const WIND := [-131.0, -96.0, 10.0]                              # the wind path: from x, to x, half its width
 const WELL := Vector3(-22.0, 0.5, 0.0); const WELL_R := 3.0      # the moonwell's pond (its water's height)
@@ -21,10 +27,10 @@ const MIST_R := 6.2; const MIST_FOG := Vector3(0.72, 0.82, 0.84); const MIST_DEN
 const PIT_X0 := 52.0; const PIT_X1 := 82.0; const PIT_Y := -6.0  # the ravine
 const TOP := 8.0                                                 # the decks up in the boughs
 const DK := 3.2                                                  # half a deck's width
-const TC := Vector2(134.0, 0.0)                                  # the tower's middle
+const TC := Vector2(COURT + 22.0, 0.0)                           # the tower's middle
 const T_CORE := 8.0; const T_STAIR := 12.0; const T_DECK := 14.0; const T_F2 := 10.0; const T_F3 := 20.0
 const STEPS := 60                                                # a flight's steps, once round
-const AMP := Vector3(119.0, 0.0, 0.0); const AMP_R := 3.0        # the amplifying circle at the stair's foot
+const AMP := Vector3(COURT + 7.0, 0.0, 0.0); const AMP_R := 3.0  # the amplifying circle at the stair's foot
 
 const C_BARK := Color("b4bfbc"); const C_BARK2 := Color("939f9c"); const C_ROOT := Color("a3aeaa")
 const C_MOSS := Color("3a5f43"); const C_MOSS2 := Color("46704f"); const C_PATH := Color("8e968b"); const C_LEAF := Color("1d4741"); const C_LEAF2 := Color("2b6257")
@@ -59,7 +65,8 @@ var well_t := 0.0; var mist := 0.0; var mist_n: MeshInstance3D = null; var wind_
 var _told := {}; var _shots := 0; var _fired := 9.0; var _ob_t := 0.0; var _well_snd := 0.0
 
 # ---------------- building helpers ----------------
-func _k(x: float) -> MeshKit: return kits[clampi(int((x - X0) / 77.0), 0, 3)]
+const KITS := 5                                                  # the stretches of the map with a mesh of their own, 77 m each
+func _k(x: float) -> MeshKit: return kits[clampi(int((x - X0) / 77.0), 0, KITS - 1)]
 
 ## a box to see and to stand on or against (given by its corners)
 func block(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, col: Color, kind := "concrete") -> Phys.Box:
@@ -145,7 +152,7 @@ func build(w: World, group: Node3D) -> void:
 	world = w; G = group
 	Phys.set_world_size(HALF); Phys.set_nav(int(HALF * 2.0) + 4, 1.0)
 	Phys.PIT = {"x0": PIT_X0, "x1": PIT_X1, "z0": -WZ - 6.0, "z1": WZ + 6.0, "y": PIT_Y}
-	for i in 4: kits.push_back(MeshKit.new())
+	for i in KITS: kits.push_back(MeshKit.new())
 	_mat_lit = StandardMaterial3D.new(); _mat_lit.vertex_color_use_as_albedo = true; _mat_lit.roughness = 0.9
 	_ground(); _meadow(); _edges(); _border(); _glade(); _ravine(); _crag(); _tower()
 	_dress(); _posts()
@@ -163,7 +170,7 @@ func _meshes() -> void:
 
 ## the ground: moss either side of the ravine, the ravine's own floor, a pale path down the middle
 func _ground() -> void:
-	for seg: Array in [[X0, -66.0, C_MOSS], [-66.0, 22.0, C_MOSS2], [22.0, PIT_X0, C_MOSS], [PIT_X1, 112.0, C_ROCK2.lerp(C_MOSS, 0.5)], [112.0, X1, C_STONE2]]:
+	for seg: Array in [[X0, -66.0, C_MOSS], [-66.0, 22.0, C_MOSS2], [22.0, PIT_X0, C_MOSS], [PIT_X1, COURT, C_ROCK2.lerp(C_MOSS, 0.5)], [COURT, X1, C_STONE2]]:
 		slab(seg[0], -0.6, -WZ - 6.0, seg[1], 0.0, WZ + 6.0, seg[2])
 	# (1.106.0: the short grass of 최고, Lawn: on the moss west of the ravine)
 	lawn = Lawn.Plot.new(X0, -WZ - 6.0, PIT_X0, WZ + 6.0, C_MOSS); lawn.tall = 0.24; lawn.level = 0.028; lawn.straw = Color(Color("6fae8a"), 0.5); world.plot = lawn
@@ -177,7 +184,7 @@ func _ground() -> void:
 	for i in pts.size() - 1:
 		var a := Vector3(pts[i][0], 0.03, pts[i][1]); var b := Vector3(pts[i + 1][0], 0.03, pts[i + 1][1])
 		_k((a.x + b.x) * 0.5).strip(a, b, 3.2, C_PATH); lawn.strip(Vector2(a.x, a.z), Vector2(b.x, b.z), 3.3, C_PATH)
-	_k(96.0).strip(Vector3(PIT_X1, 0.03, 0), Vector3(113.0, 0.03, 0), 3.6, C_PATH)
+	_k(PIT_X1 + 14.0).strip(Vector3(PIT_X1, 0.03, 0), Vector3(COURT + 1.0, 0.03, 0), 3.6, C_PATH)
 
 ## what grows on the ground west of the ravine: moss in lighter and darker patches (off the path and the pavilion's floor),
 ## and star flowers, small lights low in the grass, in drifts
@@ -199,25 +206,25 @@ func _edges() -> void:
 	wall(X0 - 4.0, PIT_Y - 2.0, -WZ - 4.0, X0, 60.0, WZ + 4.0); wall(X1, PIT_Y - 2.0, -WZ - 4.0, X1 + 4.0, 60.0, WZ + 4.0)
 	for side: float in [-1.0, 1.0]:
 		var x := X0 + 6.0; var i := 0
-		while x < 112.0:
+		while x < COURT:
 			var pit := x > PIT_X0 - 2.0 and x < PIT_X1 + 2.0
 			var z := side * (WZ + 2.6 + (i % 3) * 1.3); var r := 1.7 + (i % 4) * 0.35
 			_k(x).cyl(x, PIT_Y if pit else 0.0, z, r * 1.5, r * 0.8, 40.0 + (6.0 if pit else 0.0), C_BARK2 if i % 2 == 0 else C_BARK, 8, false)
 			x += 8.5 + (i % 3) * 1.7; i += 1
 		# the dark of the wood behind them, and its roof of leaves
-		slab(X0 - 4.0, PIT_Y, side * (WZ + 5.5) - 0.5, 112.0, 26.0, side * (WZ + 5.5) + 0.5, C_LEAF.darkened(0.45))
+		slab(X0 - 4.0, PIT_Y, side * (WZ + 5.5) - 0.5, COURT, 26.0, side * (WZ + 5.5) + 0.5, C_LEAF.darkened(0.45))
 		var tx := X0 - 2.0; var ti := 0   # (trunks farther in, seen dimly: the wood goes on)
-		while tx < 112.0:
+		while tx < COURT:
 			var tw := 0.5 + (ti % 4) * 0.28; var tz := side * (WZ + 4.95); var tc := C_BARK2.darkened(0.55 + (ti % 3) * 0.09)
 			_k(tx).quad(Vector3(tx - tw, PIT_Y, tz), Vector3(tx + tw, PIT_Y, tz), Vector3(tx + tw * 0.8, 26.0, tz), Vector3(tx - tw * 0.8, 26.0, tz), tc, Vector3(0, 0, -side))
 			tx += 2.3 + (ti % 5) * 0.9; ti += 1
 		var cx := X0 + 10.0; var j := 0
-		while cx < 108.0:
+		while cx < COURT - 4.0:
 			_k(cx).dome(cx, 20.0 + (j % 3) * 2.5, side * (WZ - 1.0 + (j % 2) * 3.0), 9.0 + (j % 3) * 2.0, C_LEAF if j % 2 == 0 else C_LEAF2, 8, 3, 0.5, false, C_LEAF2.darkened(0.1))
 			_k(cx).disc(cx, 20.0 + (j % 3) * 2.5, side * (WZ - 1.0 + (j % 2) * 3.0), 9.0 + (j % 3) * 2.0, C_LEAF.darkened(0.4), 8, 0.0, 0.0, TAU, false)
 			cx += 13.0; j += 1
 		# rock round the tower's court
-		slab(112.0, 0.0, side * (WZ + 0.2), X1 + 4.0, 22.0, side * (WZ + 6.0), C_ROCK2)
+		slab(COURT, 0.0, side * (WZ + 0.2), X1 + 4.0, 22.0, side * (WZ + 6.0), C_ROCK2)
 	slab(X0 - 4.0, 0.0, -WZ - 6.0, X0, 30.0, WZ + 6.0, C_ROCK2); slab(X1, 0.0, -WZ - 6.0, X1 + 4.0, 34.0, WZ + 6.0, C_ROCK2)
 
 ## 0-2, the Silverwood border: the terrace you start on, the wind path, the great roots
@@ -367,28 +374,32 @@ func _ravine() -> void:
 	for q: Array in [[60.0, 2.0], [70.0, -11.0], [75.5, 14.0], [56.0, 16.5]]: block(q[0] - 0.9, PIT_Y, q[1] - 0.8, q[0] + 0.9, PIT_Y + 0.9, q[1] + 0.8, C_ROCK2)
 
 ## the crags past the ravine: rock closing in on the way from both sides, the hill of terraces on the south side with the
-## round stone on top and the plank bridge from it to the tower's library
+## round stone on top and the plank bridge from it to the tower's library ((다음 버전): twice as long, see COURT)
 func _crag() -> void:
 	# the north rocks: you can walk their tops from the last deck round to the tower's court
-	block(90.0, 0.0, -WZ, 98.0, 7.0, -9.0, C_ROCK); block(98.0, 0.0, -WZ, 106.0, 9.0, -10.0, C_ROCK2); block(106.0, 0.0, -WZ, 112.5, 6.0, -11.0, C_ROCK)
-	stairs_x(95.2, 7.0, 98.0, 9.0, -WZ, -13.0, C_ROCK2, 7.0)   # the steps up between the two tops
-	stairs_x(86.0 + DK, TOP, 86.0 + DK + 1.2, 7.0, -14.0, -12.0, C_WOOD, null, "wood")   # from the last deck down onto the rock
-	for q: Array in [[93.0, -11.5, 2.6, 2.2], [102.0, -13.0, 3.4, 2.0], [109.0, -14.0, 2.8, 1.8]]: _k(q[0]).dome(q[0], 6.0, q[1], q[2], C_ROCK2, 6, 2, q[3], false, C_ROCK)
+	block(98.0, 0.0, -WZ, 114.0, 7.0, -9.0, C_ROCK); block(114.0, 0.0, -WZ, 130.0, 9.0, -10.0, C_ROCK2); block(130.0, 0.0, -WZ, COURT + 0.5, 6.0, -11.0, C_ROCK)
+	stairs_x(108.4, 7.0, 114.0, 9.0, -WZ, -13.0, C_ROCK2, 7.0)   # the steps up between the two tops
+	# from the last deck over to the rock: a rope bridge, and the plank steps down off it
+	rope_bridge(86.0, -13.0, 96.8 + DK, -13.0); stairs_x(96.8, TOP, 98.0, 7.0, -14.0, -12.0, C_WOOD, null, "wood")
+	for q: Array in [[104.4, -11.6, 2.6, 2.2], [111.0, -11.0, 1.9, 1.9], [117.6, -12.2, 2.2, 1.6], [126.4, -13.0, 3.4, 2.0], [136.0, -14.0, 2.8, 1.8]]: _k(q[0]).dome(q[0], 6.0, q[1], q[2], C_ROCK2, 6, 2, q[3], false, C_ROCK)
 	# the hill of terraces
-	block(88.0, 0.0, 7.0, 106.0, 3.3, WZ, C_ROCK); block(93.0, 3.3, 10.0, 106.0, 6.6, WZ, C_ROCK2); block(98.0, 6.6, 9.0, 106.0, T_F2, WZ, C_ROCK)
-	# (each stair starts a step and a half in from the edge below it, so there is somewhere to stand at its foot)
-	stairs_x(83.6, 0.0, 88.0, 3.3, 8.0, 11.0, C_STONE2, 0.0); stairs_x(89.4, 3.3, 93.0, 6.6, 12.0, 14.6, C_STONE2, 3.3); stairs_x(94.4, 6.6, 98.0, T_F2, 15.6, 18.2, C_STONE2, 6.6)
-	var k := _k(100.0)
-	k.cyl(102.0, T_F2, 16.5, 3.6, 3.6, 0.22, C_STONE, 16); k.cyl(102.0, T_F2 + 0.22, 16.5, 2.8, 2.8, 0.2, C_MARBLE2, 16)
-	wall(99.6, T_F2, 14.1, 104.4, T_F2 + 0.22, 18.9); wall(100.2, T_F2, 14.7, 103.8, T_F2 + 0.42, 18.3)
-	for i in 5: glow.strip(Vector3(102.0 + cos(i * TAU / 5.0) * 2.2, T_F2 + 0.44, 16.5 + sin(i * TAU / 5.0) * 2.2), Vector3(102.0 + cos((i + 2) * TAU / 5.0) * 2.2, T_F2 + 0.44, 16.5 + sin((i + 2) * TAU / 5.0) * 2.2), 0.1, C_RUNE)
+	block(94.0, 0.0, 7.0, 130.0, 3.3, WZ, C_ROCK); block(104.0, 3.3, 10.0, 130.0, 6.6, WZ, C_ROCK2); block(114.0, 6.6, 9.0, 130.0, T_F2, WZ, C_ROCK)
+	# (each stair starts well in from the edge below it, so there is somewhere to stand at its foot)
+	stairs_x(88.0, 0.0, 94.0, 3.3, 8.0, 11.0, C_STONE2, 0.0); stairs_x(96.8, 3.3, 104.0, 6.6, 12.0, 14.6, C_STONE2, 3.3); stairs_x(106.8, 6.6, 114.0, T_F2, 15.6, 18.2, C_STONE2, 6.6)
+	# rocks fallen beside the way, to shelter behind: as many as the longer way asks for
+	for q: Array in [[93.5, -4.8, 1.5], [106.2, -6.3, 1.05], [112.5, 4.3, 1.5], [118.0, 5.2, 1.05], [132.0, 4.4, 1.5], [135.0, -5.2, 1.05]]:
+		block(q[0] - 1.0, 0.0, q[1] - 0.9, q[0] + 1.0, q[2], q[1] + 0.9, C_ROCK2); block(q[0] + 1.0, 0.0, q[1] - 0.7, q[0] + 1.7, float(q[2]) * 0.55, q[1] + 0.5, C_ROCK)
+	var k := _k(122.0)
+	k.cyl(122.0, T_F2, 16.5, 3.6, 3.6, 0.22, C_STONE, 16); k.cyl(122.0, T_F2 + 0.22, 16.5, 2.8, 2.8, 0.2, C_MARBLE2, 16)
+	wall(119.6, T_F2, 14.1, 124.4, T_F2 + 0.22, 18.9); wall(120.2, T_F2, 14.7, 123.8, T_F2 + 0.42, 18.3)
+	for i in 5: glow.strip(Vector3(122.0 + cos(i * TAU / 5.0) * 2.2, T_F2 + 0.44, 16.5 + sin(i * TAU / 5.0) * 2.2), Vector3(122.0 + cos((i + 2) * TAU / 5.0) * 2.2, T_F2 + 0.44, 16.5 + sin((i + 2) * TAU / 5.0) * 2.2), 0.1, C_RUNE)
 	# the plank bridge to the library
-	var bx1 := TC.x - sqrt(T_DECK * T_DECK - 10.75 * 10.75) + 0.4
-	block(106.0, T_F2 - 0.3, 9.5, bx1, T_F2, 12.0, C_WOOD, "wood")
+	var bx0 := 130.0; var bx1 := TC.x - sqrt(T_DECK * T_DECK - 10.75 * 10.75) + 0.4
+	block(bx0, T_F2 - 0.3, 9.5, bx1, T_F2, 12.0, C_WOOD, "wood")
 	for s: float in [9.5, 12.0]:
-		k.beam(Vector3(106.0, T_F2 + 1.0, s), Vector3(bx1, T_F2 + 1.0, s), 0.07, C_WOOD2)
-		for i in 9: var q := Vector3(lerpf(106.0, bx1, i / 8.0), T_F2 + 1.0, s); k.beam(q, q - Vector3(0, 1.0, 0), 0.05, C_WOOD2)
-	for px: float in [110.5, 117.0]: slab(px - 0.25, 0.0, 9.6, px + 0.25, T_F2 - 0.3, 10.1, C_WOOD2); slab(px - 0.25, 0.0, 11.4, px + 0.25, T_F2 - 0.3, 11.9, C_WOOD2)
+		k.beam(Vector3(bx0, T_F2 + 1.0, s), Vector3(bx1, T_F2 + 1.0, s), 0.07, C_WOOD2)
+		for i in 12: var q := Vector3(lerpf(bx0, bx1, i / 11.0), T_F2 + 1.0, s); k.beam(q, q - Vector3(0, 1.0, 0), 0.05, C_WOOD2)
+	for px: float in [135.6, 141.2, 147.0]: slab(px - 0.25, 0.0, 9.6, px + 0.25, T_F2 - 0.3, 10.1, C_WOOD2); slab(px - 0.25, 0.0, 11.4, px + 0.25, T_F2 - 0.3, 11.9, C_WOOD2)
 
 ## the tower core's solid boxes, each (half its width along x, half along z) about the tower's middle: their corners on a ring
 ## CORE_R round, from CORE_N of them, so that every inner corner where two meet lies outside the core's wall (T_CORE)
@@ -400,7 +411,7 @@ static func core_boxes() -> Array[Vector2]:
 	return out
 ## inside the tower's core, below its top: nothing ever is, with core_boxes; should anything put you there all the same, update
 ## puts you out at OUT_OF_CORE, the court by the stair's foot
-const OUT_OF_CORE := Vector3(119.5, 0.0, -4.0)
+const OUT_OF_CORE := Vector3(COURT + 7.5, 0.0, -4.0)
 static func in_core(q: Vector3) -> bool: return Vector2(q.x - TC.x, q.z - TC.y).length() < T_CORE and q.y < T_F3 - 0.05 and q.y > -1.0
 
 ## 6-7, the spiral tower: its court and colonnade, the stair that winds round its outside (twice), the library on the
@@ -573,17 +584,17 @@ func rack(x: float, z: float, y := 0.0) -> void:
 
 func _dress() -> void:
 	# obelisks at the corners where someone could lie in wait
-	for o: Array in [[-106.0, 9.5], [-84.0, -14.5], [-62.0, 14.0], [-10.0, -15.0], [36.0, -6.0], [85.5, 5.0, 0.0], [110.0, -6.5]]: obelisk(o[0], o[1])
+	for o: Array in [[-106.0, 9.5], [-84.0, -14.5], [-62.0, 14.0], [-10.0, -15.0], [36.0, -6.0], [92.6, 6.2], [COURT - 2.0, -6.5]]: obelisk(o[0], o[1])
 	obelisk(60.0, 9.0, PIT_Y)
 	# veil ferns
-	for f: Array in [[-118.0, -15.0, 3.2], [-88.0, 16.5, 2.8], [-64.0, -5.0, 3.0], [-52.0, 17.0, 3.2], [-28.0, 16.0, 2.6], [18.0, -8.0, 3.0], [38.0, 15.0, 3.0], [100.0, 0.5, 2.6]]: fern(f[0], f[1], f[2])
+	for f: Array in [[-118.0, -15.0, 3.2], [-88.0, 16.5, 2.8], [-64.0, -5.0, 3.0], [-52.0, 17.0, 3.2], [-28.0, 16.0, 2.6], [18.0, -8.0, 3.0], [38.0, 15.0, 3.0], [118.0, 0.5, 2.6]]: fern(f[0], f[1], f[2])
 	fern(74.0, -8.0, 2.8, PIT_Y); fern(57.0, 19.0, 2.4, PIT_Y)
 	# the lanterns, hung from the boughs along the way
 	for l: Array in [[-124.0, 6.0, -8.0], [-110.0, 6.5, 8.0], [-97.0, 6.0, -8.5], [-89.0, 6.5, 7.0], [-78.0, 6.0, -4.0], [-70.0, 6.5, 9.0], [-56.0, 7.0, -13.0], [-40.0, 7.0, 14.0], [-8.0, 7.0, 14.0], [2.0, 7.0, -13.0],
-			[20.0, 13.0, -13.0], [20.0, 13.0, 13.0], [39.0, 13.0, -13.0], [39.0, 13.0, 13.0], [57.5, 13.0, -13.0], [76.5, 13.0, -13.0], [94.0, 12.0, 2.0], [108.0, 8.0, 1.0]]:
+			[20.0, 13.0, -13.0], [20.0, 13.0, 13.0], [39.0, 13.0, -13.0], [39.0, 13.0, 13.0], [57.5, 13.0, -13.0], [76.5, 13.0, -13.0], [93.0, 13.0, -13.0], [106.0, 12.0, 2.0], [120.0, 11.0, -3.0], [134.0, 8.0, 1.0]]:
 		lantern(l[0], l[1], l[2], 2.2 if l[1] < 10.0 else 3.4)
 	# puffballs: at the roots under the bridges of the boughs, and down in the ravine
-	puffball(21.0, -10.4); puffball(39.0, 10.4); puffball(-71.0, 17.5); puffball(60.5, -10.4, PIT_Y); puffball(92.5, -7.6)
+	puffball(21.0, -10.4); puffball(39.0, 10.4); puffball(-71.0, 17.5); puffball(60.5, -10.4, PIT_Y); puffball(103.0, -7.6)
 	# the portals: from the stream up to the deck over it; from the court's bastion up to the library
 	portal(Vector3(64.0, PIT_Y, 8.5), Vector3(67.0 - 2.4, TOP, -13.0 + 2.4), C_VIOLET)
 	portal(Vector3(TC.x + cos(deg_to_rad(135.0)) * 19.0, 0.5, TC.y + sin(deg_to_rad(135.0)) * 19.0), Vector3(TC.x + cos(deg_to_rad(45.0)) * 12.2, T_F2, TC.y + sin(deg_to_rad(45.0)) * 12.2), Color("c9a8ff"))
@@ -592,8 +603,8 @@ func _dress() -> void:
 	for i in 4: var a := i * TAU / 4.0 + 0.4; glow.strip(Vector3(AMP.x + cos(a) * 0.6, 0.07, AMP.z + sin(a) * 0.6), Vector3(AMP.x + cos(a) * (AMP_R - 0.4), 0.07, AMP.z + sin(a) * (AMP_R - 0.4)), 0.14, C_GOLD)
 	world.lamps.push_back({"x": AMP.x, "y": 3.2, "z": AMP.z})
 	# banners along the way, racks by the decks and the gates
-	for b: Array in [[-127.0, -5.0], [-100.0, 6.0], [-66.0, -8.0], [-46.0, -15.0], [0.0, 9.0], [24.0, 6.0], [45.5, -8.5], [87.5, -8.0], [111.0, 5.5]]: banner(b[0], b[1])
-	for r: Array in [[6.0, 9.6], [45.0, 8.5], [89.5, 2.0], [116.5, -5.0]]: rack(r[0], r[1])
+	for b: Array in [[-127.0, -5.0], [-100.0, 6.0], [-66.0, -8.0], [-46.0, -15.0], [0.0, 9.0], [24.0, 6.0], [45.5, -8.5], [89.5, -7.0], [115.0, -7.5], [COURT - 1.0, 5.5]]: banner(b[0], b[1])
+	for r: Array in [[6.0, 9.6], [45.0, 8.5], [89.0, -3.4], [COURT + 4.5, -5.0]]: rack(r[0], r[1])
 	rack(TC.x + 12.5, TC.y - 4.0, T_F2)
 	# dew vines down the tower and the ravine's faces
 	for i in 14:
@@ -638,12 +649,12 @@ func _posts() -> void:
 	post("elf_ranger", 27.3, 0.0, -3.0, WEST); post("elf_ranger", 41.3, 0.0, 5.0, WEST); post("elf_blade", 36.0, 0.0, -9.0, WEST); post("elf_blade", 44.0, 0.0, 12.0, WEST)
 	post("elf_ranger", 58.0, 0.0, -1.8, WEST); post("elf_ranger", 68.0, 0.0, 1.8, WEST); post("elf_mage", 79.5, 0.0, 0.0, WEST)
 	post("elf_blade", 60.0, PIT_Y, -13.0, WEST); post("elf_blade", 73.0, PIT_Y, 13.0, WEST); post("elf_ranger", 70.5, PIT_Y, -3.0, WEST)
-	post("elf_ranger", 95.0, 0.0, -6.0, WEST); post("elf_ranger", 101.0, 0.0, 4.0, WEST); post("elf_blade", 105.0, 0.0, -2.5, WEST)
-	post("elf_sniper", 99.0, 3.3, 8.3, WEST, {"perch": true}); post("elf_ranger", 94.0, 6.6, 19.0, WEST, {"perch": true}); post("elf_mage", 103.2, T_F2, 20.0, WEST, {"perch": true})
-	post("elf_ranger", 94.0, 7.0, -15.5, WEST, {"perch": true}); post("elf_sniper", 102.0, 9.0, -16.5, WEST, {"perch": true})
+	post("elf_ranger", 108.6, 0.0, -6.2, WEST); post("elf_ranger", 120.4, 0.0, 5.2, WEST); post("elf_blade", 128.0, 0.0, -2.5, WEST)
+	post("elf_sniper", 116.0, 3.3, 8.3, WEST, {"perch": true}); post("elf_ranger", 106.0, 6.6, 19.0, WEST, {"perch": true}); post("elf_mage", 124.4, T_F2, 20.0, WEST, {"perch": true})
+	post("elf_ranger", 106.0, 7.0, -15.5, WEST, {"perch": true}); post("elf_sniper", 122.0, 9.0, -16.5, WEST, {"perch": true})
 	# the tower: the court, the first flight, the library, the second flight; the Archmage on top
-	post("elf_ranger", 116.0, 0.0, 6.5, WEST); post("elf_ranger", 126.0, 0.0, -16.5, WEST); post("elf_ranger", 118.0, 0.0, -9.0, WEST)
-	post("elf_blade", 140.0, 0.0, -15.5, WEST); post("elf_blade", 147.0, 0.0, 7.0, WEST); post("elf_blade", 128.5, 0.0, 17.0, WEST)
+	post("elf_ranger", TC.x - 18.0, 0.0, 6.5, WEST); post("elf_ranger", TC.x - 8.0, 0.0, -16.5, WEST); post("elf_ranger", TC.x - 16.0, 0.0, -9.0, WEST)
+	post("elf_blade", TC.x + 6.0, 0.0, -15.5, WEST); post("elf_blade", TC.x + 13.0, 0.0, 7.0, WEST); post("elf_blade", TC.x - 5.5, 0.0, 17.0, WEST)
 	for q: Array in [["elf_ranger", 90.0, 10.0, 4.0], ["elf_mage", 0.0, 10.0, 6.5], ["elf_ranger", -90.0, 10.0, 9.0]]: _ring_post(q[0], q[1], q[2], q[3])
 	for q: Array in [["elf_mage", 45.0, 12.6, T_F2 + 0.5], ["elf_sniper", 100.0, 12.6, T_F2 + 0.5], ["elf_ranger", -62.0, 12.8, T_F2 + 0.5], ["elf_sniper", 160.0, 12.6, T_F2 + 0.5]]: _ring_post(q[0], q[1], q[2], q[3])
 	_ring_post("elf_ranger", -150.0, 9.3, 15.5)

@@ -1,7 +1,7 @@
 class_name CrewRealm
 extends CrewPart
-## Stage 6 as the host's people, in 협동 (1.115.0): 6-1's wood and 6-B's caldera, each of us with warriors of his own as one has them
-## alone (ModeLone). A friend's warrior is one of the realm's fighters like any other of "us" (Realm.all, brain "pal"):
+## Stage 6 as the host's people, in 협동 (1.115.0): 6-1's wood and 6-B's caldera, each of us a warrior with the health and the one life
+## one has alone (ModeLone). A friend's warrior is one of the realm's fighters like any other of "us" (Realm.all, brain "pal"):
 ##   where he is    is the Friend's (Crew, STATE)
 ##   his hands      come twenty times a second (hands, bytes): the trigger, the right button, where he looks, what is in the weapon;
 ##                  the same kit does with them here what it did there (play). What he does once (Shift, the bomb, the dagger, the
@@ -43,7 +43,7 @@ func gone(s: int) -> void:
 	var th := _tower_of(f)
 	if not th.is_empty(): th.hp = 0.0
 	rm.drop(f); them.erase(s); said.erase(s); _well.erase(s)
-## up again (a coin), or for the end of it: whole, whoever had no warrior left too
+## up again (a coin), or for the end of it: whole, whoever was down too
 func won() -> void:
 	if rm.me != null and not rm.me.alive: (rm.mode as ModeLone).revive(0.5)
 	for s: int in them: if not them[s].alive: _rises(them[s], c.pals[s])
@@ -77,7 +77,6 @@ func _whole(f: Realm.Fighter) -> void: rm.mend(f); f.max_hp = full(f.race); f.hp
 # ---------------- whose word is whose (6-A has more of it: CrewTower) ----------------
 func leads() -> bool: return true                                      # a battle's own end is this copy's to say
 func full(race: String) -> float: return float(ModeLone.HP[race])
-func lives() -> int: return (rm.mode as ModeLone).lives
 func tells(f: Realm.Fighter) -> bool: return f.me                      # his hands and what he does are told by this copy
 func counts(v: Realm.Fighter, by: Realm.Fighter, _o: Dictionary) -> bool: return not (v.brain.has("pal") or (by != null and by.brain.has("pal")))
 func blow(_v: Realm.Fighter, _d: float, _elem: String, _by: Realm.Fighter, _o: Dictionary) -> void: pass
@@ -105,7 +104,7 @@ func _act(f: Realm.Fighter, q: Dictionary, hp: float, dt: float) -> void:
 	if c.clock - float(q.t) > DEAF: q.bits = 0
 	var b := int(q.bits); f.aim = f.aim.lerp(q.aim, 1.0 - exp(-dt * 24.0))
 	f.aim = f.aim.normalized() if f.aim.length() > 0.05 else q.aim
-	f.over = q.over; f.shield = q.shield; f.hp = maxf(1.0, hp * (f.max_hp + f.over)); f.gauge = q.gauge
+	f.over = q.over; f.shield = q.shield; f.hp = maxf(1.0, hp * (f.max_hp + f.over)); f.gauge = q.gauge * Races.full(f.race)
 	if q.new:   # (what is in the weapon, as it is in his: a shot too many or too few here put right)
 		q.new = false; f.ammo = maxi(int(q.ammo), 0 if b & LOAD else 1)
 		if f.swing_t <= 0.0: f.combo = q.combo
@@ -137,12 +136,12 @@ static func bits_of(f: Realm.Fighter, I: Dictionary) -> int:
 ## twelve bytes of it: the trigger and the rest, where he looks, what is in the weapon
 func pack_hands(b: PackedByteArray, i: int, f: Realm.Fighter, bits: int, a: Vector3) -> void:
 	b.encode_u8(i, bits); b.encode_s16(i + 1, roundi(atan2(-a.x, -a.z) * 10000.0)); b.encode_s16(i + 3, roundi(asin(clampf(a.y, -1.0, 1.0)) * 20000.0))
-	b.encode_u8(i + 5, clampi(f.ammo, 0, 255)); b.encode_u8(i + 6, clampi(roundi(f.heat * 2.0), 0, 255)); b.encode_u8(i + 7, clampi(floori(f.gauge / float(Races.GAUGE.max) * 200.0), 0, 200)); b.encode_u8(i + 8, clampi(roundi(f.shield * 0.5), 0, 255))
-	b.encode_u8(i + 9, clampi(roundi(f.over * 0.25), 0, 255)); b.encode_u8(i + 10, (f.combo & 3) | clampi(lives(), 0, 63) << 2); b.encode_u8(i + 11, clampi(roundi(maxf(0.0, f.ult_t) * 10.0), 0, 255))
+	b.encode_u8(i + 5, clampi(f.ammo, 0, 255)); b.encode_u8(i + 6, clampi(roundi(f.heat * 2.0), 0, 255)); b.encode_u8(i + 7, clampi(floori(f.gauge / Races.full(f.race) * 200.0), 0, 200)); b.encode_u8(i + 8, clampi(roundi(f.shield * 0.5), 0, 255))
+	b.encode_u8(i + 9, clampi(roundi(f.over * 0.25), 0, 255)); b.encode_u8(i + 10, f.combo & 3); b.encode_u8(i + 11, clampi(roundi(maxf(0.0, f.ult_t) * 10.0), 0, 255))
 func unpack_hands(b: PackedByteArray, i: int) -> Dictionary:
 	var y := b.decode_s16(i + 1) / 10000.0; var x := b.decode_s16(i + 3) / 20000.0
-	return {"t": c.clock, "new": true, "bits": b[i], "aim": Vector3(-sin(y) * cos(x), sin(x), -cos(y) * cos(x)), "ammo": b[i + 5], "heat": b[i + 6] * 0.5, "gauge": b[i + 7] / 200.0 * float(Races.GAUGE.max),
-		"shield": b[i + 8] * 2.0, "over": b[i + 9] * 4.0, "combo": (b[i + 10] & 3) % 3, "lives": b[i + 10] >> 2, "ult": b[i + 11] * 0.1}
+	return {"t": c.clock, "new": true, "bits": b[i], "aim": Vector3(-sin(y) * cos(x), sin(x), -cos(y) * cos(x)), "ammo": b[i + 5], "heat": b[i + 6] * 0.5, "gauge": b[i + 7] / 200.0,
+		"shield": b[i + 8] * 2.0, "over": b[i + 9] * 4.0, "combo": (b[i + 10] & 3) % 3, "ult": b[i + 11] * 0.1}
 
 # ---------------- what is done once ----------------
 ## something I have just done (RealmKit, ModeLone), for the others
@@ -181,16 +180,11 @@ func _hand(f: Realm.Fighter, what: String, l: Array) -> void:
 		"parry": f.parry_cd = 0.0; k.parry(f)
 		"ult":
 			if f.ult_t > 0.0: k.ult_end(f)
-			f.gauge = float(Races.GAUGE.max); f.ult_t = 0.0; f.cast_t = 0.0; f.brain.ult_on = c.clock
+			f.gauge = Races.full(f.race); f.ult_t = 0.0; f.cast_t = 0.0; f.brain.ult_on = c.clock
 			if l[0] is Vector3: f.brain.ult_at = l[0]
 			elif l[0] is Array: f.brain.tower_at = {"at": l[0][0], "k": clampf(float(l[0][1]), 0.2, 2.0), "yaw": float(l[0][2]), "solid": bool(l[0][3])}
 			if f.race != "dwarf" or f.brain.has("tower_at"): k.ult(f)
 			f.brain.erase("ult_at"); f.brain.erase("tower_at")
-		"next":
-			rm.look.fell(f, null, {}); var u := f.ult_t
-			if u > 0.0: k.ult_end(f)
-			_whole(f); (rm.mode as ModeLone)._step_in(f)
-			c.say("%s 전사가 쓰러졌습니다 · 남은 전사 %d" % [f.name + "의", int(l[0])])
 		"tower":
 			var th := _tower_of(f)
 			if not th.is_empty():
@@ -330,8 +324,3 @@ func _stepped(e: Enemies.Foe) -> void:
 	if e.k.has("dm"): fk.hell._fire_puff(e.pos + up); fk.hell._fire_puff(e.to + up); Snd.play("rm_rift" if e.boss else "rm_ignite", 1.0, e.to)
 	else: fk._flash(e.pos + up); fk._flash(e.to + up); Snd.play("elf_blink", 1.0, e.to)
 	e.vel = Vector3.ZERO
-
-# ---------------- the screen ----------------
-## what the list at the top left says of a friend on his feet: the warriors he has left
-func row(s: int) -> String:
-	var q: Dictionary = said.get(s, {}); return "전사 %d" % int(q.lives) if q.has("lives") else ""

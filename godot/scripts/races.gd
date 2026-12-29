@@ -71,7 +71,7 @@ const KIN := {"steal": 0.15, "speed": 1.12}                                     
 const GAUGE := {"max": 1000.0, "sec": 5.0, "dmg": 1.0, "object": 0.3, "heal": 0.8, "kill": 100.0, "assist": 50.0, "capture": 12.0, "bomb": 150.0}
 const ULT := {
 	"elf": {"name": "별빛 유성우: 비전 화살비", "range": 45.0, "r": 9.0, "warn": 0.8, "t": 3.0, "arrows": 24, "dmg": 22.0, "mark": 4.0},
-	"dwarf": {"name": "거대 룬 포탑 & 증기 방벽", "hp": 450.0, "r": 6.0, "t": 12.0, "bolt": 28.0, "every": 0.6, "shield": 15.0, "cap": 50.0, "cut": 0.8, "slow": 0.8, "burn": 10.0, "reach": 26.0},
+	"dwarf": {"name": "거대 룬 포탑 & 증기 방벽", "hp": 450.0, "r": 6.0, "t": 12.0, "bolt": 28.0, "every": 0.6, "shield": 15.0, "cap": 50.0, "cut": 0.8, "slow": 0.8, "burn": 10.0, "reach": 52.0, "gauge": 2000.0},   # (reach: twice the 26 m it had, and twice as much to fill before one is set up, (다음 버전), the owner's, C-ㄷ-15: "사거리 2배로 늘려. 그리고 게이지도 2배로 늘려"; whom it shoots at higher up: RuneTower.way)
 	"orc": {"name": "전쟁군주의 피의 광폭화", "cast": 0.6, "hp": 125.0, "t": 9.0, "haste": 1.35, "wave": 45.0, "leap_cd": 3.5, "more": 2.5, "more_n": 2},
 	"demon": {"name": "심연의 지옥불 영역: 연옥의 화로", "r": 10.0, "t": 8.0, "heat": 90.0, "burn": 25.0, "heal_cut": 0.5, "steal": 0.2},
 }
@@ -135,6 +135,9 @@ const SHARDS := {"sanctum": [300, 0, 700], "sanctum_win": 550, "sanctum_lose": 6
 const EDGE := 0.15         # a hit's swing either way, no more (aim counts for more than the element)
 const SHIELD_ARCANE := 1.2 # arcane on the nucleus' shield
 const BURN_HEAL := 0.7     # while burning: what mends you, by this much
+
+## how much a people's gauge holds, full: its ultimate may be used (the dwarf's twice the others'; 6-A's demons, who have none, count as they did)
+static func full(race: String) -> float: return float((ULT.get(race, {}) as Dictionary).get("gauge", GAUGE.max))
 
 ## a word with the Korean particle that fits it: pair "이가" (이 after a final consonant, 가 after a vowel), "을를", "은는",
 ## "와과", or "으로" (으로, or 로 after a vowel or ㄹ). A word ending in a digit or a Latin letter is read as said

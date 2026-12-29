@@ -94,7 +94,7 @@ func _cross(ci, s: Vector2, c: Vector2, rm: Realm, f: Realm.Fighter) -> void:
 			if f.charge > 0.0:   # the heavy shot drawn: a ring that closes, gold when it is full
 				var q := minf(1.0, f.charge / float(Races.XBOW.charge))
 				ci.draw_arc(c, 18.0, -PI / 2.0, -PI / 2.0 + TAU * q, 32, GOLD if f.charged else CYAN, 2.5)
-			if f.gauge >= float(Races.GAUGE.max):   # the star rain ready: a little constellation about the mark
+			if f.gauge >= Races.full(f.race):   # the star rain ready: a little constellation about the mark
 				for i in 5: var a := i * TAU / 5.0 + t * 0.6; ci.draw_circle(c + Vector2(cos(a), sin(a)) * 26.0, 1.6, VIOLET)
 		"dwarf":
 			var fov := deg_to_rad(h.m.cam.fov) if h.m.cam != null else 1.2
@@ -148,7 +148,7 @@ func _top(ci, s: Vector2, c: Vector2, rm: Realm, touch := false) -> void:
 			ci.draw_line(Vector2(bx + bw * float(H.mark) / 100.0, by - 1), Vector2(bx + bw * float(H.mark) / 100.0, by + 10), Color(1, 1, 1, 0.6), 1.0)
 			h._t(ci, fm, "%d%%" % int(float(H[team])), bx + bw + 6, by - 3, 11, Hud.INK, "left", false)
 			for k in 2: ci.draw_circle(Vector2(x0 + w - 22.0 + k * 11.0, by + 4.5), 3.5, col if int(H.wins[team]) > k else Color(1, 1, 1, 0.16))
-	elif H.has("lone"):   # on your own (6-1, 6-B): the boss's bar once he is awake (or the place's name), how many of them are left, your warriors
+	elif H.has("lone"):   # on your own (6-1, 6-B): the boss's bar once he is awake (or the place's name), how many of them are left, the clock
 		_lone(ci, s, c, touch, H, x0, y0, w, hh); return
 	elif H.has("party"):   # 6-A: the lord's bar (his shield over it, his phases as pips) or the section's count; the party beside
 		_raid(ci, s, c, rm, H, x0, y0, w, hh); return
@@ -189,7 +189,7 @@ func _top(ci, s: Vector2, c: Vector2, rm: Realm, touch := false) -> void:
 			h._t(ci, fb, str(INITIAL[o.race]), bx + 11, y0 + 3, 12, Hud.NIGHT if o.alive else Hud.STEEL, "center", false)
 			if o.alive: ci.draw_rect(Rect2(bx, y0 + 24, 22.0 * clampf(o.hp / o.max_hp, 0.0, 1.0), 3), col)
 			else: h._t(ci, fm, str(ceili(o.back_t)), bx + 11, y0 + 24, 10, Hud.STEEL, "center", false)
-			if o.gauge >= float(Races.GAUGE.max) and o.alive and i == 0: ci.draw_circle(Vector2(bx + 19, y0 + 3), 2.6, GOLD)
+			if o.gauge >= Races.full(o.race) and o.alive and i == 0: ci.draw_circle(Vector2(bx + 19, y0 + 3), 2.6, GOLD)
 
 # ---------------- you, at the bottom left ----------------
 func _vitals(ci, s: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
@@ -286,7 +286,7 @@ func chips(rm: Realm, f: Realm.Fighter, drag := false) -> Array:
 	out.push_back(["G" if drag else "Q", bk + " 폭탄", 1.0 if f.bombs > 0 else 1.0 - f.bomb_t / Races.BOMB_CD, ("×%d" % f.bombs) if f.bombs > 0 else "%d초" % ceili(f.bomb_t)])
 	out.push_back(["V", "룬 망치" if f.race == "dwarf" else "룬 단검", 1.0 - f.dag_t / float(Races.DAGGER.cd), "고치기" if f.race == "dwarf" and not hurt_tower(rm, f).is_empty() else "처형 40"])
 	out.push_back(["F", "튕겨내기", 1.0 - f.parry_cd / float(Races.DAGGER.parry_cd), ("%d초" % ceili(f.parry_cd)) if f.parry_cd > 0.0 else "준비"])
-	var g := f.gauge / float(Races.GAUGE.max)
+	var g := f.gauge / Races.full(f.race)
 	out.push_back(["X", str(Races.R[f.race].ult), g if f.ult_t <= 0.0 else 1.0, ("%.0f초" % f.ult_t) if f.ult_t > 0.0 else ("준비 · %d m" % far(rm, f) if g >= 1.0 else "%d%%" % int(g * 100.0))])
 	return out
 
@@ -371,10 +371,9 @@ func _raid(ci, s: Vector2, c: Vector2, rm: Realm, H: Dictionary, x0: float, y0: 
 		ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280, 6), Color(1, 1, 1, 0.12)); ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280.0 * clampf(e / float(H.get("eclipse_max", Fiends.BAAL.eclipse_t)), 0.0, 1.0), 6), RED)
 
 ## on your own (1.101.0: ModeLone), the top: the boss's bar once he is awake (or the place's name and your people), how many
-## of them are left under it; your warriors to its left, all of the people you swore to: the fallen crossed out, the one you
-## are lit and edged white with its health under it, the ones still to come whole; the warriors left and the clock to its
-## right. A touch screen has its pause and map buttons there: a small square for each warrior and the clock in the panel's
-## foot (in a narrow one, a phone held upright, in words)
+## of them are left under it, the clock to its right. A touch screen has its pause and map buttons there: the clock in the
+## panel's foot (not in a narrow one, a phone held upright). (To 1.119.0 your warriors stood in a row at its left: since
+## (다음 버전) you have the one life, and its health is where it is in every stage, at the bottom)
 func _lone(ci, s: Vector2, c: Vector2, touch: bool, H: Dictionary, x0: float, y0: float, w: float, hh: float) -> void:
 	var fm: Font = h.m.f_mono; var fb: Font = h.m.f_bold; var ft: Font = h.m.f_title
 	var B: Dictionary = H.get("boss", {})
@@ -386,34 +385,14 @@ func _lone(ci, s: Vector2, c: Vector2, touch: bool, H: Dictionary, x0: float, y0
 		h._t(ci, fm, "%d%%" % ceili(float(B.q) * 100.0), bx + bw - 4, y0 + 35, 10, Hud.INK, "right", false)
 	else:
 		h._t(ci, ft, str(H.place) + " · " + str(Races.R[H.race].name), c.x, y0 + 20, 18, Hud.INK, "center", false)
-	var many := int(H.of) > 1; var ps: Array = H.men if many else []; var col := Color(str(Races.R[H.race].col)); var fy := y0 + hh - 17.0
-	h._t(ci, fm, ("전사 %d · " % int(H.lives) if touch and many and w < 300.0 else "") + str(H.get("sub", "")), c.x, fy, 11, Hud.SODIUM, "center", false)
+	var fy := y0 + hh - 17.0; h._t(ci, fm, str(H.get("sub", "")), c.x, fy, 11, Hud.SODIUM, "center", false)
 	if touch:
-		if w < 300.0: return
-		var px := x0 + 12.0
-		if many: px += h._t(ci, fm, "전사", px, fy, 11, Hud.STEEL, "left", false) + 6.0
-		for k in ps.size():
-			var pr := Rect2(px + k * 13.0, fy + 2.0, 10, 10); var on: bool = ps[k].me; var up: bool = ps[k].alive
-			ci.draw_rect(pr, Color(col, (1.0 if on else 0.45) if up else 0.08)); ci.draw_rect(pr, Color.WHITE if on else Color(col, 0.8 if up else 0.3), false, 1.0)
-			if not up: ci.draw_line(pr.position + Vector2(2, 2), pr.end - Vector2(2, 2), Hud.ALARM, 1.5); ci.draw_line(pr.position + Vector2(8, 2), pr.position + Vector2(2, 8), Hud.ALARM, 1.5)
-		h._t(ci, fm, Store.fmt_time(float(H.clock)), x0 + w - 12.0, fy, 11, Hud.STEEL, "right", false)
+		if w >= 300.0: h._t(ci, fm, Store.fmt_time(float(H.clock)), x0 + w - 12.0, fy, 11, Hud.STEEL, "right", false)
 		return
-	for k in ps.size():
-		var q: Dictionary = ps[k]; var bx := x0 - 8.0 - (ps.size() - k) * 30.0
-		if bx < (4.0 if h.m.game.rm.co == null else 208.0): continue   # (협동: the friends' list stands at the left)
-		var r := Rect2(bx, y0, 26, 26); var on: bool = q.me; var up: bool = q.alive
-		ci.draw_rect(r, Color(col, (0.85 if on else 0.3) if up else 0.1)); ci.draw_rect(r, Color.WHITE if on else Color(col, 0.7 if up else 0.3), false, 2.0 if on else 1.0)
-		h._t(ci, fb, str(INITIAL[H.race]), bx + 13, y0 + 4, 13, Hud.NIGHT if on else (Hud.INK if up else Hud.STEEL), "center", false)
-		if up:   # its health: the one you are as it is, the ones to come whole
-			ci.draw_rect(Rect2(bx, y0 + 28, 26, 4), Color(1, 1, 1, 0.12)); ci.draw_rect(Rect2(bx, y0 + 28, 26.0 * float(q.q), 4), Hud.VITAL if on else BLUE)
-			h._t(ci, fm, str(ceili(float(q.get("hp", 0.0)))), bx + 13, y0 + 33, 9, Hud.INK if on else Hud.STEEL, "center", false)
-		else:   # fallen: out for good
-			ci.draw_line(Vector2(bx + 5, y0 + 5), Vector2(bx + 21, y0 + 21), Hud.ALARM, 2.0); ci.draw_line(Vector2(bx + 21, y0 + 5), Vector2(bx + 5, y0 + 21), Hud.ALARM, 2.0)
 	var rx := x0 + w + 8.0
 	if rx + 64.0 < s.x:
-		h._panel(ci, Rect2(rx, y0, 64, 40)); h._t(ci, fm, "전사" if many else "시간", rx + 32, y0 + 3, 10, Hud.STEEL, "center", false)
-		h._t(ci, fb, "×%d" % int(H.lives) if many else Store.fmt_time(float(H.clock)), rx + 32, y0 + 16, 15 if many else 14, Hud.ALARM if many and int(H.lives) <= 1 else Hud.INK, "center", false)
-		if many: h._t(ci, fm, Store.fmt_time(float(H.clock)), rx + 32, y0 + 44, 11, Hud.STEEL, "center", false)
+		h._panel(ci, Rect2(rx, y0, 64, 40)); h._t(ci, fm, "시간", rx + 32, y0 + 3, 10, Hud.STEEL, "center", false)
+		h._t(ci, fb, Store.fmt_time(float(H.clock)), rx + 32, y0 + 16, 14, Hud.INK, "center", false)
 
 # ---------------- how you fell (the siege, 1.43.2) ----------------
 ## whether the card of how you fell is up: you are down in a match that shows it (the siege) and it has something to say
@@ -486,7 +465,7 @@ func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:
 	if H.get("in_zone", false): return "성소 안 · " + ("적과 대치 중" if int(H["in"].them) > 0 else "각인 중")
 	if f.race == "elf" and f.charged: return "차징 완료 · 놓으면 발사"
 	if not hurt_tower(rm, f).is_empty(): return ("망치 버튼" if touch else "V") + " · 망치로 포탑 고치기"
-	if f.gauge >= float(Races.GAUGE.max) and f.ult_t <= 0.0: return ("비기 버튼 · " + str(Races.R[f.race].ult) + "\n" if touch else "X 키 · " + str(Races.ULT[f.race].name) + " · ") + reach(rm, f)   # (its short name and two lines on a phone: they keep clear of the buttons)
+	if f.gauge >= Races.full(f.race) and f.ult_t <= 0.0: return ("비기 버튼 · " + str(Races.R[f.race].ult) + "\n" if touch else "X 키 · " + str(Races.ULT[f.race].name) + " · ") + reach(rm, f)   # (its short name and two lines on a phone: they keep clear of the buttons)
 	return ""
 
 ## his side's giant turret before a dwarf, when it has something to be mended (1.102.0)

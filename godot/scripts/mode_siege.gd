@@ -16,15 +16,17 @@ const BOMB_BACK := 5.0             # ours: a new bomb is at the stormers' base t
 const BLAST := {"r": 6.0, "dmg": 300.0}   # ours: what the bomb does to whoever stands by it (nobody lives through it)
 const TRAP := {"r": 1.5, "wait": 2.0, "hp": 150.0}
 const TC := ElfWood.TC
-const SITES := {"a": Vector3(127.0, 0.0, -17.0), "b": Vector3(128.5, 0.0, 16.0)}   # in the court, north and south of the gate (clear of the bastion's portal)
-const ATT1 := Vector3(94.0, 0.0, -2.0)
-const ATT2 := Vector3(144.9, 10.0, 3.2)   # the second part: inside the tower, at the gallery's east end by the second flight's foot
-const DEF1 := Vector3(150.5, 0.0, 0.0)
-const NUC := Vector3(134.0, 20.7, 0.0)
-const GATE := Vector3(110.0, 0.0, 0.0)   # the tower's lower entrance: where a trap sends whoever steps in it
+# (x from the court's west edge, C: all of the siege is fought from there east, so it went with the tower when the crags before it grew longer, (다음 버전))
+const C := ElfWood.COURT
+const SITES := {"a": Vector3(C + 15.0, 0.0, -17.0), "b": Vector3(C + 16.5, 0.0, 16.0)}   # in the court, north and south of the gate (clear of the bastion's portal)
+const ATT1 := Vector3(C - 18.0, 0.0, -2.0)
+const ATT2 := Vector3(C + 32.9, 10.0, 3.2)   # the second part: inside the tower, at the gallery's east end by the second flight's foot
+const DEF1 := Vector3(C + 38.5, 0.0, 0.0)
+const NUC := Vector3(C + 22.0, 20.7, 0.0)
+const GATE := Vector3(C - 2.0, 0.0, 0.0)   # the tower's lower entrance: where a trap sends whoever steps in it
 # the rune slots a trap can be laid in: [name, x, y, z]
-const SLOTS := [["결계 A 앞", 127.0, 0.0, -13.6], ["결계 B 앞", 127.4, 0.0, 12.4], ["1층 계단 입구", 124.0, 0.0, 0.0], ["1층 계단 중간", 144.0, 5.0, 0.3],
-	["서고 서쪽", 122.0, 10.0, 0.6], ["서고 남쪽", 134.0, 10.0, 12.0], ["2층 계단 입구", 143.3, 10.2, -1.0], ["천문대 입구", 142.6, 20.0, -1.6]]
+const SLOTS := [["결계 A 앞", C + 15.0, 0.0, -13.6], ["결계 B 앞", C + 15.4, 0.0, 12.4], ["1층 계단 입구", C + 12.0, 0.0, 0.0], ["1층 계단 중간", C + 32.0, 5.0, 0.3],
+	["서고 서쪽", C + 10.0, 10.0, 0.6], ["서고 남쪽", C + 22.0, 10.0, 12.0], ["2층 계단 입구", C + 31.3, 10.2, -1.0], ["천문대 입구", C + 30.6, 20.0, -1.6]]
 
 # where everything is: the Silverwood's (ModeSiegeCaldera sets the caldera's in its _init)
 var sites: Dictionary = SITES; var nuc := NUC; var gate := GATE; var slots: Array = SLOTS
@@ -53,7 +55,7 @@ func defenders() -> String: return rm.other(attackers)
 func base_of(team: String) -> Vector3:
 	if team == attackers: return att1 if stage == 1 else att2
 	return def1
-func aim_point(team: String) -> Vector3: return aim_c if team == attackers else Vector3(100.0, 0, 0)
+func aim_point(team: String) -> Vector3: return aim_c if team == attackers else Vector3(gate.x - 10.0, 0, 0)
 func back_time(f: Realm.Fighter) -> float: return BACK_ATT if f.team == attackers else BACK_DEF
 func recap() -> bool: return true   # (1.43.2, the owner's: fallen, you see who struck you down, with what and for how much)
 func altar_ok() -> bool: return phase == "prep" or (phase == "fight" and turn_t > 0.0)   # (the ten seconds before the nucleus too: the new shards)

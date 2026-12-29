@@ -4,28 +4,22 @@ extends RealmMode
 ## stage's own enemies as they always were: 6-1's elves and their Archmage in the Silverwood, 6-B's demons and their
 ## Inquisitor on the caldera. Until the law came 6-1 was the swap mode (교대 모드, the owner's, 1.30.0: the four peoples in
 ## turn, Tab from one to the next) and 6-B was fought alone with your guns; neither can be under it.
-## You are several warriors of the one people, each stepping in where the one before fell, each the health its people had in
-## the swap mode since 1.36.0 (the owner's: the elf 500, the dwarf 800, the orc 1000, the demon 700). How many there are goes
-## by the people (MEN: the frailer the more), so that each of them gets as far in the wood as the four peoples' four healths
-## did together (measured with the fighter that plays itself, Realm.auto). The last one down is the end in the wood, which
-## never took coins; on the caldera a coin gets that one up again, as it did you (Game.can_continue, revive).
+## You have the one life (한 번 죽으면 끝, the owner's, (다음 버전), C-ㄷ-15), with twice the health a warrior of your people had till
+## then (HP: the elf 1000, the dwarf 1600, the orc 2000, the demon 1400; 500, 800, 1000 and 700 since the swap mode of 1.36.0).
+## Until then you were several warriors of the one people, two to seven of them, each stepping in where the one before fell.
+## Down is the end in the wood, which never took coins; on the caldera a coin gets you up again, as it always did
+## (Game.can_continue, revive).
 ## The enemies are the stage's own (Folk, Hellfolk, Enemies): each is shadowed in the battle by a fighter of theirs that has
 ## no body of its own (a proxy, brain "proxy"): the people's weapons strike the proxy and what strikes it strikes the elf or
 ## the demon; what they do to you (Player.hurt) comes to your fighter. The place's own ways (the moonwell and the portals,
 ## the lava, the gates and the chains) are the stage's as they are for one player: ElfWood.update, Caldera.update
 
-const HP := {"elf": 500.0, "dwarf": 800.0, "orc": 1000.0, "demon": 700.0}   # a warrior's health, by people (1.36.0, the owner's)
-const MEN := {"elf": 7, "dwarf": 5, "orc": 5, "demon": 6}        # how many warriors there are in the wood, by people
-const MEN_HELL := {"elf": 3, "dwarf": 2, "orc": 2, "demon": 3}   # ...and on the caldera (fewer to fight, and there are coins)
-const NEXT_SAFE := 0.5      # the next one steps in: out of harm's way this long (as a coin's)
+const HP := {"elf": 1000.0, "dwarf": 1600.0, "orc": 2000.0, "demon": 1400.0}   # your health, by people (the owner's: twice 1.36.0's)
 const MID := 0.55           # a fighter's middle, of its height (Realm.Fighter.feet_mid)
 
-var lives := 1              # the warriors not fallen yet, the one you are among them
-var of := 1                 # ...of how many
 var hell := false           # on 6-B's caldera (from Realm.create: the briefing and the record ask before the start)
 var proxies := {}           # an enemy's instance id -> the fighter that shadows it
 var puffs := {}             # a puffball's crate -> the made thing the people's weapons strike
-var falls := 0
 var owed := {}; var _owe_t := 0.0             # 협동: what burns them, gathered for a moment before it is told (_owe)
 var graph_key := -1         # (your fighter playing itself, on the caldera: the lava's state its ways were made for)
 
@@ -37,25 +31,23 @@ func altar_ok() -> bool: return false
 func circles() -> bool: return false   # (the place's own, as for one player: ElfWood.update, Caldera.update)
 func altar_why() -> String: return "단독 모드에는 룬 제단이 없습니다"
 func back_time(_f: Realm.Fighter) -> float: return 0.0
-func down_line(_f: Realm.Fighter) -> String: return "전사들이 모두 쓰러졌습니다"
+func down_line(_f: Realm.Fighter) -> String: return "한 번 쓰러지면 끝입니다" if rm.co == null else "남은 싸움은 친구들에게 맡깁니다"
 func amp_owner() -> String: return "us"     # (the amplifying circle, the hellfire rings: your shots, as they were for your guns)
 func record_key() -> String: return "t16" if hell else "t10"   # (the stage's own best time: the stage is what is won)
 func mode_name() -> String: return "단독 모드" if Coop.crew == null else "협동"
 func pause_line() -> String:
 	if rm.me == null: return mode_name()
-	return mode_name() + " · " + str(Races.R[rm.me.race].name) + " · 남은 전사 %d" % lives
+	return mode_name() + " · " + str(Races.R[rm.me.race].name) + " · 체력 %s / %s" % [_n(ceili(maxf(0.0, rm.me.hp))), _n(rm.me.max_hp)]
 func music_set() -> String: return "rt" if hell else "rf"
 
 func start() -> void:
 	set_phase("fight")
-	hell = hell or rm.altar != null; of = men_of(rm.me.race, hell) if rm.me != null else 1; lives = of; falls = 0
+	hell = hell or rm.altar != null
 	var me := rm.me
 	if me != null:
 		me.max_hp = float(HP[me.race]); me.hp = me.max_hp
 		if rm.player != null: rm.player.max_hp = me.max_hp; rm.player.hp = me.hp; rm.player.realm_hurt = _struck_you
 	_proxies(); _things()
-
-static func men_of(race: String, hell_: bool) -> int: return int((MEN_HELL if hell_ else MEN)[race])
 
 ## the enemies still standing, and the ones called up later: each shadowed by a fighter of theirs
 func _proxies() -> void:
@@ -178,38 +170,22 @@ func _struck_you(dmg: float, from: Vector3, _zone: String) -> void:
 	rm.hurt(me, maxf(1.0, dmg), "physical", null, {"from": from})   # (a frame in a fire too: one at least, as Player.hurt reckons it)
 	if rm.player != null: rm.player.hp = maxf(0.0, me.hp)
 
-## a warrior falls: the next of them steps in where it fell, there and then, whole and its weapon full, with the gauge and
-## the bombs as they were (Realm.down leaves you on your feet when this has you up again); the last of them down and the
-## stage is lost, unless it is one a coin goes on with (6-B: Game.over holds it over the continue screen)
+## you fall, and that is the end of it: the stage is lost, unless it is one a coin goes on with (6-B: Game.over holds it over
+## the continue screen)
 func on_down(v: Realm.Fighter, _by: Realm.Fighter) -> void:
 	if not v.me or rm.game == null or bool(rm.game.ended): return
-	falls += 1; lives -= 1
-	if lives <= 0:
-		if rm.co == null: set_phase("end")   # (협동: the others fight on)
-		rm.game.over("dead"); return
-	var bombs := v.bombs; var bomb_t := v.bomb_t
-	rm.mend(v); v.max_hp = float(HP[v.race]); v.hp = v.max_hp; v.bombs = bombs; v.bomb_t = bomb_t; v.inv = NEXT_SAFE
-	if rm.player != null: rm.player.max_hp = v.max_hp; rm.player.hp = v.hp
-	_step_in(v)
-	if rm.co != null: rm.co.did(["next", lives])
-	rm.game.say_banner(Races.josa(str(Races.R[v.race].name) + " 전사", "이가") + " 쓰러졌습니다", "다음 전사가 이어받습니다 · 남은 전사 %d" % lives, 2.0)
-	rm.note(["next", v.race, lives])
+	if rm.co == null: set_phase("end")   # (협동: the others fight on)
+	rm.game.over("dead")
 
 ## up again with a coin (Game.revive), where you fell: whole, the weapon full, nothing on you
 func revive(safe: float) -> void:
 	var me := rm.me
 	if me == null: return
-	lives = maxi(1, lives); set_phase("fight")
+	set_phase("fight")
 	rm.mend(me); me.max_hp = float(HP[me.race]); me.hp = me.max_hp; me.inv = safe
 	if rm.player != null: rm.player.out = false; rm.player.max_hp = me.max_hp; rm.player.hp = me.hp
 
-func _step_in(me: Realm.Fighter) -> void:
-	Snd.play("rm_spawn", 0.7)
-	if rm.fx == null: return
-	var col := Color(str(Races.R[me.race].col))
-	for i in 14: var a := i * TAU / 14.0; rm.fx.glow(me.pos + Vector3(cos(a) * 0.7, 0.2, sin(a) * 0.7), Vector3(0, 2.2, 0), 0.5, 0.18, 0.04, Color(col, 0.85), 0.0, 1.0)
-
-## a warrior's giant turret here (1.102.0): the stage's enemies strike it and are drawn to it (Folk). Its health so that the
+## your giant turret here (1.102.0): the stage's enemies strike it and are drawn to it (Folk). Its health so that the
 ## thick of a fight (some 750 off it in its twelve seconds, by the bots) all but breaks it, unless it is mended
 const TOWER_HP := 1000.0
 func tower_hp(_f: Realm.Fighter) -> float: return TOWER_HP
@@ -237,7 +213,7 @@ func extra_nodes() -> Dictionary:
 	for i in 24:
 		for j in 8:
 			var x := ElfWood.X0 + 5.0 + i * 7.0; var z := -24.5 + j * 7.0; var y := Phys.ground_at(x, 3.4, z, 0.3)
-			if x < 112.0 and y > -0.5 and Phys.collide_at(x, y + 0.05, z, Player.R, Player.HEIGHT) == null: out["fl_%d_%d" % [i, j]] = Vector3(x, y, z)
+			if x < ElfWood.COURT and y > -0.5 and Phys.collide_at(x, y + 0.05, z, Player.R, Player.HEIGHT) == null: out["fl_%d_%d" % [i, j]] = Vector3(x, y, z)
 	return out
 func extra_edges() -> Array:
 	var out := []; var mine := extra_nodes(); var paths := {}
@@ -308,11 +284,8 @@ func _left() -> int:
 	return n
 
 func hud() -> Dictionary:
-	var me := rm.me; var men := []
-	for i in of:   # the warriors: the fallen, the one you are, the ones waiting
-		var on := i == of - lives and me != null and me.alive; var up := i >= of - lives and (on or i > of - lives or (me != null and me.alive))
-		men.push_back({"me": on, "alive": up, "hp": (maxf(0.0, me.hp) if on else float(HP[me.race])) if up and me != null else 0.0, "q": (clampf(me.hp / me.max_hp, 0.0, 1.0) if on else 1.0) if up and me != null else 0.0})
-	var H := {"lone": true, "title": "스테이지 %s · %s" % ["6-B" if hell else "6-1", mode_name()], "place": _place_name(), "race": me.race if me != null else Realm.picked_race(), "men": men, "lives": lives, "of": of,
+	var me := rm.me
+	var H := {"lone": true, "title": "스테이지 %s · %s" % ["6-B" if hell else "6-1", mode_name()], "place": _place_name(), "race": me.race if me != null else Realm.picked_race(),
 		"clock": float(rm.game.stats.time) if rm.game != null else rm.clock}
 	H.sub = "%s %d 남음" % [_them(), _left()]
 	var B = rm.game.boss if rm.game != null else null
@@ -321,11 +294,14 @@ func hud() -> Dictionary:
 
 func brief_line() -> String: return line_of(rm.me.race if rm.me != null else Realm.picked_race(), hell)
 static func line_of(race: String, hell_: bool) -> String:
-	return "%s 혼자 싸움 · 전사 %d명이 차례로 (한 명의 체력 %d) · 모두 쓰러지면 %s" % [Races.josa(str(Races.R[race].name), "으로"), men_of(race, hell_), int(HP[race]), "코인으로 이어하기" if hell_ else "끝"]
+	return "%s 혼자 싸움 · 체력 %s · %s" % [Races.josa(str(Races.R[race].name), "으로"), _n(HP[race]), fall_line(hell_)]
+static func _n(n: float) -> String: return Store.won(n).trim_suffix("원")   # (1,000)
+## what a fall is: the end, or a coin's to put right (6-B)
+static func fall_line(hell_: bool) -> String: return "쓰러지면 코인으로 이어하기" if hell_ else "한 번 쓰러지면 끝"
 func brief() -> Array:
 	var r := rm.me.race if rm.me != null else Realm.picked_race()
 	var out := ["전장에는 나 혼자 · 고른 종족인 %s 그 무기와 기술로만 싸웁니다" % Races.josa(str(Races.R[r].name), "으로"),
-		"같은 종족의 전사 %d명이 차례로 싸웁니다 · 한 명의 체력 %d · 쓰러진 자리에서 다음 전사가 온전한 체력으로 이어받습니다 · %s" % [men_of(r, hell), int(HP[r]), "모두 쓰러지면 코인으로 이어하기" if hell else "모두 쓰러지면 끝"]]
+		"목숨은 하나 · 체력 %s · %s" % [_n(HP[r]), fall_line(hell)]]
 	if hell: return out + ["악마를 모두 쓰러뜨리면 클리어 · 절반이 쓰러지면 용암이 차오릅니다 · 세 마리마다 회복 물약",
 		"혈약의 차원문은 체력 35를 받고 회랑으로 보내 줍니다 · 쇠사슬은 곁에서 점프를 누르고 있으면 타고 오릅니다"]
 	return out + ["엘프 60명과 탑 꼭대기의 대마법사 · 대마법사를 쓰러뜨리고 보물상자를 열면 클리어",

@@ -6,6 +6,7 @@ class_name RuneTower
 ##   and with a way left to walk past it (a corridor is not shut by it);
 ## - nobody walks through it (its box). Shots and sight go through the box (a grate): what a shot meets is its pillar
 ##   (TurretArt.R across, H tall), which whoever flies the shot asks about, so its own side's never stop at it.
+## And whom both of them shoot at, and how their missiles get there (Eye, way, bend; (다음 버전), C-ㄷ-15).
 
 const SIZES := [1.0, 0.85, 0.7, 0.55, 0.42]       # how big, of TurretArt.H: the first there is room for
 const AHEAD := 0.7                                # from whoever sets it to its side, metres
@@ -96,6 +97,73 @@ static func _crosses(a: Vector2, b: Vector2, x0: float, z0: float, x1: float, z1
 		t0 = maxf(t0, minf(u, v)); t1 = minf(t1, maxf(u, v))
 		if t0 > t1: return false
 	return true
+
+# ---------------- whom its missiles reach, and how ----------------
+## Who stands higher than the turret is mostly hidden from its eye by the edge of the very floor he stands on: of the elves on
+## 6-1's decks and hills within its 26 m it saw one in twelve, and shot at none of the others (the owner's, C-ㄷ-15: "드워프
+## 포탑이 포탑보다 높은위치의 적은 안때리는데 때리게하고"). Since (다음 버전) its missiles climb to him: up over what hides him and down
+## onto him, along a curve that is looked along before one is sent. Whoever stands on its own level or lower is shot at
+## straight, as ever, and a wall between hides him.
+const SPEED := 60.0       # how fast they fly
+const LIFE := 1.6         # and how long at most: the farthest and highest of the ways below
+const UP := 1.0           # feet this much higher than the turret's own: he stands up there
+const LEGS := 7           # a curve is looked along in so many straight pieces
+## where a curve is drawn toward (its middle point): how far along to him, how high over the higher of the two. The lowest that
+## is free is flown; these five do all but one in a hundred of those whom any does (2,300 places measured, on the eight maps
+## where somebody stands up high)
+const OVER := [Vector2(0.5, 3.0), Vector2(0.1, 8.0), Vector2(1.0, 15.0), Vector2(0.1, 22.0), Vector2(0.5, 22.0)]
+
+## how a missile gets from the turret's eye to someone whose middle is at `to`: {} not at all, {"over": null} straight, or
+## {"over": the point its curve is drawn toward} for one who stands up there (high)
+static func way(eye: Vector3, to: Vector3, high: bool) -> Dictionary:
+	if Phys.line_of_sight(eye, to): return {"over": null}
+	if high:
+		var top := maxf(eye.y, to.y)
+		for q: Vector2 in OVER:
+			var over := Vector3(lerpf(eye.x, to.x, q.x), top + q.y, lerpf(eye.z, to.z, q.x))
+			if _open(eye, over, to): return {"over": over}
+	return {}
+static func _on(from: Vector3, over: Vector3, to: Vector3, u: float) -> Vector3: return from * ((1.0 - u) * (1.0 - u)) + over * (2.0 * u * (1.0 - u)) + to * (u * u)
+static func _open(from: Vector3, over: Vector3, to: Vector3) -> bool:
+	var p := from
+	for i in range(1, LEGS + 1):
+		var q := _on(from, over, to, float(i) / LEGS); var v := q - p; var l := v.length()
+		if l > 0.01 and Phys.raycast_static(p, v / l, l - (0.05 if i == LEGS else 0.0)): return false
+		p = q
+	return true
+## which way a missile that is at p flies its next l metres of such a curve. s: its own {from, over, u (how much of the curve is
+## behind it)}, over null once it has come to its end; to: where he is by now
+static func bend(s: Dictionary, p: Vector3, to: Vector3, l: float) -> Vector3:
+	var u := float(s.u); var slope := ((s.over as Vector3) - (s.from as Vector3)) * (1.0 - u) + (to - (s.over as Vector3)) * u
+	u = minf(1.0, u + l / maxf(0.5, slope.length() * 2.0)); var d := _on(s.from, s.over, to, u) - p; s.u = u
+	if u >= 1.0: s.over = null
+	return d.normalized() if d.length() > 0.001 else Vector3.DOWN
+
+## Its eye: whom it shoots at. Time and again it goes through those it may shoot at, the nearest first, a few of them each
+## frame (a look costs a ray, and for one up there as many as thirty-six), to the first it has a way to; till then it stays on whom it has
+class Eye:
+	const LOOK := 0.12    # how often it begins again (s)
+	const EACH := 2       # how many it looks at in a frame
+	var near = null       # whom it has in its sights (Enemies.Foe, Realm.Fighter)
+	var over = null       # how its missiles go to him: the point their curve is drawn toward (null: straight)
+	var _who: Array = []; var _i := 0; var _t := 0.0
+
+	## where: its eye; foot: how high it stands; ask: () -> [[how near he counts, he], ...], those it may shoot at; mid: (he) -> his middle
+	func look(dt: float, where: Vector3, foot: float, ask: Callable, mid: Callable) -> void:
+		_t -= dt
+		if _i >= _who.size():
+			if _t > 0.0: return
+			_t = LOOK; _i = 0; _who = ask.call(); _who.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		for n in EACH:
+			if _i >= _who.size(): break
+			var e = _who[_i][1]; _i += 1; var w := RuneTower.way(where, mid.call(e), float(e.pos.y) > foot + UP) if e.alive else {}
+			if not w.is_empty(): near = e; over = w.over; _who = []; _i = 0; return
+		if _i >= _who.size(): lose()
+	func lose() -> void: near = null; over = null; _who = []; _i = 0
+	## where the launchers point: along the way its next missile goes
+	func at(mid: Vector3) -> Vector3: return over if over != null else mid
+	## what one of its missiles knows of its way as it leaves
+	func leaves(from: Vector3) -> Dictionary: return {} if over == null else {"from": from, "over": over, "u": 0.0}
 
 ## A turret of your side as your enemies meet it (Enemies.tower: the gunmen's, the beasts', the robots' and toys' of stages 1
 ## to 5, the elves' and demons' of 6-1 and 6-B on your own): where it stands, what of theirs strikes it, and which of them go
