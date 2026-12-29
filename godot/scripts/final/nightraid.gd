@@ -61,7 +61,6 @@ const GUN_OUT := 9.0; const POST_OUT := 9.0       # s for which a gun that is st
 const SLOW := 3.0                                  # (slow(): 이지모드)
 const MEND := 4.0; const AID := 220.0             # at each new part: what the runway gets back, and you
 const OVER_ALT := 62.0                            # how high what is bound for the runway goes over the guns and the pines
-const BLAZE := 1.1                                # no flash, however near, throws more on the hill than this (a flare at 650 m: 0.3)
 const LIFT := [0.5, 5.0]                           # how much brighter what a flare lights is shown than it is: near by, 850 m off
 const WING := {"dart": 1.3, "cross": 1.0, "hexa": 0.9, "an2": 9.0, "jet": 5.6, "s9": 10.0}      # half its wings (m)
 const ALOFT := 0.22                               # how much of what lights the hill all round gets to what flies out there: from under it is dark
@@ -129,7 +128,7 @@ func setup(a: Airbase, S: Dictionary) -> void:
 	for k: String in crowds: if crowds[k].mi.layers == 1: crowds[k].mi.layers = 1 << (NightLook.FLYER - 1)
 	a.boom.told = _bang
 ## what goes off gives light
-func _bang(p: Vector3, big: float, late: float) -> void: if late <= 0.0: night.flash(p, minf(1.3e5 * big, BLAZE * p.distance_squared_to(night.at_guns)), 0.18 + 0.12 * big)
+func _bang(p: Vector3, big: float, late: float) -> void: if late <= 0.0: night.flash(p, 1.3e5 * big, 0.18 + 0.12 * big)
 func hang_up(kind: String, n: int) -> void:
 	var was: Array = spares[kind].duplicate()
 	if kind == "jet":

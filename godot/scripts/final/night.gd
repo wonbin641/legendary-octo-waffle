@@ -16,6 +16,8 @@ const LAMP := Vector3(0.55, 0.055, 0.03)         # the red lamps in the rings an
 const HOLD := 1.35; const TURN_T := 0.25         # how much brighter another must be to become the first; how long the shadows take to fade over
 const GLOW := 0.045                              # how much of a light the cloud over it hands on to all of the place
 const WARM := Vector3(1.0, 0.46, 0.16)           # what burning fuel gives
+const BLAZE := 1.1                               # no light, however near, throws more on the guns than this (a flare at 650 m: 0.3): the Singung's missile leaving the roof 20 m behind them gave a hundred flares' light, and the whole picture was white for half a second
+const OFF := 250.0                               # what the cloud and the haze get of a light is reckoned from no nearer than this (m): something small that burns close by lights the hill, not the sky
 const MOST_FLARES := 16
 
 class Flare extends RefCounted:
@@ -55,9 +57,10 @@ func pop(p: Vector3, power := 1.0, age := 0.0, life := BURN) -> Flare:
 	return f
 ## a burst or a gun's flash: `power` as FLARE is, over in `life` s
 func flash(p: Vector3, power: float, life := 0.16, col := WARM) -> void:
-	if sparks.size() < 24: sparks.push_back([p, col * power, 0.0, life])
+	if sparks.size() < 24: sparks.push_back([p, col * _cut(p, power), 0.0, life])
 ## what burns there in this step (an aeroplane going down, wreckage on the water)
-func burn(key: String, p: Vector3, power: float, col := WARM) -> void: fires[key] = [p, col * power, true]
+func burn(key: String, p: Vector3, power: float, col := WARM) -> void: fires[key] = [p, col * _cut(p, power), true]
+func _cut(p: Vector3, power: float) -> float: return minf(power, BLAZE * (0.45 if bool(Store.settings.get("flashLess", false)) else 1.0) * maxf(100.0, p.distance_squared_to(at_guns)))      # (번쩍임 줄이기, as every flash of the game)
 func clear() -> void: flares.clear(); sparks.clear(); fires.clear(); _key = null; day = 0.0; used = 1.0
 ## how much light falls on something out there, from all of them (whether it can be seen by it: NightRaid)
 func on(p: Vector3) -> float:
@@ -77,7 +80,7 @@ func step(dt: float) -> void:
 		if sparks[i][2] >= sparks[i][3]: sparks.remove_at(i)
 		else: i += 1
 	list.clear()
-	for f in flares: if f.k > 0.0: _add(f.at, TINT * (FLARE * f.power * f.k), f)
+	for f in flares: if f.k > 0.0: _add(f.at, TINT * _cut(f.at, FLARE * f.power * f.k), f)
 	for s: Array in sparks: _add(s[0], s[1] * pow(1.0 - s[2] / s[3], 1.6), s)
 	for k: String in fires.keys():
 		var q: Array = fires[k]
@@ -101,10 +104,10 @@ func _first(dt: float) -> void:
 	if i > 0: var q: Array = list[i]; list.remove_at(i); list.push_front(q)
 
 func _tell(dt: float) -> void:
-	var at := PackedVector3Array(); var col := PackedVector3Array(); var sum := Vector3.ZERO; glow = Vector3.ZERO
+	var at := PackedVector3Array(); var col := PackedVector3Array(); var sum := Vector3.ZERO; var far := Vector3.ZERO
 	for q: Array in list:
-		at.push_back(q[0]); col.push_back(q[1]); var e: Vector3 = q[1] / maxf(100.0, (q[0] as Vector3).distance_squared_to(at_guns)); sum += e; glow += e * GLOW
-	var n := at.size()
+		at.push_back(q[0]); col.push_back(q[1]); var d2 := (q[0] as Vector3).distance_squared_to(at_guns); sum += q[1] / maxf(100.0, d2); far += q[1] / maxf(OFF * OFF, d2)
+	var n := at.size(); glow = far * GLOW
 	while at.size() < CoastArt.MOST: at.push_back(Vector3(0, -1e4, 0)); col.push_back(Vector3.ZERO)
 	var there := maxf(sum.x, maxf(sum.y, sum.z)); used = move_toward(used, clampf(1.0 - there / DARK_AT, 0.0, 1.0), dt / (DARK_T if there < DARK_AT * (1.0 - used) else 0.35))
 	var dawn := Vector3(0.185, 0.215, 0.275) * day; up = SKY * lerpf(1.0, DARK, used) * (1.0 - day) + dawn + glow
@@ -113,10 +116,10 @@ func _tell(dt: float) -> void:
 	coast.boom.lights(at, col, n, up)
 	# the stage's own lamps, for the guns, the men and what is in your hand
 	var key := Vector3.ZERO; var off := Vector3(0, 1, 0)
-	if n > 0: var d: Vector3 = at[0] - at_guns; off = d.normalized(); key = col[0] / d.length_squared()
+	if n > 0: var d: Vector3 = at[0] - at_guns; off = d.normalized(); key = col[0] / maxf(100.0, d.length_squared())      # (as it is summed above: what is left for the others must not go under nought)
 	var rest := sum - key; world.lit_by(off * 120.0, key, _shade, up + rest * 0.55, up * 0.45 + LAMP * 0.05 + sum * 0.10)
 	# the haze takes the colour of what burns in it
 	_haze_t -= dt; if _haze_t > 0.0: return
-	_haze_t = 0.1; var h := up * 0.46 + sum * Vector3(0.017, 0.019, 0.024) + Vector3(0.10, 0.075, 0.06) * day; CoastArt.tell("haze_now", h)
+	_haze_t = 0.1; var h := up * 0.46 + far * Vector3(0.017, 0.019, 0.024) + Vector3(0.10, 0.075, 0.06) * day; CoastArt.tell("haze_now", h)
 	if (h - _haze).length() > 0.02 * maxf(0.004, _haze.length()): _haze = h; world.haze_to(h, float(world.style.density)); coast.boom.air(Gfx.display(h, float(world.style.exposure)))
 func gone() -> void: clear(); list.clear(); show = null; coast = null; world = null

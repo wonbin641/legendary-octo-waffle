@@ -26085,6 +26085,14 @@ func _nt_dark() -> void:
 	# the base's own flares: none while the sea is dark
 	var dim := NightRaid.LIGHTS.filter(func(q: Array) -> bool: return q[0] > 122.0 and q[0] < 190.0).size(); var sorted := range(1, NightRaid.LIGHTS.size()).all(func(i: int) -> bool: return NightRaid.LIGHTS[i][0] >= NightRaid.LIGHTS[i - 1][0])
 	check(NT + "in the fourth part the base has no flare left (that is what is said there), nor while the radio is out", dim == 0 and sorted and NightRaid.LIGHTS.filter(func(q: Array) -> bool: return q[0] > 245.0 and q[0] < 270.0).is_empty(), [dim, sorted])
+	# what burns close by (a picture of the whole night in small ones found it: the Singung's missile, leaving the roof 20 m behind the guns, was as bright there as two hundred flares)
+	r = _nt_alone(m, 30.0); var N := r.night; N.clear(); N.pop(Vector3(0, 285, -640), 1.0, 1.0); N.step(0.01); var sky0 := N.glow.length(); var near := []; var sky1 := []; var flare: float = N.list[0][2]
+	for q: Array in [["shot", Vector3(0, 22, 20), 1.4e4], ["m1", Vector3(2, 24, -6), 7.0e3], ["j1", Vector3(20, 75, 10), 9.0e3], ["w1", Vector3(60, 40, -90), 5.5e4], ["", Vector3(10, 30, -40), 1.3e5 * 2.2]]:
+		if q[0] == "": N.flash(q[1], q[2], 0.3)
+		else: N.burn(q[0], q[1], q[2])
+		N.step(0.01); near.push_back(snappedf(N.list.reduce(func(a: float, l: Array) -> float: return maxf(a, l[2]), 0.0), 0.001)); sky1.push_back(snappedf(N.glow.length() / sky0, 0.01)); N.sparks.clear()
+	Store.settings.flashLess = true; N.burn("shot", Vector3(0, 22, 20), 1.4e4); N.step(0.01); var soft: float = N.list.reduce(func(a: float, l: Array) -> float: return maxf(a, l[2]), 0.0); Store.settings.flashLess = false
+	check(NT + "what burns close by lights the hill and does not turn the whole picture white: the Singung's missile leaving the roof, a missile and a jet coming over you, an aeroplane falling beside the hill, a burst over the wire each throw %.1f at the most on the guns (a flare 700 m off %.2f), and the clouds over it all are never twice as light for it; with 번쩍임 줄이기 on, less than half as much" % [NightSky.BLAZE, flare], near.all(func(k: float) -> bool: return k > flare and k <= NightSky.BLAZE + 0.001) and sky1.all(func(k: float) -> bool: return k < 2.0) and soft > flare and soft < NightSky.BLAZE * 0.5, [near, sky1, soft])
 	_ab_done(m); await get_tree().process_frame
 
 ## what is struck, and what gets by

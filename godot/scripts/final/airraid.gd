@@ -517,7 +517,7 @@ func _crew(dt: float) -> void:
 	if shot == null: return
 	shot_t += dt; var live := shot_to != null and shot_to.live; var sp2 := lerpf(70.0, 540.0, smoothstep(0.0, 1.3, shot_t)); var d := shot_v.normalized()
 	if live: var to := shot_to.at - shot_at; d = d.slerp((to + shot_to.vel * (to.length() / 540.0)).normalized(), 1.0 - exp(-dt * (4.0 if shot_t > 0.35 else 0.4)))
-	shot_v = d * sp2; var was := shot_at; shot_at += shot_v * dt; shot.root.global_transform = Transform3D(facing(shot_v), shot_at); shot.burn(1.0 if shot_t < 2.6 else 0.3); var n := int(shot_at.distance_to(was) / 6.0) + 1
+	shot_v = d * sp2; var was := shot_at; shot_at += shot_v * dt; shot.root.global_transform = Transform3D(facing(shot_v), shot_at); shot.burn(1.0 if shot_t < 2.6 else 0.3); var n := int(shot_at.distance_to(was) / clampf(shot_at.distance_to(seat.you()) * 0.045, 1.0, 6.0)) + 1      # (close together where it leaves from beside you: six metres apart they were balls in a row)
 	for i in n: ab.boom.trail(was.lerp(shot_at, float(i) / n), 0.8, 4.0)
 	if live and (shot_at.distance_to(shot_to.at) < shot_to.r + sp2 * dt):
 		ab.boom.burst(shot_to.at, shot_to.vel, 1.8)
