@@ -62,6 +62,32 @@ func _go(_at: Vector3) -> void:
 		var f := "%s/%s.png" % [out, c[0]]; get_viewport().get_texture().get_image().save_png(f); print("saved ", f)
 	get_tree().quit()
 
+# ---------------- its film: sixteen seconds of it, in so many pictures ----------------
+## stood on the apron while its radar goes round and its turret and guns look about, seen from all round; then (from further back) it drives past you
+func _film(out: String, _at: Vector3) -> void:
+	var n := int(args.film); var i := int(args.get("from", "0")); var st := int(args.get("step", "1")); var end := int(args.get("to", str(n)))
+	while i < mini(n, end):
+		var t := 16.0 * float(i) / n; act(gun, t); var e: Vector3; var o: Vector3; var mm := 34.0
+		if t < 9.0: var a := deg_to_rad(38.0 + 236.0 * smoothstep(-1.5, 10.0, t)); var r := 12.6 - 2.0 * smoothstep(2.0, 6.0, t); e = Vector3(sin(a) * r, 2.0 + 1.9 * smoothstep(2.0, 6.5, t), cos(a) * r); o = Vector3(0, 1.75, -0.2)
+		else: var z := gun.root.position.z; e = Vector3(7.2, 1.45 + 0.35 * smoothstep(9.0, 16.0, t), 1.6); o = Vector3(0, 1.7, z + 0.3); mm = lerpf(40.0, 27.0, smoothstep(10.0, 13.2, t)) + 9.0 * smoothstep(14.2, 16.0, t)
+		cam.fov = rad_to_deg(2.0 * atan(18.0 / mm)); cam.look_at_from_position(e, o, Vector3.UP); sun.directional_shadow_max_distance = 48.0
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/f%04d.png" % [out, i]); i += st
+	print("filmed")
+
+static func act(p: BihoArt.Rig, t: float) -> void:
+	var to := func(a: float, b: float, u: float, v: float) -> float: return lerpf(u, v, smoothstep(a, b, t))
+	# the radar gets up its speed; the turret looks to its left and up, to its right, and ahead again; and once under way after something that flies past
+	var w := maxf(0.0, t - 0.8); p.radar = fposmod(84.0 * minf(w, 2.0) * minf(w, 2.0) * 0.5 + 168.0 * maxf(0.0, w - 2.0), 360.0)
+	p.turn = to.call(1.6, 3.4, 0.0, 58.0) + to.call(4.6, 7.0, 0.0, -96.0) + to.call(7.6, 9.2, 0.0, 38.0) + to.call(10.4, 14.5, 0.0, 74.0)
+	p.up = to.call(2.4, 4.2, 0.0, 41.0) + to.call(4.8, 6.4, 0.0, -30.0) + to.call(7.4, 9.0, 0.0, -6.0) + to.call(10.4, 13.0, 0.0, 19.0); p.pod = to.call(2.6, 4.5, 0.0, 41.0) + to.call(5.0, 6.7, 0.0, -30.0) + to.call(7.6, 9.3, 0.0, -6.0) + to.call(10.6, 13.3, 0.0, 19.0)
+	p.look = 34.0 * sin(t * 0.9) * (1.0 - smoothstep(9.0, 10.0, t))
+	# it gets under way at 9.6 s: leans back as it does, its aerials after it
+	var g := maxf(0.0, t - 9.6); var v := minf(6.4, 1.7 * g); var z := (-13.5 if t >= 9.0 else 0.0) + 0.85 * minf(g, 3.76) * minf(g, 3.76) + 6.4 * maxf(0.0, g - 3.76); var back: float = to.call(9.6, 10.2, 0.0, 1.0) * (1.0 - smoothstep(13.0, 13.8, t))
+	p.root.transform = Transform3D(Basis(Vector3.RIGHT, -0.018 * back + 0.0016 * sin(t * 9.0) * v / 6.4), Vector3(0, 0, z)); p.roll = Vector2.ONE * z; p.sway = Vector2.ONE * (BihoArt.LEAN + 6.0 * back) + Vector2(sin(t * 7.1), sin(t * 6.3 + 2.0)) * (0.25 + 0.2 * v)
+	for i in 12: p.sag[i] = 0.007 * sin(z * 2.3 + i * 1.9) * v / 6.4 - 0.018 * back * p._p[BihoArt.WHEEL + i].z * -1.0
+	p.pose()
+
 func _time(n: String) -> void:
 	var ms := {true: [], false: []}; var tris := {}; var calls := {}
 	for turn in 3:

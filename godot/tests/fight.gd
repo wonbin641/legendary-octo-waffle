@@ -1700,6 +1700,9 @@ func _seat_fight() -> void:
 	check("left for the 메인메뉴 in the middle of it, its sky is empty and its sounds silent; and in the next stage you stand on your own feet, your own gun in hand", left_ == "menu" and sky == 0 and not loud and pl.seat == null and main.world.airbase == null and not main.guns.none and main.state == "playing" and seat.raid == null, [left_, sky, loud, pl.seat == null, main.world.airbase == null, main.guns.none, main.state])
 	main.command("menu")
 
+## how many of 최종장2's four 비호 stand there to be seen
+func _four(raid: NightRaid) -> int: return 0 if raid.rescue == null else raid.rescue.trucks.filter(func(v: Rescue.Van) -> bool: return v.d.there and v.n.is_visible_in_tree()).size()
+
 ## 최종장2 ((다음 버전)), the whole night from the 메인메뉴 to the result, in 하드모드, through the game's own mouse and keys: its film ended by a
 ## key; in the seat it turns to where the command post calls from, puts a flare up there (T) while there is nothing to be seen, lays the
 ## crosshair on the yellow mark and fires, calls the Singung (F); while its belt takes the minute it gets down (G), runs to the next gun (W)
@@ -1742,10 +1745,12 @@ func _night_fight() -> void:
 		if raid.can_call(): _tap(KEY_F); called += int(raid.crew_on != null)
 		var had: int = seat.belt; var at_: Mount = seat.gun; main.tick(DT); if at_ == seat.gun: shots += maxi(0, had - seat.belt)
 	_fire(false); _key(KEY_W, false); for i in int(20.0 / DT): if main.state == "playing": main.tick(DT)
+	var last := [main.state, main.cut.kind()]; for i in 60: main._cut_step(DT)
+	last.append_array([main.state, _four(raid)]); _tap(KEY_SPACE); last.push_back(main.state)      # (the four 비호 by the light of the morning, and a key goes on to the result)
 	var end := [main.state, g.result, Store.save.cleared.has(Store.ST_FINAL2), int(Store.save.money) == int(g.stats.earned) and int(g.stats.earned) > 0, raid.sent]
 	print("   stage 최종장2: %.0f s, shots %d, hits %d, kills %d of %d sent, the runway %.0f, health %.0f, belts %d, flares %d, the Singung %d times, %d other seats, %.1f s on its feet, the relief at %.0f s: %s" % [ticks * DT, shots, main.guns.hits, g.kills, raid.sent, raid.guard, pl.hp, belts, flares, called, seats, walk * DT, over_at, str(end)])
-	check("stage 최종장2 from the 메인메뉴 to its end with the game's own mouse and keys, in 하드모드: its film ended by a key, and you are at the grips; it turns where the command post calls from, puts up flares there, shoots what they show (%d at least), calls the Singung, and while its belt takes the minute gets down, runs to the next gun and takes that seat; the runway holds, after five minutes the 비호 are there, and it is won and paid" % MIN_KILLS[30],
-		way == ["getting", "cutscene", "final", "playing", true, true, 100.0] and shots > 900 and g.kills >= int(MIN_KILLS[30]) and flares >= 2 and called > 0 and belts > 0 and seats > 0 and heeded > 0 and absf(over_at - NightRaid.LAST) < 2.0 and end == ["gameover", "clear", true, true, NightRaid.night_total()] and raid.guard > 0.0, [way, shots, g.kills, flares, called, belts, seats, heeded, over_at, end, raid.guard, low])
+	check("stage 최종장2 from the 메인메뉴 to its end with the game's own mouse and keys, in 하드모드: its film ended by a key, and you are at the grips; it turns where the command post calls from, puts up flares there, shoots what they show (%d at least), calls the Singung, and while its belt takes the minute gets down, runs to the next gun and takes that seat; the runway holds, after five minutes the four 비호 are there, and it is won and paid; they are shown by the light of the morning, and a key goes on from there to the result" % MIN_KILLS[30],
+		way == ["getting", "cutscene", "final", "playing", true, true, 100.0] and shots > 900 and g.kills >= int(MIN_KILLS[30]) and flares >= 2 and called > 0 and belts > 0 and seats > 0 and heeded > 0 and absf(over_at - NightRaid.LAST) < 2.0 and end == ["gameover", "clear", true, true, NightRaid.night_total()] and last == ["cutscene", "tour", "cutscene", 4, "gameover"] and raid.guard > 0.0, [way, shots, g.kills, flares, called, belts, seats, heeded, over_at, end, last, raid.guard, low])
 	main.to_menu(); main.command("menu")
 
 ## 8-1 (1.117.0) from its briefing to the result sheet, by the keys: the look over the palace skipped; W held from the square to his throne; his health

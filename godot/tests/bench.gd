@@ -17,7 +17,8 @@ extends "res://tests/fight.gd"
 ## drawn, so each of these can hold the game up a moment (no picture needed; slower than play). --arms: every gun in turn and
 ## stage 5's things thrown; --bare: without what is drawn ahead (Rehearsal); --ends: the stage brought to its end;
 ## --every=30, with --draw: only every thirtieth frame's picture is drawn, where a renderer in software is too slow for them all
-## (the most of its draw calls and triangles, and its memory, are right then; its means and its times are not; 1.110.0)
+## (the most of its draw calls and triangles, and its memory, are right then; its means and its times are not; 1.110.0), and none of
+## those before --skip=<s> ((다음 버전)); --from=<s>: 최종장2's night begun at that second (its end: 262)
 var o := {"stage": "1", "secs": "60", "level": "high", "out": "", "skip": "0"}
 func _ready() -> void:
 	OS.add_logger(watch); Store.ephemeral = true; Cloud.mute()
@@ -60,6 +61,7 @@ func _ready() -> void:
 			if o.has("first"): _first()
 		print("rehearsal: %d looks, %.0f ms in %d frames, the longest %.0f ms" % [main.game.rehearsal.shown, (Time.get_ticks_usec() - rt) / 1000.0, rn, long])
 	if o.has("first"): await get_tree().process_frame; _first()   # (what is there as the fight begins)
+	if o.has("from") and main.world.airbase != null: load("res://tests/raid_bot.gd").begin(main.world.airbase.raid, float(o.from))
 	var still := PackedFloat32Array()   # (how fast this computer was meanwhile: the same small sum over and over)
 	for i in int(float(o.secs) * 60.0):
 		if i % 15 == 0:
@@ -90,7 +92,7 @@ func _ready() -> void:
 		if stuck > 0.6: stuck = 0.0; _tap(KEY_SPACE)
 		last = Vector3(pl.pos)
 		if o.has("every"):   # (--every: the picture, and the one its shade in the corners is made of)
-			for v: SubViewport in [main.picture.scene_vp, main.world.ao]: if v != null and (v != main.world.ao or v.blur_h.render_target_update_mode != SubViewport.UPDATE_DISABLED): v.render_target_update_mode = SubViewport.UPDATE_ALWAYS if i % int(o.every) == 0 else SubViewport.UPDATE_DISABLED
+			for v: SubViewport in [main.picture.scene_vp, main.world.ao]: if v != null and (v != main.world.ao or v.blur_h.render_target_update_mode != SubViewport.UPDATE_DISABLED): v.render_target_update_mode = SubViewport.UPDATE_ALWAYS if i % int(o.every) == 0 and float(i) * fd >= float(o.skip) - 1.0 else SubViewport.UPDATE_DISABLED
 		var a := Time.get_ticks_usec(); main._process(fd); var b := Time.get_ticks_usec()
 		await get_tree().process_frame
 		var c := Time.get_ticks_usec(); var now := _note()
