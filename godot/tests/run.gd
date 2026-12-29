@@ -28990,6 +28990,16 @@ func _co_dark(M: CoMain, gm: Game) -> void:
 		if sum[k][0] != roundi(NightRaid.night_total() * MANY[k]) or sum[k][1] != sum[k][0] or sum[k][2] != sum[1][2]: bad.push_back([k, "how many", sum[k], sum[1]])
 		for kd: String in was: if absf(hp[[k, kd]] - hp[[1, kd]] * MANY[k]) > 0.6: bad.push_back([k, "health", kd, hp[[k, kd]], hp[[1, kd]]])
 	check(CO + "최종장2's night ((다음 버전)): in the same five minutes and the same seven parts as many times as many as there are more of us, each with as many times the health, and all of them together pay what they pay one alone; the guns are the army's, one to each of us, its own men at what is left", bad.is_empty() and sum[1][2] == [] and at[2] == [{0: 0, 1: 1}, [1, 1, 3, 3]] and at[4] == [{0: 0, 1: 1, 2: 2, 3: 3}, [1, 1, 1, 1]], [bad.slice(0, 6), sum, at])
+	# the relief: each copy for itself had one shot down by a 비호 here that a gun of ours brought down there (coop_check's f2 found it)
+	var got := {}; var what := []; var here := func(r: NightRaid, sec: float) -> void: for i in roundi(sec * 60.0): r.rescue.step(1.0 / 60.0)
+	for host: bool in [true, false]:
+		var c := _co_crew(M, 2, Store.ST_FINAL2, host); gm.begin(Store.ST_FINAL2); var w: NoWire = Coop.wire; var r: NightRaid = gm.world.airbase.raid; var o: CrewNight = c.own; c.live = true; r.wt = NightRaid.LAST; r.relieved(); var f: AirRaid.Flyer; var l := []
+		if host: f = r.send("dart", 0.0); f.at = Vector3(30, 110, -420); f.vel = Vector3(0, 0, 0.01); what = o._what(f, 0).slice(1); here.call(r, 3.0); l = [f.live, r.downed.duplicate()]
+		else:
+			o.word(0, "new", what); f = o.of(int(what[0])); here.call(r, 2.0); l = [[f.live, r.rescue.trucks.any(func(q: Dictionary) -> bool: return q.on != null)]]
+			o.word(0, "aim", [2, f.id]); here.call(r, 2.0); l.push_back([f.live, is_same(r.rescue.trucks[2].on, f)]); o.word(1, "swat", [f.id]); l.push_back(f.live); o.word(0, "swat", [f.id]); l.append_array([f.live, r.downed.duplicate()])
+		Coop._flush(); got[host] = [l, w.letters().filter(func(q: Array) -> bool: return q[1][0] == Crew.OWN and q[1][1] in ["aim", "swat"]).map(func(q: Array) -> Array: return q[1].slice(1))]; c.end()
+	check(CO + "최종장2's relief: what each 비호 fires at and what it brings down is said by one copy, the host's; another's own bring nothing down by themselves, fire at what they are told to, and it falls there too when that is told (by the host, nobody else)", got[true][0] == [false, {"dart": 1}] and got[true][1].size() == 2 and got[true][1][0][0] == "aim" and got[true][1][0][2] == what[0] and got[true][1][1] == ["swat", what[0]] and got[false] == [[[true, false], [true, true], true, false, {"dart": 1}], []], [got, what.slice(0, 2)])
 ## a fight's keeper made by hand, for one of the stages (k 1: none, as alone)
 func _co_crew(M: CoMain, k: int, st: int, host := true) -> Crew:
 	if M.enemies.crew != null: M.enemies.crew.end()

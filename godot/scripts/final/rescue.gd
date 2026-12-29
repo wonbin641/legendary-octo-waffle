@@ -70,24 +70,30 @@ func _place(_dt: float) -> void:
 		var q: Dictionary = trucks[i]; var j := trucks.size() - 1 - i; var k := clampf((t + COME - 0.5 * j) / (COME - 1.0), 0.0, 1.0); var x: float = lerpf(ROLL - GAP * j, q.at.x, 1.0 - pow(1.0 - k, 2.0)); var z: float = q.at.z; var y := maxf(0.0, ab.lay(x, z)); q.n.position = Vector3(x, y, z)
 		var y2 := maxf(0.0, ab.lay(x + 5.0, z)); q.n.rotation.z = lerpf(q.n.rotation.z, atan2(y2 - y, 5.0), 0.2); var on := 1.0 - smoothstep(4.0, 5.0, clear); for e: MeshInstance3D in q.eyes: e.visible = on > 0.5
 		q.lamp.visible = on > 0.5
-## each takes the nearest nobody else has, and fires till it is down
+## each takes the nearest nobody else has, and fires till it is down. (협동: which of them takes what, and what is down, one copy says for
+## all, the host's: CrewNight, "aim" and "swat". Each for itself, what a 비호 had shot down here a gun of ours brought down there)
 func _fire(dt: float) -> void:
+	var led: bool = raid.co != null and not raid.co.leads
 	for i in trucks.size():
 		var q: Dictionary = trucks[i]
-		if q.on != null and (not q.on.live or q.on.gone or not past(i, q.on.at)): q.on = null      # (one that has come behind the battery, as it sees it, is another's)
-		if q.on == null:
+		if q.on != null and (not q.on.live or q.on.gone or not led and not past(i, q.on.at)): q.on = null      # (one that has come behind the battery, as it sees it, is another's)
+		if q.on == null and not led:
 			var best := 9000.0
 			for f in raid.list:
 				if not f.live or trucks.any(func(o: Dictionary) -> bool: return is_same(o.on, f)) or not past(i, f.at): continue
 				var d: float = f.at.distance_to(q.at); if d < best: best = d; q.on = f; q.t = 0.0
-		if q.on == null or t < 0.6 + 0.25 * i: continue
+			if q.on != null and raid.co != null: raid.co.say(["aim", i, q.on.id])
+		if q.on == null or t < 0.6 + 0.25 * i or led and not past(i, q.on.at): continue
 		var f = q.on; f.shown = NightRaid.KEEP; q.t += dt; q.due -= dt; var from := _from(i, int(q.side), f.at); var far := from.distance_to(f.at)
 		if q.due <= 0.0:
 			q.due += 0.5 / RATE; q.side = 1 - int(q.side); var to: Vector3 = f.at + f.vel * (far / V) + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * far * 0.006; var d := (to - from).normalized(); raid.seat.streak(from, d, V, minf(2.4, from.distance_to(to) / V + 0.25), 34.0, 0.085, 1.0)
 			ab.boom.glow_at(from, Vector3.ZERO, 0.05, randf_range(1.1, 1.7), 0.3, AirBoom.FLASH); if randf() < 0.3: ab.boom.soft_at(from, d * 6.0, 1.2, 0.7, 2.4, AirBoom.FLAK)
 			if int(q.side) == 0: night.flash(from, 2.2e3, 0.07)
 			if t >= float(q.loud): q.loud = t + BURST; raid.voice.far("f3_30mm", 0.9, from)
-		if q.t > ON + far / V: raid.swat(f); q.on = null
+		if q.t > ON + far / V and not led: raid.swat(f); q.on = null
+## (협동, by the host's word) number i fires at f from now on
+func aim(i: int, f) -> void:
+	if i >= 0 and i < trucks.size() and f != null and f.live: trucks[i].on = f; trucks[i].t = 0.0
 ## our four, up from the runway behind you and out over the sea
 func _fly(dt: float) -> void:
 	if clear < 1.2: return

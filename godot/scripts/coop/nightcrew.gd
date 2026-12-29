@@ -8,7 +8,8 @@ extends CrewRaid
 ##          Which party is on its way, and how many, the host tells ("party"), and each hears the command post tell of it
 ##   T      everybody has flares of his own; one put up lights the night for all of us ("flare")
 ##   runway the guard; bombs that fall on it are seen by all ("bombs")
-##   비호   they come by the host's clock ("relief") and each copy's fire at what is left there; the host's says when it is won
+##   비호   they come by the host's clock ("relief"); which of them fires at what, and what it brings down, is the host's word on every copy
+##          ("aim", "swat"), and so is when it is won
 
 const BIG := ["an2", "s9", "jet"]      # (HEAVY: these come as many times as many, one after another; of the small ones as many as are then wanting)
 
@@ -73,5 +74,10 @@ func word(from: int, what: String, l: Array) -> void:
 			if j >= 0 and j < NightRaid.PARTS[i].list.size(): r.tell(i, j, int(l[2]), int(l[3]))
 		"bombs": r._bombs(l[0], l[1], clampi(int(l[2]), 1, 8))
 		"relief": r.wt = NightRaid.LAST; r.relieved()
+		"aim":
+			if r.rescue != null: r.rescue.aim(int(l[0]), of(int(l[1])))
+		"swat":
+			var f := of(int(l[0]))
+			if f != null and f.live: r.swat(f)
 		"wave": pass      # (the night's parts go by the clock)
 		_: super.word(from, what, l)

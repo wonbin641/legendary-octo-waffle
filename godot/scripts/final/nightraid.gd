@@ -420,9 +420,10 @@ func relieved() -> void:
 	if over: return
 	over = true; wt = LAST; if rescue == null: rescue = Rescue.new(self, 0.0)
 	if co != null and co.leads: co.say(["relief"])
-## the end of one that a 비호 has shot at: it is theirs, nobody is paid for it
+## the end of one that a 비호 has shot at: it is theirs, nobody is paid for it (협동: so on every copy, by the host's word)
 func swat(f: Flyer) -> void:
-	f.hp = 0.0; f.live = false; f.flash = 1.0
+	if co != null and co.leads: co.say(["swat", f.id])
+	f.hp = 0.0; f.live = false; f.flash = 1.0; downed[f.kind] = int(downed.get(f.kind, 0)) + 1
 	if f.heavy: f.go("fall"); ab.boom.burst(f.at, f.vel, 2.2); f.flash = 0.0
 	else: f.gone = true; ab.boom.burst(f.at, f.vel, float(f.K.big), 0.0); _put_back(f)
 	voice.far("f1_boom" if f.heavy else "f1_burst", 1.0, f.at)
