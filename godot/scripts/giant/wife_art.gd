@@ -53,6 +53,8 @@ void vertex() {
 	//MORE
 }
 """
+## (her skin is drawn as if it lay a millimetre further from the eye than it does: where it touches the edge of what she wears as an arm goes up, the cloth is before it)
+const UNDER := "if (!IN_SHADOW_PASS) { mat3 m = mat3(MODELVIEW_MATRIX); VERTEX += normalize(VERTEX + (MODELVIEW_MATRIX[3].xyz * m) / dot(m[0], m[0])) * 0.0255; }"
 ## what is about her, for all that shines: from above, from the side, from below, and one bright thing (where, how bright)
 const ROOM := """
 uniform vec3 up_ = vec3(0.55, 0.50, 0.44); uniform vec3 side_ = vec3(0.20, 0.17, 0.15); uniform vec3 down_ = vec3(0.07, 0.055, 0.045);
@@ -233,7 +235,8 @@ void vertex() {
 	vec3 pv = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz; vec3 tv = normalize((MODELVIEW_MATRIX * vec4(T, 0.0)).xyz); float size = length(MODELVIEW_MATRIX[1].xyz); bool level = abs(PROJECTION_MATRIX[3][3]) > 0.5; vec3 to = level ? vec3(0.0, 0.0, 1.0) : normalize(-pv); vec3 cv = cross(tv, to); vec3 av = (MODELVIEW_MATRIX * vec4(ac, 0.0)).xyz; av = normalize(av - to * dot(av, to) + vec3(0.00001, 0.0, 0.0)); float cl = length(cv); vec3 side_v = normalize(mix(av, cv / max(cl, 0.0001) * (dot(cv, av) < 0.0 ? -1.0 : 1.0), smoothstep(0.03, 0.22, cl)));   // (a strand that runs along one's line of sight has no side of its own: there the lock's; and never does a ribbon cross itself)
 	float px = (level ? 1.0 : max(-pv.z, 0.0001)) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); float taper = (0.25 + 0.75 * smoothstep(1.0, 0.70, t)) * smoothstep(-0.006, 0.014, t); float hw = thick * size * taper; if (broad > 0.0) hw = w * broad * size * 1.1; else hw = max(hw, least * 0.5 * px * (0.75 + 0.25 * taper) * smoothstep(-0.004, 0.012, t));
 	if ((float(s) + 0.5) / many > b.x && s > 0) hw = 0.0; if (broad > 0.0 && a.y > 0.5 && (a.y < 1.5 || a.y > 3.5 || (a.y < 2.5 && a.z != 2.0 && a.z != 4.0 && a.z != 5.0))) hw = 0.0;   // (her bangs throw no comb of shadows on her brow: their shade is worked out softly beforehand; the long locks before her ears do throw theirs)
-	VERTEX = pv + side_v * side * hw; NORMAL = normalize((MODELVIEW_MATRIX * vec4(N, 0.0)).xyz); way_ = tv; TANGENT = tv; BINORMAL = side_v; look_ = vec4(exp(clamp(a.w, -1.5, 0.95) * 0.62 * mix(0.4, 1.0, root_) + (q4 - 0.5) * 0.36 * mix(0.5, 1.0, root_)) * (a.y < 0.5 ? 1.50 : a.y > 2.5 && a.y < 3.5 ? 1.05 : 1.0) * mix(0.60, 1.0, root_), v, t, mix(0.22, 1.0, smoothstep(-0.9, 0.6, v)) * (1.0 - 0.55 * u * u) * mix(0.42, 1.0, root_) * (a.y > 0.5 && a.y < 1.5 ? 0.62 : 1.0));
+	VERTEX = pv + side_v * side * hw + to * (broad > 0.0 || a.y < 0.5 ? 0.0 : size * 0.065 * smoothstep(0.30, 0.70, t)); NORMAL = normalize((MODELVIEW_MATRIX * vec4(N, 0.0)).xyz); way_ = tv;   // (the ends of her loose locks are drawn as if they lay two millimetres nearer: where one dips into a smiling cheek it is seen on it whole, not as dots)
+	look_ = vec4(exp(clamp(a.w, -1.5, 0.95) * 0.62 * mix(0.4, 1.0, root_) + (q4 - 0.5) * 0.36 * mix(0.5, 1.0, root_)) * (a.y < 0.5 ? 1.50 : a.y > 2.5 && a.y < 3.5 ? 1.05 : 1.0) * mix(0.60, 1.0, root_), v, t, mix(0.22, 1.0, smoothstep(-0.9, 0.6, v)) * (1.0 - 0.55 * u * u) * mix(0.42, 1.0, root_) * (a.y > 0.5 && a.y < 1.5 ? 0.62 : 1.0));
 }
 void fragment() {
 	if (lost(way_) || lost(NORMAL)) discard;
@@ -250,7 +253,7 @@ static func shader(which: String) -> Shader:
 		var s := Shader.new(); var r := Gfx.ALBEDO_GLSL + ROOM
 		match which:
 			"face": s.code = (SKIN % [VERTEX, r]).replace("render_mode cull_disabled, fog_disabled;", "render_mode cull_disabled, fog_disabled;\n#define FACE")
-			"skin": s.code = SKIN % [VERTEX, r]
+			"skin": s.code = SKIN % [VERTEX.replace("//MORE", UNDER), r]
 			"parts": s.code = PARTS % [VERTEX.replace("//MORE", TOOTH), r]
 			"lash": s.code = LASH % [VERTEX.replace("//MORE", THREAD), r]
 			"cloth": s.code = CLOTH % [VERTEX, r]
@@ -296,6 +299,7 @@ static func make(parent: Node3D, tall := TALL_M) -> Rig:
 class Rig extends GiantArt.Rig:
 	var head: Node3D; var hairs: Array[MultiMeshInstance3D] = []; var locks: Array[ShaderMaterial] = []; var tall := TALL_M
 	var storm := 0.0; var wind := Vector3(0.28, 0.0, -1.0).normalized()   # (how hard it blows at her, and which way, in her own space)
+	var flung := Vector2.ZERO   # (in a take: what flings her tail of hair besides, as the film has it (tools/wife/swing.py): to her left and forward as her head faces, shares of what pulls it down)
 	var nodes := PackedVector3Array(); var chains := PackedInt32Array()   # (her hair's joints as they lie at rest, from the head's own joint; where each chain begins, how many it has)
 	var hp := PackedVector3Array(); var hv := PackedVector3Array(); var turns := PackedVector4Array(); var moves := PackedVector4Array(); var _was := Transform3D(); var _size := 0.0; var _hung := false; var _hq := Quaternion.IDENTITY; var _ho := Vector3.ZERO   # (where they are now, how fast; what the shader gets; where her root was, how big; how her head stood)
 	func _init() -> void: pose = GiantPose.new(WifeArt.body()); looks.resize(16)
@@ -318,7 +322,7 @@ class Rig extends GiantArt.Rig:
 		for m in locks: m.set_shader_parameter("turn_", turns); m.set_shader_parameter("move_", moves); m.set_shader_parameter("gust", Vector4(w.x, w.y, w.z, storm * 0.8)); m.set_shader_parameter("clock_", clock)
 	# ---- her hair swings. Each chain is a rope that hangs from her head (rig units, in her root's space): a hanging rope's own forces pull every joint toward
 	# where it lies at rest, that way turned with her only as she faces (the first joints, stiff, go with her whole head); the rest is weight, air and what is behind it
-	const STEP := 1.0 / 120.0; const G_ := 250.0   # (how fine the swing is worked out, a second's share; what pulls it down)
+	const STEP := 1.0 / 120.0; const G_ := 250.0; const HEAVE := 0.5; const MOST := 0.25   # (how fine the swing is worked out, a second's share; what pulls it down; how much further than its own weight would the tail is thrown as her head moves: so it is in the owner's films; and no more than so much of its weight, for when she is pushed. The same numbers stand in tools/wife/swing.py)
 	const SHUT := [[GiantBones.B_NECK, Vector3(0, 0.471, 0.0), Vector3(0, 0.560, 0.030), 0.052], [GiantBones.B_CHEST, Vector3(-0.137, 0.393, 0.022), Vector3(0.137, 0.393, 0.022), 0.062], [GiantBones.B_CHEST, Vector3(-0.055, 0.40, 0.020), Vector3(-0.055, 0.22, 0.040), 0.070], [GiantBones.B_CHEST, Vector3(0.055, 0.40, 0.020), Vector3(0.055, 0.22, 0.040), 0.070], [GiantBones.B_UAL, Vector3(0.137, 0.393, 0.022), Vector3(0.270, 0.248, 0.025), 0.044], [GiantBones.B_UAR, Vector3(-0.137, 0.393, 0.022), Vector3(-0.270, 0.248, 0.025), 0.044], [GiantBones.B_HEAD, Vector3(0, 0.612, 0.022), Vector3(0, 0.618, 0.030), 0.088]]   # (what it cannot go through: which bone, from where to where (metres, as she was made, the ground at -0.8712), how thick)
 	var _seg := PackedVector3Array(); var _long := PackedFloat32Array(); var _off := PackedFloat32Array(); var _fix := PackedFloat32Array(); var _of := PackedInt32Array()   # (each joint from the one before it, at rest; how long that is; how near it may come to each thing; how much it goes with the head; its chain)
 	func _rope() -> void:
@@ -326,26 +330,29 @@ class Rig extends GiantArt.Rig:
 		for c in chains.size() / 2:
 			var b := chains[c * 2]; var k := chains[c * 2 + 1]
 			for i in k:
-				var j := b + i; _of[j] = c; _seg[j] = nodes[j] - nodes[j - 1] if i > 0 else Vector3.ZERO; _long[j] = _seg[j].length(); _fix[j] = 1.0 - smoothstep(0.5, 4.5, i) * 0.97 if c == 0 else 1.0 - 0.55 * smoothstep(0.0, 1.0, float(i) / (k - 1))
-				for q in SHUT.size(): var s: Array = SHUT[q]; var a := _place(s[1]); var e := _place(s[2]); var at_ := nodes[j] + hd; var t := clampf((at_ - a).dot(e - a) / maxf((e - a).length_squared(), 1e-6), 0.0, 1.0); _off[j * SHUT.size() + q] = minf(float(s[3]) * K + (0.75 if c == 0 else 0.12), at_.distance_to(a.lerp(e, t)) - 0.02)
-	static func _place(m: Vector3) -> Vector3: return (m + Vector3(0, 0.8712, 0)) * K
+				var j := b + i; _of[j] = c; _seg[j] = nodes[j] - nodes[j - 1] if i > 0 else Vector3.ZERO; _long[j] = _seg[j].length(); _fix[j] = 1.0 - smoothstep(0.5, 6.0, i) * 0.97 if c == 0 else 1.0 - 0.55 * smoothstep(0.0, 1.0, float(i) / (k - 1))
+				for q in SHUT.size(): var s: Array = SHUT[q]; var a := _place(s[1]); var e := _place(s[2]); var at_ := nodes[j] + hd; var t := clampf((at_ - a).dot(e - a) / maxf((e - a).length_squared(), 1e-6), 0.0, 1.0); _off[j * SHUT.size() + q] = minf(float(s[3]) * WifeBones.K + (0.75 if c == 0 else 0.12), at_.distance_to(a.lerp(e, t)) - 0.02)
+	static func _place(m: Vector3) -> Vector3: return (m + Vector3(0, 0.8712, 0)) * WifeBones.K   # (in this class a bare K is the giant's)
 	## hung anew as it lies at rest (after a cut of the film: what was swinging was another moment's)
 	func hang() -> void: _hung = false
-	var _fresh := false
+	var _fresh := false; var _went := Vector3.ZERO; var _flung := Vector2.ZERO   # (just hung; how fast the root of her tail went a moment ago, and how it was flung)
 	func sway(dt: float) -> void:
 		if nodes.is_empty() or (dt <= 0.0 and _hung): return
 		var h := GiantBones.B_HEAD; var hq := pose.G[h].get_rotation_quaternion(); var ho := pose.P[h]; var sc := root.scale.x; var now := Transform3D(root.basis.orthonormalized(), root.position / maxf(sc, 1e-9)); var same := absf(sc / maxf(_size, 1e-9) - 1.0) < 0.0005; var n := nodes.size(); var nc := chains.size() / 2
 		var rel := now.affine_inverse() * _was if same and _hung else Transform3D(); var ho0 := rel * _ho; var hq0 := (rel.basis.get_rotation_quaternion() * _hq).normalized(); var jump := ho0.distance_to(ho) > maxf(2.5, 230.0 * dt) or hq0.angle_to(hq) > maxf(0.6, 14.0 * dt)
+		var going := Vector3.INF
 		if _hung and not jump:
 			for j in n: hp[j] = rel * hp[j]; hv[j] = rel.basis * hv[j]
+			_went = rel.basis * _went
 			if _fresh:   # (the moment after a cut: if she is on her way her hair already goes with her)
 				var by := ho - ho0; for j in n: hp[j] += by; hv[j] = by / dt
-				ho0 = ho; _fresh = false
+				ho0 = ho; going = by / dt
 		else:   # (put down where it would hang)
 			var y0 := _yaw(hq)
 			for j in n: hv[j] = Vector3.ZERO; hp[j] = ho + hq * nodes[j] if _long[j] == 0.0 else hp[j - 1] + _way(j, hq, y0)
-			ho0 = ho; hq0 = hq; _fresh = true
-		var anew := not _hung or jump; _was = now; _size = sc; _hq = hq; _ho = ho; var steps := clampi(ceili(dt / STEP - 0.01), 1, 12); var dh := dt / steps if not anew else STEP; var calm := 1.0
+			ho0 = ho; hq0 = hq; _went = Vector3.ZERO
+		var anew := not _hung or jump; var even := anew or _fresh; _fresh = anew; if anew: _flung = flung
+		_was = now; _size = sc; _hq = hq; _ho = ho; var steps := clampi(ceili(dt / STEP - 0.01), 1, 12); var dh := dt / steps if not anew else STEP; var calm := 1.0
 		if anew: steps = 90; calm = 1.0 if storm > 0.05 else 0.93   # (in a storm it is already streaming; else it has come to rest on what it lies against)
 		_hung = true; var A := PackedVector3Array(); var E := PackedVector3Array(); var ns := SHUT.size()
 		for s: Array in SHUT: var b: int = s[0]; var r: Vector3 = WifeBones.REST[b]; A.push_back(pose.P[b] + pose.G[b] * (_place(s[1]) - r)); E.push_back(pose.P[b] + pose.G[b] * (_place(s[2]) - r))
@@ -353,19 +360,25 @@ class Rig extends GiantArt.Rig:
 		for s in steps:
 			var k := float(s + 1) / steps; var q := hq0.slerp(hq, k); var o := ho0.lerp(ho, k); var y := _yaw(q); var tm := clock - dt + dh * (s + 1)
 			for c in nc:
-				var b := chains[c * 2]; var m := chains[c * 2 + 1]; var stiff := 1.0 if c == 0 else 1.7; var drag := exp(-(2.0 if c == 0 else 5.0) * dh) * calm; eq[b] = o + q * nodes[b]; hp[b] = eq[b]
+				var b := chains[c * 2]; var m := chains[c * 2 + 1]; var stiff := 1.0 if c == 0 else 1.7; var drag := exp(-(2.0 if c == 0 else 5.0) * dh) * calm; var rub := 14.0 if c == 0 else 9.0; var thrown := Vector3.ZERO; var by := Vector3.ZERO; eq[b] = o + q * nodes[b]
+				if c == 0: var go := (eq[b] - hp[b]) / dh; thrown = ((go - _went) * (0.0 if even else HEAVE)).limit_length(G_ * MOST * dt); _went = go; var fl := _flung.lerp(flung, k); by = y * Vector3(fl.x, 0.0, fl.y) * G_
+				hp[b] = eq[b]
 				for i in range(1, m): var j := b + i; eq[j] = eq[j - 1] + _way(j, q, y)
 				# the forces of a hanging rope, on how far each joint is from where it would hang
 				var u0 := Vector3.ZERO
 				for i in range(1, m):
 					var j := b + i; var u := hp[j] - eq[j]; var g := G_ * stiff / _long[j]; var a := (u0 - u) * (g * (m - i))
 					if i < m - 1: a -= (u - (hp[j + 1] - eq[j + 1])) * (g * (m - i - 1))
-					a += ((hv[j - 1] if i > 1 else Vector3.ZERO) + (hv[j + 1] if i < m - 1 else hv[j]) - hv[j] * 2.0) * 9.0
+					a += ((hv[j - 1] if i > 1 else Vector3.ZERO) + (hv[j + 1] if i < m - 1 else hv[j]) - hv[j] * 2.0) * rub
+					if c == 0: var f := minf(i * 0.25, 1.0); a += by * f; hv[j] -= thrown * f
 					if storm > 0.0: var f := float(i) / m; a += blow * (0.74 + 0.26 * sin(tm * 5.3 + c * 2.1 - f * 3.0) + 0.16 * sin(tm * 11.7 + c * 1.3 - f * 5.0)) + across * (sin(tm * 6.9 + c * 1.7 - f * 4.0) * 0.6 + sin(tm * 13.1 - f * 6.0) * 0.3) * f
 					hv[j] = (hv[j] + a * dh) * drag; u0 = u
 				# moved; no joint further from the one before than it is; out of what it runs into
 				for i in range(1, m):
-					var j := b + i; var was := hp[j]; var p := was + hv[j] * dh; var d := p - hp[j - 1]; var l := d.length(); p = hp[j - 1] + d * (_long[j] / maxf(l, 1e-5)); var free := p
+					var j := b + i; var was := hp[j]; var p := was + hv[j] * dh; var d := (p - hp[j - 1]).normalized()
+					if c == 0 and i > 1: var way := (hp[j - 1] - hp[j - 2]) / _long[j - 1]; var co := d.dot(way); d = (d + way * ((0.64 - co) * 1.5)).normalized() if co < 0.64 else d   # (no joint of the tail bends by more than some fifty degrees)
+					elif c > 0 and storm < 0.05: var way := (eq[j] - eq[j - 1]) / _long[j]; var co := d.dot(way); d = (d + way * ((0.6 - co) * 1.5)).normalized() if co < 0.6 else d   # (nor does a short lock fly further than that from how it hangs)
+					p = hp[j - 1] + d * _long[j]; var free := p
 					for z in ns:
 						if c > 0 and z in [2, 3, 4, 5]: continue
 						var ea := E[z] - A[z]; var w := p - (A[z] + ea * clampf((p - A[z]).dot(ea) / maxf(ea.length_squared(), 1e-6), 0.0, 1.0)); var r := _off[j * ns + z]; var wl := w.length()
@@ -373,6 +386,7 @@ class Rig extends GiantArt.Rig:
 					var v := (free - was) / dh; var out := p - free   # (what it runs into stops it, and does not throw it back)
 					if out.length_squared() > 1e-10: out = out.normalized(); v -= out * minf(v.dot(out), 0.0); v *= 0.96
 					hv[j] = v.limit_length(220.0); hp[j] = p
+		_flung = flung; if going != Vector3.INF: _went = going
 		# what the shader needs of it: how each joint is turned and moved from where it lies on her head at rest
 		var inv := hq.inverse()
 		for c in nc:

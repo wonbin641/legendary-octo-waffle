@@ -11,6 +11,7 @@ head)  $PY grown.py; $PY whole.py; $PY locks.py; $PY lidfit.py "$ROOT/godot/scri
 suit)  $PY hem.py; $PY suit.py; $PY seams.py; $PY sew.py; cp "$W/sewn.npz" "$W/sewn0.npz"; $PY drape.py; $PY shoe.py; $PY trim.py ;;
 flesh) $PY flesh_in.py; (cd flesh && $PY flesh.py web && $PY flesh.py poses && $PY flesh.py fit && $PY flexed.py) ;;
 films) $FIND mpvid.py v1; $FIND mpvid.py v3; $PY smiles.py; $PY calib.py; $PY headpose.py; $PY hems.py; $PY mocap.py; $PY takes.py v1 v3; $PY takes.py pack
+       (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null); $PY swing.py v1 v3; $PY takes.py pack   # (the game works her poses out, her tail of hair is fitted to the films over them, and goes into the takes)
        (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null); [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_takes.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_takes.res" ;;
 pack)  $PY pack.py; $PY pics.py "$W/pics"; cp "$W"/pics/*.webp "$ROOT/godot/art/wife/"; cp "$W/wifebones.gd" "$ROOT/godot/scripts/giant/wife_bones.gd"; (cd "$GAME" && $GODOT --headless --path . -s "$HERE/pack.gd" -- "$W" < /dev/null)
        for n in 0 1 2 s shifts shifts_s locks locks_s; do [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_$n.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_$n.res"; done ;;

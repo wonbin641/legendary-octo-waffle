@@ -187,11 +187,11 @@ def cams(names=('v1', 'v3')):
     for n in names: z = np.load(W + 'take_%s.npz' % n); c = z['cam']; o[n] = dict(f=float(np.exp(c[0])), pitch=float(-c[1]), at=(np.c_[z['O'][:, 0], np.full(len(z['O']), c[2]), c[3] + z['O'][:, 2]] * K).round(3).tolist())
     json.dump(o, open(W + 'cams.json', 'w'))
 def pack(names=('v1', 'v3')):
-    """whole numbers of 16 bits, a row a frame: her middle, fourteen bones' turns, the feet (places, turns), the knees' ways, thirty finger bends, sixteen looks, the eyes (127 a row)"""
+    """whole numbers of 16 bits, a row a frame: her middle, fourteen bones' turns, the feet (places, turns), the knees' ways, thirty finger bends, sixteen looks, the eyes, how the fingers are spread, how her tail of hair is flung (swing.py) (139 a row)"""
     import struct; f = open(W + 'wife_takes.bin', 'wb'); f.write(b'TAKE' + struct.pack('<I', len(names)))
     for n in names:
-        z = np.load(W + 'take_%s.npz' % n); F = len(z['root']); q = lambda a: np.where(np.r_[1., np.cumprod(np.sign((a[1:] * a[:-1]).sum(-1)))][:, None] < 0, -a, a); L = np.stack([q(z['L'][:, j]) for j in range(14)], 1); fq = np.stack([q(z['footq'][:, j]) for j in (0, 1)], 1)
-        R = np.concatenate([z['root'] * K / 32, L.reshape(F, -1), z['foot'].reshape(F, -1) * K / 32, fq.reshape(F, -1), z['knee'].reshape(F, -1) / np.linalg.norm(z['knee'], axis=2, keepdims=True).repeat(3, 2).reshape(F, -1), z['fing'].reshape(F, -1) / 4, z['looks'] / 2, z['gaze'] / 4, z['spr'].reshape(F, -1) / 4], 1); assert R.shape[1] == 137 and np.abs(R).max() <= 1, (R.shape, np.abs(R).max()); f.write(n.encode().ljust(8, b' ') + struct.pack('<2I', F, 137)); f.write(np.round(R * 32767).astype('<i2').tobytes())
+        z = np.load(W + 'take_%s.npz' % n); F = len(z['root']); p = W + 'swing_%s.npz' % n; fl = np.load(p)['push'] if os.path.exists(p) else np.zeros((F, 2)); q = lambda a: np.where(np.r_[1., np.cumprod(np.sign((a[1:] * a[:-1]).sum(-1)))][:, None] < 0, -a, a); L = np.stack([q(z['L'][:, j]) for j in range(14)], 1); fq = np.stack([q(z['footq'][:, j]) for j in (0, 1)], 1)
+        R = np.concatenate([z['root'] * K / 32, L.reshape(F, -1), z['foot'].reshape(F, -1) * K / 32, fq.reshape(F, -1), z['knee'].reshape(F, -1) / np.linalg.norm(z['knee'], axis=2, keepdims=True).repeat(3, 2).reshape(F, -1), z['fing'].reshape(F, -1) / 4, z['looks'] / 2, z['gaze'] / 4, z['spr'].reshape(F, -1) / 4, fl / 4], 1); assert R.shape[1] == 139 and np.abs(R).max() <= 1, (R.shape, np.abs(R).max()); f.write(n.encode().ljust(8, b' ') + struct.pack('<2I', F, 139)); f.write(np.round(R * 32767).astype('<i2').tobytes())
     f.close(); print('takes packed', names, os.path.getsize(W + 'wife_takes.bin') // 1024, 'KiB')
 if __name__ == '__main__':
     for n in [a for a in sys.argv[1:] if a != 'pack'] or ([] if 'pack' in sys.argv else ('v1', 'v3')): make(n)

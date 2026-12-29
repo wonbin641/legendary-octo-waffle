@@ -7,7 +7,7 @@ extends GiantMoves
 ##   and over a take a hand may be told where to go, as in any clip (hand_l, hand_r; {} is the take's own), and what she says (say)
 ## And over a clip that is told in words lies what lives in her all the while (life)
 
-const FPS := 24.0; const WIDE := 137                      # (frames a second of a take; numbers a frame: middle 3, turns 14 x 4, feet 2 x 3 and 2 x 4, knees 2 x 3, fingers 30, looks 16, eyes 2, how the fingers are spread 10)
+const FPS := 24.0; const WIDE := 139                      # (frames a second of a take; numbers a frame: middle 3, turns 14 x 4, feet 2 x 3 and 2 x 4, knees 2 x 3, fingers 30, looks 16, eyes 2, how the fingers are spread 10, how her hair is flung 2)
 const TAKEN := [0, 1, 2, 3, 4, 5, 6, 30, 7, 31, 8, 32, 10, 34]   # (the bones a take turns)
 static var _films := {}; static var _takes: Resource
 ## both takes unpacked, before a clip asks for one (some thirty thousand numbers each: not in the middle of a film)
@@ -47,6 +47,7 @@ func _play(p: GiantPose, at: float) -> void:
 		for i in 5:
 			for j in 3: p.L[GiantPose.FINGER[s][i * 3 + j]] = Quaternion(who.curls[s][i], r[79 + s * 15 + i * 3 + j]) if j > 0 else Quaternion(who.hands[s][1], -r[127 + s * 5 + i]) * Quaternion(who.curls[s][i], r[79 + s * 15 + i * 3])
 	p.solve(); _told(p, at)
+	rig.flung = Vector2(r[137], r[138])
 	for i in 16: rig.looks[i] = clampf(r[109 + i], 0.0, 1.2)
 	if clip.has("open"):   # (she speaks: her lips are the line's)
 		for i in [1, 2, 11, 12, 13]: rig.looks[i] = clampf(super_f(["", "open", "roar"][i] if i < 3 else FACES[i], at), 0.0, 1.2)
@@ -186,6 +187,7 @@ func hand(nm: String, at: float, swing: float) -> Dictionary:
 		o.late = super(nm, at - HAND_LATE, swing).mix
 	return o
 func pose(at: float) -> void:
+	rig.flung = Vector2.ZERO
 	if not clip.has("take"):
 		_life = super.f1("life", at, 1.0); _on = weight(at) * _life * _still(at) if not clip.has("sit") else 0.0
 		rig.pose.lift = 0.020 * sin(at * TAU * (0.27 + 0.10 * clampf(super.f1("breath", at, 1.0) - 1.0, 0.0, 2.0)) - 0.4) * super.f1("breath", at, 1.0) * _life; super(at)
