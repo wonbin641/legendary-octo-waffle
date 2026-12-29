@@ -202,12 +202,12 @@ func pose(at: float) -> void:
 func _rest(p: GiantPose, at: float, trem: float) -> void:
 	super(p, at, trem)
 	for s in 2:   # (at ease each finger is a little more bent than the one before it, and none keeps quite still)
-		var h := hand("hand_" + "lr"[s], at - HAND_LATE, 0.0); var held := 0.0
-		for m: Array in h.mix: var q: Dictionary = m[1]; held += clampf(float(m[0]), 0.0, 1.0) * (1.0 if q.has("w") else clampf(q.get("fist", 0.0) * 2.2 - 0.35, 0.0, 1.0))
-		var ease := (1.0 - clampf(held, 0.0, 1.0)) * _life
+		var h := hand("hand_" + "lr"[s], at - HAND_LATE, 0.0); var held := 0.0; var told := 0.0
+		for m: Array in h.mix: var q: Dictionary = m[1]; var k := clampf(float(m[0]), 0.0, 1.0); told += k * float(q.get("easy", 0.0)); held += k * (1.0 if q.has("w") or q.has("as") else clampf(q.get("fist", 0.0) * 2.2 - 0.35, 0.0, 1.0))
+		var ease := (1.0 - clampf(held, 0.0, 1.0)) * _life; var lax := ease * (1.0 - clampf(told, 0.0, 1.0))   # (the easy hand of the pictures hangs so already)
 		for i in range(1, 5):
-			for j in 3: var b: int = GiantPose.FINGER[s][i * 3 + j]; p.L[b] = p.L[b] * Quaternion(who.curls[s][i], ([0.16, 0.24, 0.31, 0.36][i - 1] * [0.75, 1.15, 0.80][j] + 0.045 * drift(at * 1.1, s * 5.0 + i * 1.3 + j * 0.2)) * ease)
-		var tb: int = GiantPose.FINGER[s][1]; p.L[tb] = p.L[tb] * Quaternion(who.curls[s][0], (0.16 + 0.03 * drift(at, s * 7.0)) * ease)
+			for j in 3: var b: int = GiantPose.FINGER[s][i * 3 + j]; p.L[b] = p.L[b] * Quaternion(who.curls[s][i], [0.16, 0.24, 0.31, 0.36][i - 1] * [0.75, 1.15, 0.80][j] * lax + 0.045 * drift(at * 1.1, s * 5.0 + i * 1.3 + j * 0.2) * ease)
+		var tb: int = GiantPose.FINGER[s][1]; p.L[tb] = p.L[tb] * Quaternion(who.curls[s][0], 0.16 * lax + 0.03 * drift(at, s * 7.0) * ease)
 	_face(at)
 ## all of her face: what the clip says, and what goes with it
 func _face(at: float) -> void:

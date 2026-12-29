@@ -4,7 +4,8 @@
 웹판(GitHub는 파일 하나에 100 MB까지)과 안드로이드 앱(휴대폰)에는 큰 그림 대신 이것만 담고(godot/export_presets.cfg의 exclude_filter),
 설치 파일로 하는 게임도 그래픽이 낮음이면 이것을 씁니다(그래픽 메모리가 4분의 1). 고르는 것은 Gfx.pic. 큰 그림을 새로 만들면 이것도 다시 만듭니다:
   python3 tools/half_pictures.py godot/art/patrol/patrol_{col,nrm,mat}.webp godot/art/drone/drone_{col,nrm,mat}.webp godot/art/{saber/saber,rhino/rhino}_bump.webp
-  python3 tools/half_pictures.py godot/art/giant/giant_{body,head}_{skin,bump}.webp godot/art/giant/{giant_sky,giant_puff,giant_pore,man_hair}.webp godot/art/wife/{wife_{wool,linen,knit},near_grain}.webp   (거인의 부인의 것은 tools/wife/pics.py가 스스로 만듦)
+  python3 tools/half_pictures.py godot/art/giant/giant_{body,head}_{skin,bump}.webp godot/art/giant/{giant_sky,giant_puff,giant_pore,man_hair}.webp godot/art/wife/{wife_{wool,linen,knit,body,body_aux,body_bump,face,face_aux,eye,shoe},near_grain}.webp
+짝이 큰 그림과 달라지면 run.tscn -- --only=packs 가 알려 줍니다.
 색과 동물·사람의 주름(bump: 큰 그림도 손실), 머리카락과 천의 올은 손실 webp로, 결(기울기 r·g, 그늘 b)과 재질(거칠기 r, 금속 g, 빛나는 곳 b)은 눈금만 조금 굵게 하고 무손실로 둡니다(까닭은 tools/drone/pictures.py).
 들여오는 설정은 큰 그림의 것 그대로이고, 번호(uid)만 새로 받습니다(한 번 받은 번호는 그대로). 만든 뒤 godot --import 를 한 번 돌립니다."""
 import os, re, sys

@@ -5,6 +5,12 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d as gf
 from place import *
 K = 25.5; D = torch.float32; T_ = M.T_; RR = M.REST; HA = M.HA; LO = np.array([[-.45, -.30, -.30], [-.40, -.15, -.10], [-.35, -.20, -.10], [-.35, -.20, -.10], [-.40, -.20, -.10]]); HI = np.array([[.70, .75, .80], [1.25, 1.55, .85], [1.25, 1.60, .9], [1.25, 1.60, .9], [1.25, 1.60, .9]])
+def tips():
+    """from each finger's last joint to where the finder marks its end, on the nail: a little short of the end itself"""
+    V, _, b, w = S.read(0)[:4]; V = V / K; o = np.zeros((2, 5, 3))
+    for s in (0, 1):
+        for k in range(5): h = HA[s] + 3 + 3 * k; q = V[(w * (b == h)).sum(1) > .5] - RR[h]; e = q[np.argsort(-np.linalg.norm(q, axis=1))[:16]].mean(0); L = np.linalg.norm(e); o[s, k] = e * (L - .0045) / L
+    return o
 def normal(s): r = RR[HA[s]:HA[s] + 16]; n = np.cross(r[4] - r[0], r[13] - r[0]) * (1 if s == 0 else -1); n = n / np.linalg.norm(n); return n
 def fan(s):
     """how each finger lies in the palm's plane at rest, against the middle one (turn about the palm's normal, radians)"""
@@ -16,10 +22,11 @@ def places(ang, spr, s):
     """(F, 5, 3) bends and (F, 5) spreads -> (F, 5, 4, 3): each finger's three joints and its tip from the wrist, in the hand's own space"""
     r = RR[HA[s]:HA[s] + 16]; n = normal(s); o = []
     for k in range(5):
-        ax = M.CURL[s][k]; p = T_(np.tile(r[1 + 3 * k] - r[0], (len(ang), 1))); b = [r[2 + 3 * k] - r[1 + 3 * k], r[3 + 3 * k] - r[2 + 3 * k]]; b.append(b[1] * (.95 if k == 0 else 1.05)); R_ = rot(n, spr[:, k]); q = [p]
+        ax = M.CURL[s][k]; p = T_(np.tile(r[1 + 3 * k] - r[0], (len(ang), 1))); b = [r[2 + 3 * k] - r[1 + 3 * k], r[3 + 3 * k] - r[2 + 3 * k], TIP[s, k]]; R_ = rot(n, spr[:, k]); q = [p]
         for j in range(3): R_ = R_ @ rot(ax, ang[:, k, j]); p = p + R_ @ T_(b[j]); q.append(p)
         o.append(torch.stack(q, 1))
     return torch.stack(o, 1)
+TIP = tips()
 def fit(m, film, n=500, say=True):
     """m: what mocap.py found (its hands' turns and places, its lens). -> bends (F, 2, 5, 3), spreads (F, 2, 5), a small turn of each hand (F, 2, 3)"""
     import pickle; d = pickle.load(open(W + film + '.pkl', 'rb')); f = d['f']; F = len(f); w_, h_ = d['size']; cam = np.array(m['cam'], float).ravel(); xy = np.zeros((F, 2, 21, 2)); wd = np.zeros((F, 2, 5, 4, 3)); w = np.zeros((F, 2))

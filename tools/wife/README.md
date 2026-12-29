@@ -25,6 +25,9 @@ uv venv -p 3.11 build/wife/finders && uv pip install --python build/wife/finders
 ./build.sh flesh    # 살이 어깨·엉덩이·팔꿈치·무릎에서 어떻게 밀리는지(한 시간쯤)
 ./build.sh films    # 두 영상의 뼈대, 웃는 얼굴, 게임의 몸짓
 ./build.sh pack     # 모두 묶어 godot/art/wife/와 wife_bones.gd로(6분쯤)
+./build.sh hands    # 그림 여덟 장의 손 모양(다섯 분쯤). hands.py를 고쳤으면 다음에 films를 다시
+./build.sh grips    # 병과 창살을 쥐고 가슴과 무릎에 얹는 손을 살갗으로 맞추기(두 분쯤; 나온 줄을 giant_tale.gd에 손으로 옮김)
+./build.sh laugh    # 두 몸짓의 표정을 영상의 얼굴에 한 번 더 맞추기(네 번 되풀이, 20분쯤)
 ./build.sh guide    # 안내판의 얼굴 여덟 장
 ```
 
@@ -42,21 +45,24 @@ uv venv -p 3.11 build/wife/finders && uv pip install --python build/wife/finders
 | --- | --- |
 | `place.py` `ras.py` `simp.py` `loops.py` | 자리들 / 작은 z버퍼와 카메라 / 메시 줄이기(meshoptimizer) / 눈꺼풀과 입술을 따라가는 점의 줄 |
 | `mpstill.py` `mpvid.py` `matte.py` `labels.py` `bigger.py` `lean.py` | 그림과 영상에서 관절·손·얼굴의 자리 / 사람만 오려 내기 / 천·살·머리카락·신발 가르기 / 네 배로 크게 / 면이 기운 방향 |
-| `base.py` `fit.py` `skin.py` `hands.py` | 바탕의 어른 여자와 거인과 같은 뼈 57개 / 여덟 장에 한꺼번에 맞추기(모양의 값, 관절, 카메라) / 값으로 안 되는 나머지를 윤곽까지 매끄럽게 / 손은 MakeHuman의 깨끗한 손으로 |
+| `base.py` `fit.py` `skin.py` `hands.py` | 바탕의 어른 여자와 거인과 같은 뼈 57개 / 여덟 장에 한꺼번에 맞추기(모양의 값, 관절, 카메라) / 값으로 안 되는 나머지를 윤곽까지 매끄럽게 / 손은 MakeHuman의 깨끗한 손으로 바꾸고, 엄지와 손바닥의 길이는 그림과 게임의 손을 같은 신경망으로 읽어 견준 만큼 줄임(`LONG`). 손가락의 뼈도 새 손의 마디 안으로 옮깁니다(`w/clean_J.npy`, `pose.rests`: 이것이 없으면 손가락이 마디가 아닌 곳에서 굽음) |
 | `faceview.py` `facefind.py` `facemarks.py` `face.py` `facefit.py` `prep.py` `relief.py` | 얼굴: 표시점 478개가 메시의 어디인지, 맞추기, 귀와 턱 밑, 입체(그림의 기운 방향까지) |
 | `grown.py` `whole.py` | 어른으로 다듬기 / 곱게 나눈 온몸(그림의 틀과 게임의 틀). 어깨 위와 바깥의 모서리를 둥글게 하는 것도 `whole.py`의 `shoulders` |
 | `colour.py` `blend.py` `paint.py` `crease.py` `eye.py` `lash.py` `lidfit.py` | 그림의 색에서 빛을 떼어 살빛을 읽고, 얼굴의 그림 4096 × 2048(눈썹은 한 올씩, 눈화장, 입술), 입과 콧구멍의 그늘, 눈, 속눈썹 한 올씩, 눈동자를 가리는 눈꺼풀의 선 |
-| `bodypic.py` `bodycol.py` | 팔·어깨·목·손의 그림(손마디와 손톱까지) |
+| `bodypic.py` `bodycol.py` | 팔·어깨·목·손의 그림(손마디와 손톱까지). 손의 색도 그림의 손과 같은 자리끼리 견준 값입니다: 손등은 아래팔만큼 희고, 손마디와 손가락이 붉고, 손끝이 가장 붉음 |
 | `hem.py` `suit.py` `seams.py` `sew.py` `drape.py` `trim.py` `shoe.py` | 운동복의 단(팔 둘레의 깊이는 `armholes`: 여섯 장이 서로 달라 가운데로), 팽팽한 천, 밝은 이음매, 바느질과 가장자리(단 가까이에서 그물을 3 mm로 나눈 뒤 자르고, 자른 자리의 바늘 같은 삼각형을 없앰), 오목한 곳을 건너는 천, 양말과 팔찌, 신발 |
 | `vest.py` `tuck.py` | 팔을 들 때 살은 움직이고 천은 몸통에 남아 살 위로 미끄러지는 만큼 / 컷씬과 두 영상의 자세 251개를 모두 잡아 보고, 어느 자세에서든 어깨끈과 팔 둘레의 가장자리를 넘는 살을 끈 밑으로 눌러 넣기(대부분 1 mm 안쪽; `pack.py`가 부릅니다) |
 | `locks.py` | 머리카락 1,640 가닥다발: 빗어 넘긴 머리, 앞머리와 옆머리, 묶은 머리, 잔머리. 흔들리는 사슬 여덟. 그림의 머리와 어디가 다른지는 `hairdiff.py gafh`(빨강은 우리 것만, 파랑은 그림에만) |
 | `looks.py` `mouth.py` `smiles.py` `filmed.py` | 표정 열여섯과 눈 감기, 이와 혀, 영상의 웃음 두 가지를 읽어 얼굴로 |
 | `flesh_in.py` `flesh/` | 살이 어떻게 밀리는지: 거인과 같은 셈(`tools/giant/flex.py`)을 그녀의 크기와 자세 서른여섯으로. 몸의 모양을 조금만 고쳤으면 다시 풀지 않아도 됩니다: `flesh_in.py`와 `flesh/flexed.py`만 돌리면 풀 때의 몸(`w/flex/w/solved.npz`)과 달라진 만큼을 뼈를 따라 옮깁니다 |
-| `calib.py` `headpose.py` `hems.py` `mocap.py` `fingfit.py` `takes.py` `takes.gd` | 영상의 몸짓: 찾은 자리가 뼈의 어디인지, 머리가 향한 쪽, 바짓단, 프레임마다의 뼈대와 카메라, 손가락, 게임의 몸짓으로(선 발은 붙들고, 가는 발은 띄우고, 손은 몸에서 떼거나 얹음) |
+| `calib.py` `headpose.py` `hems.py` `mocap.py` `fingfit.py` `takes.py` `takes.gd` | 영상의 몸짓: 찾은 자리가 뼈의 어디인지, 머리가 향한 쪽, 바짓단, 프레임마다의 뼈대와 카메라, 손가락, 게임의 몸짓으로(선 발은 붙들고, 가는 발은 띄우고, 손은 몸에서 떼거나 얹음; 입술에 댄 손끝은 영상의 렌즈로 본 자리에서 입술에 닿게 하고, 팔과 엄지가 그것을 따라감: `takes.lay`) |
 | `outline.py` | 신경망이 찍은 관절은 골반의 기울기와 뒤꿈치를 드는 몸짓을 절반쯤 놓칩니다. 그래서 `mocap.py`의 마지막 단계가 영상에서 가장 또렷한 것, 곧 검은 옷의 윤곽을 읽어 골반과 두 다리를 그 위에 얹습니다. 혼자 돌리면(`outline.py v1 v3`) 게임의 몸짓과 영상의 옷이 겹치는 넓이를 알려 줍니다 |
 | `swing.py` | 묶은 머리의 흔들림. 게임은 묶은 머리를 매달린 밧줄로 셈합니다(`WifeArt.Rig.sway`; 여기의 `_run`과 숫자까지 같아야 하니 한쪽을 고치면 다른 쪽도 고칩니다). 영상의 머리는 어떤 밧줄보다 크게 날려서, 프레임마다 묶은 머리가 보이는 자리를 읽고 밧줄이 거기 놓이게 하는 작은 힘(옆과 앞뒤, 가장 셀 때도 머리 무게의 0.9배)을 찾아 몸짓의 마지막 두 칸에 넣습니다. 그대로 두면 영상에서 평균 4.0점과 3.6점(화면의 폭이 720점), 넣으면 1.0점과 0.8점 벗어납니다. 머리에 가려 영상에서 보이지 않는 때는 밧줄에 맡깁니다 |
+| `mpgame.py` `smiled.py` | 얼굴을 두 번째로 읽기. 얼굴 찾는 신경망은 옆을 돌아본 얼굴의 웃음을 다문 입으로 읽습니다. 그래서 게임의 얼굴도 영상의 렌즈로 그려(`wife_show.tscn -- --take=v3 --cams=… --box=face --quick`) 같은 신경망에 보이고(`mpgame.py`), 두 얼굴의 478곳이 어긋난 만큼을 게임의 표정 여덟(미소, 이를 보이는 웃음, 벌린 입, 감은 눈, 크게 뜬 눈, 볼, 올린 눈썹, 내린 눈썹)이 얼마나 더 있어야 하는지로 풉니다(`smiled.py`). 웃을 때 윗니 아래의 어두운 틈의 높이도 함께 맞춥니다. 그리고 읽고 고치기를 네 번쯤 하면 표정마다 0.06 안으로, 입술 사이는 1 mm 안팎으로 맞습니다. 얼굴이 옆으로 다 돌아가 찾지 못하는 때는 눈으로 읽은 값(`EYE`)입니다 |
 | `facediff.py` | 게임에서 찍은 몸짓의 얼굴을 영상의 얼굴과 같은 신경망으로 읽어 견주고, 웃을 때 모자라거나 지나친 만큼을 `filmed.py`에 넘깁니다(없으면 없는 대로 돌아갑니다) |
 | `posejson.py` | 그림 여덟 장의 자세와 카메라(`w/poses.json`; 보는 장면 `wife_show.tscn`이 씀) |
+| `mphands.py` `handfit.py` | 그림 여덟 장의 손: 손마다 관절 스물하나를 아홉 번 읽어(`mphands.py`) 여덟 장이 함께 쓰는 편안한 손 하나와 장마다의 작은 차이로 풉니다(`handfit.py`: 아래팔의 비틀림, 손목, 손가락). 게임의 손도 그려 같은 신경망으로 읽으면(`./build.sh hands`가 세 번 되풀이) 신경망이 늘 틀리게 보는 만큼이 빠집니다. 그 편안한 손은 컷씬에서 늘어뜨린 손이 됩니다(`WifeBones.EASY`, 손을 말하는 말의 `easy`) |
+| `grips.py` | 물건을 쥐는 손. 장면마다의 팔과 물건의 자리(`wife_show.tscn -- --held=…`)를 읽고, 가까이에서 보는 메시의 손 살갗이 물건에 닿되 그 속으로 들어가지 않게 손목의 자리와 손의 방향과 손가락 마디 열다섯과 벌림 다섯을 풉니다. 손은 펴진 채로 손바닥 쪽에서 다가와 손바닥, 손가락의 뿌리, 끝의 차례로 닿습니다. 빈 병(왼손은 밑, 오른손은 뒤), 플라스크, 창살, 가슴에 얹은 손, 앉아서 허벅지에 얹은 손의 여섯입니다. 나온 줄은 `giant_tale.gd`의 `UNDER`·`BEHIND`·`FLASK`·`BAR`·`HEART`·`LAP`이고, 맞는지는 `run.tscn -- --only=secret`이 봅니다 |
 | `pack.py` `pack.gd` `pics.py` | 모두를 메시 넷(가까이, 중간, 멀리, 가벼운 것)과 표와 그림으로 |
 | `guideface.py` | 게임의 모델로 찍은 작은 얼굴 여덟 장(`godot/tests/wife_face.tscn`)을 한 장으로 |
 | `clay.py` `dressed.py` `over.py` `seeit.py` `close.py` `facelook.py` `earlook.py` `handlook.py` `armlook.py` `leanlook.py` `seamlook.py` `shoelook.py` `hairlook.py` `fleshlook.py` `posed.py` `posedlook.py` `skinny.py` `cover.py` `unfold.py` `zoom.py` | 만드는 동안 보거나 재는 것(옷을 입은 모습으로) |
@@ -73,7 +79,7 @@ uv venv -p 3.11 build/wife/finders && uv pip install --python build/wife/finders
 | 표정과 살과 옷이 밀리는 표 / 가벼운 짝 | | | 3,617,727 / 277,882 B |
 | 두 영상의 몸짓(10초씩) | | | 103,991 B |
 
-그림은 얼굴 4096 × 2048, 몸 4096 × 3328, 눈 2048 × 2048, 신발 2048 × 1100이고, 반 크기의 짝(`*_s.webp`)이 있습니다. 큰 것은 웹판과 앱에 담지 않습니다(`godot/export_presets.cfg`의 `exclude_filter`, `run.tscn -- --only=packs`가 봄). 그림의 `.import`는 손으로 적은 것이라(손실 0.94, 밉맵) 지우지 않습니다.
+그림은 얼굴 4096 × 2048, 몸 4096 × 3328, 눈 1024 × 1024, 신발 2048 × 1100이고, 반 크기의 짝(`*_s.webp`)이 있습니다. 큰 것은 웹판과 앱에 담지 않습니다(`godot/export_presets.cfg`의 `exclude_filter`, `run.tscn -- --only=packs`가 봄). 그림의 `.import`는 손으로 적은 것이라(손실 0.94, 밉맵) 지우지 않습니다.
 
 ## 틀
 

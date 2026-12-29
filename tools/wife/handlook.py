@@ -10,4 +10,4 @@ def draw(X, Fq, J, name, back=1, H=1100, W_=900, span=.2, wire=True, s='.L', col
         for i in np.flatnonzero(fn & (fz[:, 2] < zz + .003) & (fz[:, 0] > 0) & (fz[:, 0] < W_) & (fz[:, 1] > 0) & (fz[:, 1] < H)): cv2.polylines(im, [np.round(p[Fq[i]][:, :2] * 8).astype(np.int32)], True, (60, 60, 160), 1, cv2.LINE_AA, 3)
     cv2.imwrite(O + name + '.jpg', im, [1, 90]); return im
 if __name__ == '__main__':
-    b = B.read(); Fq = b[2][b[4]['body']]; z = np.load(W + 'head4.npz'); X = z['V'][:B.NV]; J = PO.joints(z['V']); a = draw(X, Fq, J, 'h1'); c = draw(X, Fq, J, 'h2', back=-1); cv2.imwrite(O + 'handwire.jpg', np.hstack([a, c]), [1, 90])
+    b = B.read(); Fq = b[2][b[4]['body']]; z = np.load(W + 'head4.npz'); X = z['V'][:B.NV] + np.load(W + 'clean_D.npy'); J = PO.rests(z['V']); a = draw(X, Fq, J, 'h1'); c = draw(X, Fq, J, 'h2', back=-1); cv2.imwrite(O + 'handwire.jpg', np.hstack([a, c]), [1, 90])

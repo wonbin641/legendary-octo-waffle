@@ -21,6 +21,7 @@ const FINGER := [[B_F11L, B_F12L, B_F13L, B_F21L, B_F22L, B_F23L, B_F31L, B_F32L
 class Body:
 	var rest: Array; var hands: Array; var curls: Array; var between: Array;   # (hands, curls: left and right)
 	var along: Dictionary = ALONG; var flex: Array = FLEX   # (the way each limb lies at rest; how the flesh about shoulders and hips shifts with it)
+	var easy: Array = []   # (a left hand hanging at ease, as the owner's pictures of her have it: the fingers' fifteen bends, then how far each leans over; none: as at rest)
 	var droop := 0.0   # (how far the shoulders sink, in radians, where the arms hang: a slight woman's; his do not)
 	var girth := Vector3.ZERO   # (how far from the middle of the hips a hanging wrist keeps: to the side, before and behind, and where that middle is; 0: it hangs as it hangs)
 	var hang: Array[Vector3] = []; var elbow: Array[Vector3] = []   # (where a wrist is from its shoulder when the arm hangs, and which way the elbow points then: as at rest, unless told)
@@ -121,7 +122,8 @@ func _palm(s: int, f: Vector3, p: Vector3) -> void:
 ## where he stands): at, yaw: where he stands and which way he faces; hips: where from the middle between his feet at rest; lean:
 ## the pelvis (forward, left, over to the right); back: the spine's; head: from the chest's; hand_l/r: {at (from his chest's
 ## middle as he is turned, or `w`: a place in the room), pole (which way the elbow), f (the knuckles), p (the palm), fist 0..1,
-## up (the shoulder raised), spread, point (the first finger so much straighter than the rest)}; foot_l/r: {at: where the ankle is from where it stands at rest, yaw, pitch (heel up), toe, knee}
+## up (the shoulder raised), spread, point (the first finger so much straighter than the rest), easy (0..1: the fingers as they hang at ease),
+## as (the fingers themselves, twenty numbers like Body.easy: a hand upon a thing, tools/wife/grips.py), leg (at, f and p are told from the thigh on that side, not the chest: a hand laid on it)}; foot_l/r: {at: where the ankle is from where it stands at rest, yaw, pitch (heel up), toe, knee}
 func set_by(d: Dictionary) -> GiantPose: body(d); hands(d); return self
 func body(d: Dictionary) -> void:
 	for b in N: L[b] = Quaternion.IDENTITY
@@ -142,24 +144,28 @@ func hands(d: Dictionary) -> void:
 	for s in 2:
 		var q: Dictionary = d.get("hand_" + "lr"[s], {}); var side := 1.0 if s == 0 else -1.0; var cl: int = B_CLAVL if s == 0 else B_CLAVR; var ua: int = LIMB[s][0]; var sh := P[ua]; var M: Array = q.mix if q.has("mix") else [[1.0, q]]
 		var c0 := ch.transposed() * (sh - P[cl]); var sink := ch * (Basis(Vector3.BACK, -who.droop * side) * c0 - c0)
-		var w := Vector3.ZERO; var pole := Vector3.ZERO; var up := 0.0; var upk := 0.0; var fist := 0.0; var spread := 0.0; var point := 0.0; var ff := Vector3.ZERO; var pp := Vector3.ZERO; var own := 0.0
+		var w := Vector3.ZERO; var pole := Vector3.ZERO; var up := 0.0; var upk := 0.0; var fist := 0.0; var spread := 0.0; var point := 0.0; var soft := 0.0; var own_ := PackedFloat32Array(); var ff := Vector3.ZERO; var pp := Vector3.ZERO; var own := 0.0
 		for m: Array in M:
 			var k: float = m[0]; var h: Dictionary = m[1]; var hung := false
 			if h.has("w"): w += (h.w as Vector3) * k
-			elif h.has("at"): var o: Vector3 = h.at; w += (mid + ch * Vector3(o.x * side, o.y, o.z)) * k
+			elif h.has("at"): var o: Vector3 = h.at; o.x *= side; w += (P[LIMB[2 + s][0]] + G[LIMB[2 + s][0]] * o if h.has("leg") else mid + ch * o) * k
 			else: hung = true; w += _beside(sh + sink + hang * (Basis(Vector3.RIGHT, -float(h.get("swing", 0.0))) * who.hang[s]), side) * k
 			var po: Vector3 = h.get("pole", Vector3(who.elbow[s].x * side, who.elbow[s].y, who.elbow[s].z) if hung else Vector3(0.75, -0.35, -0.55)); pole += po * k
 			if h.has("up"): up += float(h.up) * k; upk += k
 		if q.has("off"): var o: Vector3 = q.off; w += ch * Vector3(o.x * side, o.y, o.z)
 		for m: Array in q.get("late", M):
-			var k: float = m[0]; var h: Dictionary = m[1]; fist += float(h.get("fist", 0.0)) * k; spread += float(h.get("spread", 0.0)) * k; point += float(h.get("point", 0.0)) * k
-			if h.has("f"): var room: bool = h.get("room", false); var f1: Vector3 = h.f; var p1: Vector3 = h.p; own += k; ff += (f1 if room else ch * Vector3(f1.x * side, f1.y, f1.z)).normalized() * k; pp += (p1 if room else ch * Vector3(p1.x * side, p1.y, p1.z)).normalized() * k
+			var k: float = m[0]; var h: Dictionary = m[1]; fist += float(h.get("fist", 0.0)) * k; spread += float(h.get("spread", 0.0)) * k; point += float(h.get("point", 0.0)) * k; var a_: Array = h.get("as", who.easy); var ak: float = k if h.has("as") else float(h.get("easy", 0.0)) * k
+			if ak != 0.0 and a_.size() == 20:
+				if own_.is_empty(): own_.resize(20); own_.fill(0.0)
+				soft += ak
+				for i in 20: own_[i] += float(a_[i]) * ak
+			if h.has("f"): var room: bool = h.get("room", false); var f1: Vector3 = h.f; var p1: Vector3 = h.p; var on_ := G[LIMB[2 + s][0]] if h.has("leg") else ch; own += k; ff += (f1 if room else on_ * Vector3(f1.x * side, f1.y, f1.z)).normalized() * k; pp += (p1 if room else on_ * Vector3(p1.x * side, p1.y, p1.z)).normalized() * k
 		# the shoulder goes up and forward with the arm
 		var dd := ch.transposed() * (w - sh).normalized(); up += smoothstep(-0.35, 1.0, dd.y) * 0.70 * (1.0 - upk) + lift - who.droop * smoothstep(-0.30, -0.92, dd.y); var fw := clampf(dd.z, -0.6, 1.0) * 0.30 * (1.0 - maxf(dd.y, 0.0) * 0.6)
 		L[cl] = Quaternion(Vector3.BACK, up * side) * Quaternion(Vector3.UP, -fw * side); chain([cl, ua]); _limb(s, w, ch * Vector3(pole.x * side, pole.y, pole.z)); G[LIMB[s][2]] = G[LIMB[s][1]]
 		if own > 0.001:   # (what is not told of the hand it does as it hangs from the forearm)
 			var H: Array = who.hands[s]; var g := G[LIMB[s][1]]; ff += g * (H[0] as Vector3) * (1.0 - own); pp += g * (H[1] as Vector3) * (1.0 - own); _palm(s, ff.normalized(), pp)
-		grip(s, clampf(fist, -1.0, 1.05), spread, point)
+		grip(s, clampf(fist, -1.0, 1.05), spread, point, soft, own_)
 	solve()
 ## a wrist that hangs keeps clear of the hips it hangs beside, however they sway
 func _beside(w: Vector3, side: float) -> Vector3:
@@ -167,8 +173,8 @@ func _beside(w: Vector3, side: float) -> Vector3:
 	var q := G[0].transposed() * (w - P[0]); var a := Vector2(q.x * side / who.girth.x, (q.z - who.girth.z) / who.girth.y); var l := a.length(); var k := smoothstep(4.5, 1.0, q.y) * smoothstep(-9.0, -5.5, q.y)
 	if l >= 1.0 or a.x <= 0.05 or k <= 0.0: return w
 	a = a.lerp(a / l, k); return P[0] + G[0] * Vector3(a.x * who.girth.x * side, q.y, a.y * who.girth.y + who.girth.z)
-## the fingers of a hand: closed by k (0 as they hang, 1 a fist, below 0 stretched open), spread; the first of them by so much less (point)
-func grip(s: int, k0: float, spread := 0.0, point := 0.0) -> void:
+## the fingers of a hand: closed by k (0 as they hang, 1 a fist, below 0 stretched open), spread; the first of them by so much less (point); soft: so much of it as told one by one instead (own: fifteen bends, five leans, each times soft)
+func grip(s: int, k0: float, spread := 0.0, point := 0.0, soft := 0.0, own := PackedFloat32Array()) -> void:
 	var ax: Array = who.curls[s]; var hd: Array = who.hands[s]; var F: Array = FINGER[s]
 	for i in 5:
 		var k := k0 - point if i == 1 else k0; var a := maxf(k, 0.0); var o := maxf(-k, 0.0)
@@ -178,6 +184,7 @@ func grip(s: int, k0: float, spread := 0.0, point := 0.0) -> void:
 			else: g = [1.12, 1.52, 0.92][j] * a - [0.35, 0.30, 0.18][j] * o
 			var q := Quaternion(ax[i], g)
 			if j == 0 and spread != 0.0: q = Quaternion(hd[1], spread * [1.6, 0.75, 0.1, -0.55, -1.2][i] * (1.0 if s == 0 else -1.0)) * q
+			if soft > 0.001 and own.size() == 20: var e := Quaternion(ax[i], own[i * 3 + j] / soft); q = q.slerp(Quaternion(hd[1], own[15 + i] / soft * (-1.0 if s == 0 else 1.0)) * e if j == 0 else e, minf(soft, 1.0))
 			L[F[i * 3 + j]] = q
 
 ## between a and b (k 0..1), or on through four poses at their times (pre, a, b, post), smoothly: for clips

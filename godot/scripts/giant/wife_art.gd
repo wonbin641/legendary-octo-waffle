@@ -21,7 +21,7 @@ static func meshes() -> Array:
 	return _mesh
 static func body() -> GiantPose.Body:
 	if _body == null:
-		_body = GiantPose.Body.new(REST, HAND_L, HAND_R, CURL_L, CURL_R, GiantBones.BETWEEN); _body.along = ALONG; _body.flex = FLEX; _body.droop = 0.17; _body.girth = Vector3(0.198, 0.165, 0.008) * K; _body.reach = REACH; _body.hip = (REST[GiantBones.B_THL] as Vector3) - (REST[0] as Vector3); _body.ball = BALL; _body.heel = HEEL; _body.gaze = [Vector3(-0.1, 0, 1).normalized(), Vector3(0.1, 0, 1).normalized()]; _body.jaw = 0.0
+		_body = GiantPose.Body.new(REST, HAND_L, HAND_R, CURL_L, CURL_R, GiantBones.BETWEEN); _body.along = ALONG; _body.flex = FLEX; _body.easy = EASY; _body.droop = 0.17; _body.girth = Vector3(0.198, 0.165, 0.008) * K; _body.reach = REACH; _body.hip = (REST[GiantBones.B_THL] as Vector3) - (REST[0] as Vector3); _body.ball = BALL; _body.heel = HEEL; _body.gaze = [Vector3(-0.1, 0, 1).normalized(), Vector3(0.1, 0, 1).normalized()]; _body.jaw = 0.0
 		for s in 2: var x := 1.0 if s == 0 else -1.0; _body.hang[s] = Vector3(x * 0.150, -0.966, 0.130).normalized() * (_body.lens[s * 2] + _body.lens[s * 2 + 1]) * 0.982; _body.elbow[s] = Vector3(x * 0.12, 0.0, -1.0)   # (her arms hang a little bent, the elbows back)
 	return _body
 
@@ -178,7 +178,7 @@ void fragment() {
 		if (gl > 1e-6 && hm < 9.6) { float sl = 0.95 * smoothstep(0.05, 0.30, hm) * (1.0 - smoothstep(0.3, 1.5, hm)) - 0.75 * smoothstep(7.1, 7.6, hm) * (1.0 - smoothstep(7.8, 8.1, hm)) + 0.35 * smoothstep(8.0, 8.3, hm) * (1.0 - smoothstep(8.5, 9.4, hm)); N = normalize(N - g_ / gl * sl * near); }
 		float groove = smoothstep(7.45, 7.85, hm) * (1.0 - smoothstep(8.05, 8.5, hm)); ao *= 1.0 - 0.55 * groove * clamp(2.0 / (1.0 + px * 1.5), 0.0, 1.0); float st = smoothstep(0.35, 0.10, abs(hm - 6.1)) * near; ao *= 1.0 - 0.25 * st;
 		float big = texture(grain_tex, at * 2.3).b * 0.5 + texture(grain_tex, at * 0.7 + 0.3).b * 0.5; vec2 q = at * vec2(1850.0, 2300.0); float nr = fade(q); vec2 w = vec2(sin(q.x * 6.2832) * 0.5, sin(q.y * 6.2832 + sin(q.x * 6.2832) * 1.2) * 0.35); s = w * 0.42 * nr;
-		base = vec3(0.0062, 0.0062, 0.0064) * (0.86 + 0.28 * big) * (1.0 + 0.22 * nr * sin(q.x * 6.2832) * sin(q.y * 6.2832)); rough = mix(0.72, 0.60, edge); fuzz_ = vec4(vec3(0.014, 0.014, 0.0145), 0.30); shine_ = vec3(mix(0.012, 0.018, edge));
+		base = vec3(0.0042, 0.0042, 0.0043) * (0.86 + 0.28 * big) * (1.0 + 0.22 * nr * sin(q.x * 6.2832) * sin(q.y * 6.2832)); rough = mix(0.52, 0.47, edge); fuzz_ = vec4(vec3(0.0044), -3.25); shine_ = vec3(mix(0.0027, 0.0042, edge));   // (as black as in the owner's pictures, measured there: what the lamp gives back is 3.25 times what comes from all round)
 	} else if (kind == 8) {   // a flat grey tape over the seam, finely woven
 		float u = at.x * 2.0 - 1.0; float v = at.y / 0.00080; float a = u * 2.5; float nr = fade(vec2(v, a)); float e = smoothstep(1.0, 0.80, abs(u)); base = mix(vec3(0.012), vec3(0.272, 0.270, 0.274) * (1.0 + 0.20 * nr * sin(v * 6.2832) * cos(a * 6.2832)), e); s = vec2(u * 0.50 * smoothstep(0.55, 1.0, abs(u)) + cos(a * 6.2832) * 0.10 * nr, cos(v * 6.2832) * 0.16 * nr); rough = 0.62; fuzz_ = vec4(vec3(0.04), 0.35);
 	} else if (kind == 9) { base = vec3(0.0052); rough = 0.8; fuzz_ = vec4(vec3(0.012), 0.3);
@@ -191,17 +191,17 @@ void fragment() {
 	} else if (kind == 14) { float a = at.y * 16.0; vec2 q = vec2(at.x * 7.0, a * 26.0); float nr = fade(q); float w = sin(q.x * 6.2832 + step(0.5, fract(q.y * 0.5)) * 3.1416) * sin(q.y * 6.2832); s = vec2(cos(q.x * 6.2832), cos(q.y * 6.2832)) * 0.30 * nr; base = vec3(0.490, 0.497, 0.482) * (0.86 + 0.16 * w * nr); rough = 0.85; fuzz_ = vec4(vec3(0.12), 0.4);
 	} else if (kind == 15) { vec2 q = at * vec2(110.0, 150.0); s = vec2(cos(q.x * 6.2832), cos(q.y * 6.2832)) * 0.14 * fade(q); base = vec3(0.450, 0.456, 0.442); rough = 0.70; fuzz_ = vec4(vec3(0.06), 0.35);
 	} else if (kind == 16) { vec3 g = texture(grain_tex, at * vec2(9.0, 1.0)).rgb; s = (g.rg - 0.5) * 0.05; base = vec3(0.020); vec3 rr = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, N), 0.0)).xyz; float band = 0.16 + 0.84 * smoothstep(-0.15, 0.55, sin(rr.y * 4.2 + rr.x * 1.7 + 0.4)); shine_ = vec3(0.80, 0.785, 0.76) * mix(0.35, 1.0, ao) * band; rough = 0.16; metal = 1.0;
-	} else if (kind == 19) { base = vec3(0.262, 0.200, 0.176) * COLOR.a; ao = max(ao, 0.45); rough = 0.6; fuzz_ = vec4(0.0, 0.0, 0.0, 0.6);   // (a line of her scalp: the parting)
+	} else if (kind == 19) { base = vec3(0.105, 0.078, 0.068) * COLOR.a; ao = max(ao, 0.45); rough = 0.6; fuzz_ = vec4(0.0, 0.0, 0.0, 0.6);   // (a line of her scalp: the parting)
 	} else { vec2 q = vec2(at.x * 120.0, at.y * 14.0); float nr = fade(q); s = vec2(cos(q.x * 6.2832) * 0.5, 0.0) * nr; base = vec3(0.0034) * (1.0 + 0.4 * sin(q.x * 6.2832) * nr); rough = 0.8; fuzz_ = vec4(vec3(0.007), 0.35); }
 	if (!FRONT_FACING) { base *= 0.45; ao *= 0.6; }
 	vec3 n = normalize(N + TANGENT * s.x + BINORMAL * s.y); if (lost(TANGENT)) n = N; NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
-	vec3 f = shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * mix(0.55, 1.0, metal) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9;
-	base *= mix(vec3(0.62, 0.60, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO) || wild(EMISSION) || lost(n)) discard;
+	vec3 f = kind <= 7 ? vec3(0.0) : shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * mix(0.55, 1.0, metal) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9;
+	base *= mix(vec3(0.62, 0.60, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = kind <= 9 ? 0.0 : 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO) || wild(EMISSION) || lost(n)) discard;
 }
 void light() {
-	float nl = dot(NORMAL, LIGHT); float l = clamp(nl, 0.0, 1.0); float at = ATTENUATION; float d = mix(l * smoothstep(0.0, soft_, l), pow(clamp((nl + 0.22) / 1.22, 0.0, 1.0), 1.6), clamp(fuzz_.a, 0.0, 1.0));
+	float nl = dot(NORMAL, LIGHT); float l = clamp(nl, 0.0, 1.0); float at = ATTENUATION; float d = fuzz_.a < 0.0 ? l * smoothstep(0.0, soft_, l) * -fuzz_.a : mix(l * smoothstep(0.0, soft_, l), pow(clamp((nl + 0.22) / 1.22, 0.0, 1.0), 1.6), clamp(fuzz_.a, 0.0, 1.0));   // (below nought: the suit)
 	DIFFUSE_LIGHT += d * at * LIGHT_COLOR / PI; vec3 h = normalize(VIEW + LIGHT); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float vh = max(dot(VIEW, h), 0.0); float nv = max(dot(NORMAL, VIEW), 0.06); float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float q = nh * nh * (a2 - 1.0) + 1.0;
-	float k = (a + 1.0) * 0.5; k = k * k * 0.5; vec3 f = shine_ + (1.0 - shine_) * pow(clamp(1.0 - vh, 0.0, 1.0), 5.0) * (1.0 - ROUGHNESS); SPECULAR_LIGHT += min(a2 / (PI * q * q) * 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k)) * f * l * at * LIGHT_COLOR * 1.4, vec3(9.0));
+	float k = (a + 1.0) * 0.5; k = k * k * 0.5; vec3 f = shine_ + (1.0 - shine_) * pow(clamp(1.0 - vh, 0.0, 1.0), 5.0) * (fuzz_.a < 0.0 ? 0.18 : 1.0 - ROUGHNESS); SPECULAR_LIGHT += min(a2 / (PI * q * q) * 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k)) * f * l * at * LIGHT_COLOR * 1.4, vec3(9.0));
 	float sn = sqrt(max(1.0 - nh * nh, 0.0)); SPECULAR_LIGHT += fuzz_.rgb * pow(sn, 2.6) * 0.73 / (4.0 * max(l + nv - l * nv, 0.08)) * smoothstep(0.0, 0.25, l) * at * LIGHT_COLOR * 0.9;
 }
 """

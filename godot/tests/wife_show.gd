@@ -3,8 +3,9 @@ extends Node3D
 ## numbers for the tools (tools/wife/posed.py). A real window for pictures (xvfb-run, --rendering-driver vulkan), --headless for the numbers:
 ##   res://tests/wife_show.tscn -- --out=/tmp/w --shots=0,90/5,180/2/33/3   (degrees round / degrees up / the height looked at / how much closer; or, with --poses=FILE, the
 ##       lens and the pose of one of the pictures: --shots=g,a) [--box=x0,y0,x1,y1 of a picture 1500 x 2000] [--look=smile:.6,blink:1] [--lod=0] [--soft=0.6] [--light: her light form]
-##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55] [--box=x0,y0,x1,y1 of the film, 720 x 1280]
+##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55] [--box=x0,y0,x1,y1 of the film, 720 x 1280; or --box=face: her head, wherever it is] [--quick: no shadows, not smoothed: for the tools]
 ##   res://tests/wife_show.tscn -- --out=FILE --at=v1:0,clip:bars:5.2[,st:g]
+##   res://tests/wife_show.tscn -- --out=FILE --held=sip:1.2,locked:3.6   (shots of GiantSecret and the second in them: her arms, her hands and the things they hold, in her own space: tools/wife/grips.py)
 ## The two files are made by tools/wife (posejson.py: w/poses.json; takes.py cams: w/cams.json)
 var opt := {}; var rig: WifeArt.Rig; var moves: WifeMoves; var cam: Camera3D; var P := {}
 func _ready() -> void:
@@ -12,6 +13,7 @@ func _ready() -> void:
 	Gfx.fplus = RenderingServer.get_current_rendering_method() != "gl_compatibility"; Gfx.light_pics = opt.has("light"); if opt.has("poses"): P = JSON.parse_string(FileAccess.get_file_as_string(opt.poses))
 	rig = WifeArt.make(self, WifeArt.TALL_M * WifeArt.K); rig.root.transform = Transform3D(); moves = WifeMoves.new(rig)
 	if opt.has("at"): say()
+	elif opt.has("held"): await held()
 	elif opt.has("take"): await film()
 	else: await studio()
 	print("DONE"); get_tree().quit()
@@ -19,9 +21,9 @@ func _ready() -> void:
 func room(back: Color, amb: float, lamps: Array, lamp_at: Vector3) -> void:
 	var we := WorldEnvironment.new(); var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = back; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(1.0, 0.995, 0.975); env.ambient_light_energy = amb; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; we.environment = env; add_child(we)
 	if opt.has("take"): env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = back; env.fog_depth_begin = 95.0; env.fog_depth_end = 190.0; env.fog_density = 1.0   # (the floor goes over into the wall)
-	get_viewport().msaa_3d = Viewport.MSAA_4X; cam = Camera3D.new(); cam.near = 1.0; cam.far = 500.0; add_child(cam); cam.current = true; cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if opt.has("quick") else Viewport.MSAA_4X; cam = Camera3D.new(); cam.near = 1.0; cam.far = 500.0; add_child(cam); cam.current = true; cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	for d: Array in lamps:
-		var l := DirectionalLight3D.new(); add_child(l); l.look_at_from_position(Vector3.ZERO, d[0], Vector3.UP); l.light_energy = d[1]; l.light_color = d[2]; l.shadow_enabled = d[3]; l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 140.0; l.shadow_bias = 0.03; l.shadow_normal_bias = 0.8; l.light_angular_distance = float(opt.get("soft", "0.6"))
+		var l := DirectionalLight3D.new(); add_child(l); l.look_at_from_position(Vector3.ZERO, d[0], Vector3.UP); l.light_energy = d[1]; l.light_color = d[2]; l.shadow_enabled = d[3] and not opt.has("quick"); l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 140.0; l.shadow_bias = 0.03; l.shadow_normal_bias = 0.8; l.light_angular_distance = float(opt.get("soft", "0.6"))
 	RenderingServer.directional_shadow_atlas_set_size(8192, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)   # (as at 최고: finest.gd)
 	rig.room(Vector3(0.80, 0.80, 0.80), Vector3(0.55, 0.55, 0.56), Vector3(0.30, 0.29, 0.28), lamp_at, Vector3(1.6, 1.55, 1.5))
 
@@ -59,7 +61,7 @@ func film() -> void:
 		if i > maxi(from - 12, 0): moves.step(1.0 / 24.0); rig.frame(1.0 / 24.0)   # (half a second before the first picture: her hair is on its way)
 		if i >= from and ((still.is_empty() and (i - from) % step == 0) or i in still):
 			cam.transform = Transform3D(Basis(Vector3.RIGHT, float(q.pitch)), v3(q.at[i]))
-			if opt.has("box"): var b := Array(str(opt.box).split(",")).map(func(t: String) -> float: return float(t)); cam.set_frustum((b[3] - b[1]) / float(q.f) * cam.near, Vector2((b[0] + b[2]) * 0.5 - 360.0, 640.0 - (b[1] + b[3]) * 0.5) / float(q.f) * cam.near, cam.near, cam.far)
+			if opt.has("box"): var b: Array = q.face[i] if str(opt.box) == "face" else Array(str(opt.box).split(",")).map(func(t: String) -> float: return float(t)); cam.set_frustum((b[3] - b[1]) / float(q.f) * cam.near, Vector2((b[0] + b[2]) * 0.5 - 360.0, 640.0 - (b[1] + b[3]) * 0.5) / float(q.f) * cam.near, cam.near, cam.far)
 			rig.show_lod(int(opt.get("lod", "0"))); await get_tree().process_frame; await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); n += 1
 			if im.get_width() > 1000: im.shrink_x2()   # (drawn twice as fine, as the game's top level is)
 			im.save_jpg("%s_%04d.jpg" % [opt.out, i], 0.95)
@@ -81,3 +83,21 @@ func say() -> void:
 	var f := FileAccess.open(opt.out, FileAccess.WRITE); f.store_string(JSON.stringify(o)); f.close()
 static func v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 static func turn(a: Array) -> Quaternion: return Quaternion(a[0], a[1], a[2], a[3]).normalized()
+
+# ---------------- what she holds, in the film itself ----------------
+func held() -> void:
+	rig.root.queue_free(); var e := Environment.new(); var we := WorldEnvironment.new(); we.environment = e; add_child(we); var l := DirectionalLight3D.new(); add_child(l); var k := DirectionalLight3D.new(); add_child(k); cam = Camera3D.new(); add_child(cam); cam.current = true
+	var F := GiantSecret.new(); add_child(F); F.begin({"cam": cam, "env": e, "sun": l, "fill": k, "kind": "man"}); var last := ""; var o := {}
+	while F.ready_ < GiantSecret.MADE: F.step(0.0); await get_tree().process_frame
+	for w: String in str(opt.held).split(","):
+		var q := w.split(":"); var till := float(q[1]); var n := 0
+		for i in GiantSecret.SHOTS.size() + GiantSecret.ASKED.size(): if GiantSecret.shot_of(i).name == q[0]: n = i
+		if last != q[0] or F.ct > till: F.shot = n - 1; F._cut_to(n, 0.0); F._events(GiantSecret.shot_of(n), F.ct - 0.001, F.ct); F._frame(0.0001)
+		last = q[0]
+		while F.ct < till - 0.001 and F.shot == n: F.step(minf(1.0 / 30.0, till - F.ct))
+		var p := F.wife.pose; var inv := F.wife.root.global_transform.affine_inverse(); var d := {"P": Array(p.P).map(xyz), "G": p.G.map(rows), "bars": range(-6, 7).map(func(i: int) -> Array: return xyz(inv * (F.vault.root.global_position + GiantCage.AT + GiantCage.on(i))))}
+		for t: String in ["ruby", "flask"]: var N: Node3D = F.get(t); var X := inv * N.global_transform; d[t] = {"on": N.is_visible_in_tree(), "o": xyz(X.origin), "b": rows(X.basis)}
+		o[w] = d
+	var f := FileAccess.open(str(opt.out), FileAccess.WRITE); f.store_string(JSON.stringify(o)); f.close()
+static func xyz(x: Vector3) -> Array: return [x.x, x.y, x.z]
+static func rows(x: Basis) -> Array: return [xyz(x.x), xyz(x.y), xyz(x.z)]

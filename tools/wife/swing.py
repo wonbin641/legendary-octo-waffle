@@ -1,13 +1,13 @@
 """How her tail of hair swings in the owner's films, for the takes (swing.py v1 v3; takes.py pack puts it in their last two columns).
-   The game works the swing out as a hanging rope's (WifeArt.Rig.sway; rope() here is the same, number for number). A film's tail is flung wider than any rope: so where the
+   The game works the swing out as a hanging rope's (WifeArt.Rig.sway; _run here is the same, number for number: what is changed in one is changed in the other). A film's tail is flung wider than any rope: so where the
    tail is seen in a frame is read (dark, and off her head and her suit), and a push is sought, frame by frame, small and smooth, sideways and back as her head faces,
    with which the rope comes to lie there. Where the film shows no tail the rope is left to itself."""
-import sys, os, json, struct, numpy as np, cv2
+import sys, re, json, struct, numpy as np, cv2
 from numba import njit
 from scipy.spatial.transform import Rotation
 from place import *
 cv2.setNumThreads(0); K = 25.5; HEAD = 5
-REST = {3: (0, 34.21476, .00719), 2: (0, 24.81123, -.01932), 7: (3.48231, 32.22593, .551), 31: (-3.48231, 32.22593, .551), 5: (0, 36.72651, 1.08157)}   # (WifeBones.REST of the bones below)
+REST = np.array([[float(x) for x in v.split(',')] for v in re.findall(r'Vector3\(([^)]*)\)', re.search(r'const REST[^\n]*', open(W + 'wifebones.gd').read()).group(0))])   # (WifeBones.REST)
 SHUT = [(3, (0, .471, 0), (0, .560, .030), .052), (2, (-.137, .393, .022), (.137, .393, .022), .062), (2, (-.055, .40, .020), (-.055, .22, .040), .070), (2, (.055, .40, .020), (.055, .22, .040), .070), (7, (.137, .393, .022), (.270, .248, .025), .044), (31, (-.137, .393, .022), (-.270, .248, .025), .044), (5, (0, .612, .022), (0, .618, .030), .088)]   # (as in the game)
 DRAG, RUB, HEAVE, STIFF = 2., 14., .5, 6.   # (as in the game: how soon it comes to rest, how much a joint takes the next along, how much more its own weight throws it than it would, how far down it the head is felt)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); place = lambda m: (np.array(m, float) + [0, .8712, 0]) * K

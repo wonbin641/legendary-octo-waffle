@@ -8,6 +8,9 @@ p2 = np.load(W + 'fit_p2.npy'); x2, th2, cs2 = (a.numpy() for a in T.split(torch
 def joints(V):
     """where the bones are, told by the coarse points at rest"""
     return T.JM @ V
+def rests(V):
+    """the same, the fingers' joints where they lie in her clean hands (hands.py)"""
+    return joints(V) + np.load(W + 'clean_J.npy')
 def bones(v, Q, head=None):
     """each bone's turn and shift for picture v, in its camera: y = G x + S"""
     k = T.VW.index(v); G, Tr = T.chain(torch.tensor(th2[k:k + 1]), torch.tensor(Q)); G, Tr = G[0].numpy(), Tr[0].numpy(); Rm = Ro.from_rotvec(cs2[k][:3]).as_matrix(); G = np.einsum('ab,jbc->jac', Rm, G); S = (Tr - T.C0) @ Rm.T + cs2[k][3:6]; f = np.exp(cs2[k][6])

@@ -23748,6 +23748,11 @@ func _colossus() -> void:
 	reset_test_state()
 
 # ---------------- the builds' size (1.102.0), and the fridge's thin line ----------------
+## a picture halved so many times, what is see-through counting for less
+func _shrunk(at: String, times: int) -> PackedByteArray:
+	var im := Image.load_from_file(ProjectSettings.globalize_path(at)); im.convert(Image.FORMAT_RGBA8); im.premultiply_alpha()
+	for i in times: im.shrink_x2()
+	return im.get_data()
 ## what the builds leave out (export_presets.cfg's exclude_filter): the final chapter's models and Saetbyol-4's sounds, 36 MB that no
 ## stage shows yet. Here all of it is there, in the builds none of it, so nothing else in the game may ask for it: the day a stage
 ## does, its line comes off the filter (all four of them) and this check is told so by OWN
@@ -23793,6 +23798,18 @@ func _packs() -> void:
 			var fa := FileAccess.open(d + "/" + f, FileAccess.READ); var h := fa.get_buffer(16)
 			if h.slice(0, 4).get_string_from_ascii() == "RSCC" and fa.get_length() > 8192 and h.decode_u32(12) / h.decode_u32(8) > 0: loose.push_back(f)
 	check("every model's file is packed as one piece (if not: ./tools/pack_res.sh, once)", loose.is_empty(), loose)
+	# the light pictures: each still the big one beside it at half the size, spot by spot (those of the giant's wife were left behind once when hers were painted anew: in the web version her hands wore the skin of her arms)
+	var behind := []; var pairs := 0; dirs = ["res://art"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for q in DirAccess.get_directories_at(d): dirs.push_back(d + "/" + q)
+		for f in DirAccess.get_files_at(d):
+			var big := d + "/" + f.trim_suffix("_s.webp") + ".webp"
+			if not f.ends_with("_s.webp") or not FileAccess.file_exists(big): continue
+			var a := _shrunk(big, 5); var b := _shrunk(d + "/" + f, 4); var off := 0 if a.size() == b.size() else 255; pairs += 1
+			for i in mini(a.size(), b.size()): off = maxi(off, absi(a[i] - b[i]))
+			if off > 10: behind.push_back([f, off])
+	check("every light picture is the big one beside it at half the size, no spot of it further off than 10 of 255 (if not: python3 tools/half_pictures.py and the big one)", pairs >= 29 and behind.is_empty(), [pairs, behind])
 	# 5-1's fridge: round and closed (there was a gap of 0.035 down the middle of its front: sin(TAU) raised to 0.16)
 	var kt := RoomKit.new(); kt.cushion(Vector3(-11, 0.9, -11), Vector3(11, 40.0, 11), Color.WHITE, 0.16, 0.18, 0.0, 12); var edges := {}
 	var id := func(v: Vector3) -> Vector3i: return Vector3i((v * 1000.0).round())
@@ -25627,6 +25644,8 @@ func _secret_film() -> void:
 		a.lips.size() == 8 and a.lips.all(func(d: float) -> bool: return d < 1.0) and a.floor.all(func(d: float) -> bool: return d < 0.01) and a.arms.size() == 4 and a.arms.all(func(d: float) -> bool: return d < 1.2) and a.brick[0] > 1.0 and a.brick[1] < 0.05 and a.hands.all(func(d: float) -> bool: return d < 0.09), [a.lips, a.floor, a.arms, a.brick, a.hands])
 	check("she is a grown woman of 1.58 m beside the 주인공, as big as he in what was, and a hundredth of herself at the end of her flask (never a moment bigger on the way): then she walks on the cage's band, stands on the glove's palm, turns round on it for joy, and sits on the crest of the ear, neither in them nor over them, all the while no bigger than a fingernail",
 		absf(a.she.cage - 1.0) < 0.001 and absf(a.she.past - GiantTale.SIZE) < 0.01 and a.she.sip[0] == 1.0 and absf(a.she.sip[1] - 0.01) < 0.0001 and a.she.even and a.she.tiny.all(func(k: float) -> bool: return absf(k - 0.01) < 0.0001) and a.she.on.size() == 5 and absf(WifeArt.TALL_M - 1.5845) < 0.001 and a.she.on.all(func(q: Array) -> bool: return absf(q[1]) < 0.12) and b.she.sip == a.she.sip, a.she.on + [a.she.cage, a.she.past, a.she.sip, a.she.even])
+	check("her own hands lie on what they hold as hands do: the empty bottle, her left under its foot and her right behind it, two of the bars, her flask; the palm and each of the four fingers come to within a millimetre and a half of it, and no point of their skin goes a millimetre into it (they went 37 deep into the bottle)",
+		a.she.held.size() == 10 and a.she.held.all(func(q: Array) -> bool: return q[2] > -1.0 and range(4, 9).all(func(i: int) -> bool: return q[i] < 1.5)), a.she.held)
 	check("his shirt goes with him: as he takes the bottle and as he drains it, his arm lifted, no skin of his neck or shoulder comes out over the linen by more than three millimetres (it came out by up to 29), with the finest of his clothes as with the lighter", a.bare.size() == 4 and a.bare.all(func(q: Array) -> bool: return maxf(q[0], q[1]) < 3.0), a.bare)
 	check("the leaf swings wide after its lever has gone down, and stands open as you go in", a.door[0] == 0.0 and a.door[1] > 0.55 and a.door[2] > 1.5 and absf(a.door[3] - GiantSecret.WIDE) < 0.001, a.door)
 	var all := Array(GiantSecret.heard()); var none := all.filter(func(nm: String) -> bool: return Snd.takes(nm).is_empty()); var plan := {}; var got := [{}, {}]
@@ -25726,7 +25745,7 @@ func _sf_run(dt: float, phone := false) -> Dictionary:
 	var sun := DirectionalLight3D.new(); hold.add_child(sun); sun.light_energy = 0.33; var fill := DirectionalLight3D.new(); hold.add_child(fill); fill.visible = false
 	var state := func() -> Array: return [cam.fov, cam.near, cam.far, cam.global_transform, env.tonemap_exposure, env.tonemap_white, env.fog_enabled, env.background_color, env.adjustment_enabled, env.ambient_light_energy, sun.light_energy, sun.global_transform, sun.shadow_enabled, fill.visible, fill.light_energy, fill.light_color]
 	var was: Array = state.call(); var film := GiantSecret.new(); film.phone = phone; hold.add_child(film); Snd.keep_log = true; Snd.played.clear(); film.begin({"cam": cam, "env": env, "sun": sun, "fill": fill, "kind": "man"})
-	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "told": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": [], "she": {"cage": 0.0, "past": 0.0, "sip": [], "even": true, "tiny": [], "on": []}, "bare": []}
+	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "told": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": [], "she": {"cage": 0.0, "past": 0.0, "sip": [], "even": true, "tiny": [], "on": [], "held": []}, "bare": []}
 	var shot := -1; var line := ""; var line_t := 0.0; var k0 := 1.0; var gulps := {}
 	while not film.step(dt):
 		if film.shot < 0: o.built += 1; continue
@@ -25773,6 +25792,7 @@ func _sf_she(film: GiantSecret, nm: String, ct: float, o: Dictionary, gulps: Dic
 	if not film.phone:
 		for at: Array in [["couple", 1.7], ["couple", 3.6], ["gulp", 1.5], ["gulp", 2.6]]: if nm == at[0] and ct >= float(at[1]) and not gulps.has(at): gulps[at] = true; o.bare.push_back(_sf_bare(film.man))
 	if not film.wife.root.visible: return
+	for at: Array in [["cage", 1.2, 0, 1], ["bottle", 0.8, 0, 1], ["couple", 0.4, 0, 1], ["locked", 3.6, 0, 1], ["sip", 1.2, 0], ["sip", 2.0, 0]]: if nm == at[0] and ct >= float(at[1]) and not film.phone and not gulps.has(at): gulps[at] = true; for h: int in at.slice(2): o.she.held.push_back([nm, "lr"[h]] + _sf_grip(film, nm, h))
 	var X: Transform3D = film.wife.root.global_transform; var k := X.basis.get_scale().y * GiantTale.M; var she: Dictionary = o.she; var p: GiantPose = film.wife.pose
 	var sole := func(b: int) -> Vector3: return X * (p.P[b] - Vector3(0, (p.who.rest[b] as Vector3).y, 0)) - GiantSecret.UNDER_
 	match nm:
@@ -25796,6 +25816,23 @@ func _sf_she(film: GiantSecret, nm: String, ct: float, o: Dictionary, gulps: Dic
 			if nm == "out": she.on.push_back([nm, snappedf(minf(sole.call(GiantBones.B_TOEL).y, sole.call(GiantBones.B_TOER).y), 0.001)])   # (level there)
 			elif nm in ["free", "palm"]: she.on.push_back([nm, snappedf([GiantBones.B_TOEL, GiantBones.B_TOER].map(func(b: int) -> float: var s: Vector3 = sole.call(b); return s.y - _sf_top(film.tiny.hand.mesh, s)).min(), 0.001)])   # (the foot she stands on: she steps from one to the other)
 			else: var s: Vector3 = GiantTiny.SEAT if nm == "ear" else sole.call(GiantBones.B_TOEL); she.on.push_back([nm, snappedf(s.y - _sf_top(film.tiny.ear.mesh if nm == "ear" else film.tiny.hand.mesh, s), 0.001)])
+## how a hand of hers lies on what it holds, by the skin of her middle mesh, carried by its bones (mm, she 1.58 m tall): [the point of it deepest in
+## the thing (less than nothing: in it), how near each finger comes to it (the thumb, the index …), the palm]
+func _sf_grip(film: GiantSecret, nm: String, h: int) -> Array:
+	var p: GiantPose = film.wife.pose; var X: Transform3D = film.wife.root.global_transform; var K := WifeBones.K; var hb: int = GiantPose.LIMB[h][2]; var o: Array[float] = [INF, INF, INF, INF, INF, INF, INF]
+	var ruby: Transform3D = film.ruby.global_transform.affine_inverse() * X; var ball: Transform3D = film.flask.global_transform.affine_inverse() * X; var bar := Vector3.ZERO; var best := INF
+	for i in range(-6, 7): var b: Vector3 = X.affine_inverse() * (film.vault.root.global_position + GiantCage.AT + GiantCage.on(i)); var l := Vector2(b.x - p.P[hb].x, b.z - p.P[hb].z).length(); if l < best: best = l; bar = b
+	for q: Array in _wf_skin(WifeArt.meshes()[1], 1)[0][h]:
+		var v: Vector3 = _wf_put(q, p)[0]; var d := 0.0; var part := int(q[2][0]) - hb
+		if nm == "locked": d = Vector2(v.x - bar.x, v.z - bar.z).length() / K - GiantCage.THICK
+		elif nm == "sip": d = ((ball * v).length() - PotionArt.R) * GiantSecret.HERS
+		else:
+			var a := ruby * v; var w := 0.0; var side := -INF; var cap := maxf(-a.y, a.y - 0.15)
+			for i in range(2, 17): var lo: Array = PotionArt.RUBY_GLASS[i]; var hi: Array = PotionArt.RUBY_GLASS[i + 1]; if a.y <= hi[2] or i == 16: w = lerpf(lo[0], hi[0], clampf((a.y - lo[2]) / (hi[2] - lo[2]), 0.0, 1.0)); break
+			for i in 8: side = maxf(side, a.x * cos(i * PI * 0.25) + a.z * sin(i * PI * 0.25) - w)
+			d = maxf(side, cap) if side < 0.0 and cap < 0.0 else Vector2(maxf(side, 0.0), maxf(cap, 0.0)).length()
+		o[0] = minf(o[0], d); part = 6 if part == 0 else 1 + (part - 1) / 3; o[part] = minf(o[part], d)
+	return o.map(func(d: float) -> float: return snappedf(d * 1000.0, 0.1))
 ## how far the skin about his neck and shoulders comes out over his shirt as he stands now (mm; GiantMan.TUCKED: drawn in by as much behind the collar), at a tenth of the shirt's points up there; both of its meshes
 func _sf_bare(man) -> Array:
 	var K := 23.8; var A: Array = GiantArt.meshes()[0].surface_get_arrays(0); var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = A[Mesh.ARRAY_NORMAL]
@@ -28096,15 +28133,16 @@ func _wife() -> void:
 	var parts := []; var odd := []
 	for S: Dictionary in GiantSecret.SHOTS + GiantSecret.ASKED:
 		if not S.has("her"): continue
-		var at: float = S.a; var end := minf(S.b, at + 6.0); m.play(GiantTale.hers(S.her), at); r.frame(0.0001); var hs: Array[Vector3] = []; var pull := 0.0; var shut := 0.0; var bad := 0; var way: Array[float] = []; var low := INF; var wild := 0.0; var legs: bool = not GiantTale.hers(S.her).has("sit")
+		var at: float = S.a; var end := minf(S.b, at + 6.0); m.play(GiantTale.hers(S.her), at); r.frame(0.0001); var hs: Array[Vector3] = []; var pull := 0.0; var shut := 0.0; var bad := 0; var way: Array[float] = []; var low := INF; var wild := 0.0; var deep := INF; var legs: bool = not GiantTale.hers(S.her).has("sit")
 		while at < end:
 			m.step(1.0 / 60.0); r.frame(1.0 / 60.0); at += 1.0 / 60.0; hs.push_back(r.pose.P[GiantBones.B_HEAD] / K); shut = maxf(shut, r.looks[4]); way.push_back(hs[-1].distance_to(hs[-2]) if hs.size() > 1 else 0.0)
 			if hs.size() > 2: pull = maxf(pull, (hs[-1] - hs[-2] * 2.0 + hs[-3]).length() * 3600.0 / 9.81)
 			for q in r.hp: if not q.is_finite(): bad += 1
 			if legs: low = minf(low, _wf_soles(r.pose).map(func(v: Vector3) -> float: return v.y).min())
 			wild = maxf(wild, _wf_swing(r))
+			if hs.size() % 24 == 12: deep = minf(deep, _wf_deep(r, far_mesh))
 		var still := INF; for i in range(0, way.size() - 59, 20): still = minf(still, way.slice(i, i + 60).reduce(func(o: float, q: float) -> float: return o + q, 0.0))
-		parts.push_back([S.name, S.her, snappedf(pull, 0.01), snappedf(shut, 0.01), snappedf(still, 0.0001), snappedf(low, 0.01), snappedf(wild, 1.0)])
+		parts.push_back([S.name, S.her, snappedf(pull, 0.01), snappedf(shut, 0.01), snappedf(still, 0.0001), snappedf(low, 0.01), snappedf(wild, 1.0), snappedf(deep, 0.0001)])
 		if pull > 1.2 or bad > 0 or still < 0.001 or (legs and low < -0.05) or wild > 80.0: odd.push_back(parts[-1])
 	check("in every shot she is in she moves as one who lives: never quite still, not for a second; her steps carry her without a jolt (no more than a little over her own weight, though she is pushed twice), her soles on the ground, her hair never flung up; and over the film her lids close in all but the shortest",
 		parts.size() > 15 and odd.is_empty() and parts.filter(func(q: Array) -> bool: return q[3] > 0.8).size() > parts.size() * 0.7, [odd, parts])
@@ -28142,25 +28180,28 @@ func _wf_swing(r, only := 99) -> float:
 	for c in mini(r.chains.size() / 2, only): var b: int = r.chains[c * 2]; var j: int = b + r.chains[c * 2 + 1] - 1; o = maxf(o, rad_to_deg((q * (r.hp[j] - r.hp[b])).normalized().angle_to((r.nodes[j] - r.nodes[b]).normalized())))
 	return o
 var _wf_kept := {}
-## how deep her hands go into her suit as she stands now (metres; below nought: inside), told at the points of her coarsest mesh, carried by their bones alone
+## the skin of both her hands in one of her meshes (every so manieth point of it) and her suit: [[left, right], suit], each point [place, normal, its four bones, how much each]
+func _wf_skin(mesh: ArrayMesh, every: int) -> Array:
+	if _wf_kept.has([mesh, every]): return _wf_kept[[mesh, every]]
+	var hands := [[], []]; var suit := []
+	for s in [1, 4]:
+		var a := mesh.surface_get_arrays(s); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var b: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var w: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+		for i in v.size():
+			var q := [v[i], nn[i], [b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]], [w[i * 4], w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3]]]
+			if s == 4 and absf(c[i].g * 32.0 - 6.0) < 0.6: suit.push_back(q)
+			elif s == 1: for h in 2: var hb: int = GiantPose.LIMB[h][2]; if int(q[2][0]) >= hb and int(q[2][0]) <= hb + 15 and i % every == 0: hands[h].push_back(q)
+	_wf_kept[[mesh, every]] = [hands, suit]; return _wf_kept[[mesh, every]]
+## where such a point is as she stands, carried by its bones alone, and which way it faces
+static func _wf_put(q: Array, P: GiantPose) -> Array:
+	var at := Vector3.ZERO; var n := Vector3.ZERO
+	for k in 4: var g: float = q[3][k]; if g > 0.0: var b := int(q[2][k]); at += (P.P[b] + P.G[b] * ((q[0] as Vector3) - (WifeBones.REST[b] as Vector3))) * g; n += P.G[b] * (q[1] as Vector3) * g
+	return [at, n.normalized()]
+## how deep her hands go into her suit as she stands now (metres; below nought: inside), told at the points of her coarsest mesh
 func _wf_deep(r, mesh: ArrayMesh) -> float:
-	if not _wf_kept.has(mesh):
-		var hands := [[], []]; var suit := []
-		for s in [1, 4]:
-			var a := mesh.surface_get_arrays(s); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var b: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var w: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
-			for i in v.size():
-				var q := [v[i], nn[i], [b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]], [w[i * 4], w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3]]]
-				if s == 4 and absf(c[i].g * 32.0 - 6.0) < 0.6: suit.push_back(q)
-				elif s == 1: for h in 2: var hb: int = GiantPose.LIMB[h][2]; if int(q[2][0]) >= hb and int(q[2][0]) <= hb + 15 and i % 3 == 0: hands[h].push_back(q)
-		_wf_kept[mesh] = [hands, suit]
-	var kept: Array = _wf_kept[mesh]; var P: GiantPose = r.pose; var put := func(q: Array) -> Array:
-		var at := Vector3.ZERO; var n := Vector3.ZERO
-		for k in 4: var g: float = q[3][k]; if g > 0.0: var b := int(q[2][k]); at += (P.P[b] + P.G[b] * ((q[0] as Vector3) - (WifeBones.REST[b] as Vector3))) * g; n += P.G[b] * (q[1] as Vector3) * g
-		return [at, n.normalized()]
-	var o := INF
+	var kept := _wf_skin(mesh, 3); var P: GiantPose = r.pose; var o := INF
 	for h in 2:
-		var mid: Vector3 = P.P[GiantPose.LIMB[h][2]]; var H: Array = kept[0][h].map(put); var near := []
-		for q: Array in kept[1]: if (P.P[0] as Vector3).distance_squared_to(mid) < 900.0: var a: Array = put.call(q); if (a[0] as Vector3).distance_squared_to(mid) < 40.0: near.push_back(a)
+		var mid: Vector3 = P.P[GiantPose.LIMB[h][2]]; var H: Array = kept[0][h].map(_wf_put.bind(P)); var near := []
+		for q: Array in kept[1]: if (P.P[0] as Vector3).distance_squared_to(mid) < 900.0: var a := _wf_put(q, P); if (a[0] as Vector3).distance_squared_to(mid) < 40.0: near.push_back(a)
 		for q: Array in H:
 			var best := INF; var d := INF
 			for a: Array in near: var l := (q[0] as Vector3).distance_squared_to(a[0]); if l < best: best = l; d = ((q[0] as Vector3) - (a[0] as Vector3)).dot(a[1])
