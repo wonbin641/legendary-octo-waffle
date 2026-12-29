@@ -46,16 +46,16 @@ def draw():
     text('care', '회전 주의', 46, at=(x + 208, y + 52), fill=INK)
     text('care', '돌 때 다가가지 말 것', 20, at=(x + 208, y + 92), fill=INK, k='semi')
     text('care', '손대기 전 전원 끄기', 17, at=(x + w / 2, y + 119), fill=INK, k='semi')
-    # 이름판: 검은 바탕에 새긴 글
+    # 이름판: 바랜 상아색 바탕에 검은 글(그림의 것도 이런 색)
     x, y, w, h = SPOT['plate']
-    d.rectangle([x * SS, y * SS, (x + w) * SS, (y + h) * SS], (28, 30, 29, 255))
-    d.rounded_rectangle([(x + 7) * SS, (y + 7) * SS, (x + w - 7) * SS, (y + h - 7) * SS], 8 * SS, None, (176, 174, 162, 255), 2 * SS)
-    P = (186, 184, 172, 255)
+    d.rectangle([x * SS, y * SS, (x + w) * SS, (y + h) * SS], (203, 190, 146, 255))
+    d.rounded_rectangle([(x + 7) * SS, (y + 7) * SS, (x + w - 7) * SS, (y + h - 7) * SS], 8 * SS, None, (70, 66, 52, 255), 2 * SS)
+    P = (52, 50, 42, 255)
     text('plate', '비호 복합', 34, at=(x + w / 2, y + 38), fill=P)
     for i, t in enumerate(('자주 대공포', '제원판  야르 제07호', '무게와 크기는 정비표를 볼 것', '점검  2029. 2.')):
         text('plate', t, 19 if i else 22, at=(x + w / 2, y + 76 + i * 29), fill=P, k='semi')
     for a, b in ((16, 16), (w - 16, 16), (16, h - 16), (w - 16, h - 16)):
-        d.ellipse([(x + a - 4) * SS, (y + b - 4) * SS, (x + a + 4) * SS, (y + b + 4) * SS], (120, 119, 110, 255))
+        d.ellipse([(x + a - 4) * SS, (y + b - 4) * SS, (x + a + 4) * SS, (y + b + 4) * SS], (112, 106, 86, 255))
     return im.resize((W, H), Image.LANCZOS)
 
 
@@ -68,6 +68,7 @@ def quad(P, name, flip=False):
 
 def build(b):
     """글씨 조각들. 재질: letters(칠한 글씨, 비치는 곳은 밑의 무늬), number(차마다 다른 번호), label(통째로 붙인 표지)."""
+    import radar
     import turret
     from hold import Face
     from kit import Piece
@@ -83,15 +84,15 @@ def build(b):
         b.add(p, 'number' if name == 'number' else 'letters', 'hull', uv=t, tag='flat')
     # 기둥의 노란 표지(뒤에서 봄)
     a, e, c, g = uv('care')
-    n = 9
-    an = np.linspace(0.40, -0.40, n)                                  # (뒤에서 보면 +x가 왼쪽)
-    co = [(0.1994 * math.sin(t), 3.215 + k, RADAR - 0.1994 * math.cos(t)) for k in (0.036, -0.036) for t in an]
+    n = 13
+    an = np.linspace(0.45, -0.45, n)                                  # (뒤에서 보면 +x가 왼쪽)
+    co = [((radar.cup(3.206 + k) + 0.0014) * math.sin(t), 3.206 + k, RADAR - (radar.cup(3.206 + k) + 0.0014) * math.cos(t)) for k in (0.038, -0.038) for t in an]
     t = [(a + (c - a) * i / (n - 1), v) for v in (e, g) for i in range(n)]
     p = Piece(np.array(co), [(i, n + i, n + i + 1, i + 1) for i in range(n - 1)], 60)
     b.add(p, 'label', 'tur', uv=np.array(t), tag='flat')
     # 포탑 뒷면의 이름판
     F = turret.BACK
-    q = [F.pt(-0.04 + u * 0.0475, 2.150 + v * 0.0351, 0.0042) for u, v in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
+    q = [F.pt(u * 0.086, 2.176 + v * 0.0575, 0.0042) for u, v in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
     p, t = quad(q, 'plate')
     b.add(p, 'label', 'tur', uv=t, tag='flat')
 

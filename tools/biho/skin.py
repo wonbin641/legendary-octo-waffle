@@ -90,6 +90,9 @@ def lay(items, co, tri, piece):
         own[m] = area[i[j]]
         t = np.isin(piece, m)
         area[t] = own[piece[t]]
+    for i, it in enumerate(items):                                     # 조각이 스스로 정해 둔 면(짐칸의 관: 온통 초록)
+        if it.get('skin') in ID and camo[i]:
+            area[piece == i] = ID[it['skin']]
     uv = np.full((len(tri), 3, 2), np.nan)
     m = area >= 0
     uv[m] = place(area[m], P[m])

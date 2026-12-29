@@ -101,14 +101,11 @@ def lights(b):
     x, y, w, h = rrs(371, 1098, 528, 1182)
     D = 0.300
     sh = prism(rrect(w, h, 0.010), D, b=0.004).at(0, 0, D / 2)
-    ho = prism(rrect(w - 0.030, h - 0.036, 0.006), 0.24, b=0).at(0, 0.002, D - 0.12 + 0.004)
+    ho = prism(rrect(w - 0.030, h - 0.036, 0.006), 0.080, b=0).at(0, 0.002, D - 0.040 + 0.004)
     d.add(bevel(boolean(sh, ho), 0.0018, angle=50), x, y, 0.0, mat='skin')
-    d.add(prism(rrect(w - 0.032, h - 0.038, 0.006), 0.004), x, y + 0.002, D - 0.232, mat='dark')
+    d.add(prism(rrect(w - 0.032, h - 0.038, 0.006), 0.004), x, y + 0.002, D - 0.0735, mat='dark')
     for i in range(6):
         d.add(cyl(0.0075, h - 0.030, 'y', 0.001, 12), x + (i - 2.5) * (w - 0.040) / 5.6, y + 0.002, D - 0.012)
-    for u in (-0.085, 0.078):
-        d.add(lathe([(0.048, 0), (0.048, 0.020), (0.040, 0.024), (0.018, 0.024), (0.018, 0.018), (0, 0.018)], 24, smooth=36), x + u, y, D - 0.228, mat='low')
-        d.bolts([(x + u + a, y + c) for a, c in ringbolts(4, 0.054, 45)], 0.0055, D - 0.226, washer=False)
     d.bead([(x - w / 2 - 0.002, y + h / 2), (x - w / 2 - 0.002, y - h / 2), (x + w / 2 + 0.002, y - h / 2), (x + w / 2 + 0.002, y + h / 2)], 0.0055)
     # 살창 둘
     for px in (228, 323):

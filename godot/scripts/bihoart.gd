@@ -20,22 +20,23 @@ const HULL := 0; const TUR := 1; const GUNS := 2; const BAR := 3; const PODS := 
 const ARM := 10; const WHEEL := 22; const SPR := 34; const IDL := 36; const ROL := 38   # (six, six, one, one and three a side: the left's, then the right's)
 # ---- what each piece is made of: colour (linear), roughness, metal, how deep its grain, how easily it wears, what kind ----
 const CAMO := 0.0; const GRIP := 1.0; const PAINT := 2.0; const METAL := 3.0; const RUBBER := 4.0; const CLOTH := 5.0; const LAMP := 6.0; const HOT := 7.0; const TREAD := 8.0; const WELD := 9.0; const DARK := 10.0; const GLASS := 11.0
+const LEAN := 16.0        # (degrees)
 const LETTERS := 12.0; const LABEL := 13.0; const NUMBER := 14.0
-const GREEN := [0.0720, 0.1010, 0.0560]; const BROWN := [0.1480, 0.0850, 0.0410]; const BLACK := [0.0190, 0.0190, 0.0225]; const SAND := [0.4100, 0.3250, 0.1780]
+const GREEN := [0.0670, 0.0830, 0.0530]; const BROWN := [0.1560, 0.0970, 0.0540]; const BLACK := [0.0340, 0.0340, 0.0360]; const SAND := [0.4100, 0.3250, 0.1780]
 const PAINTS := [BROWN, BLACK, SAND, GREEN]      # biho_camo's red, green, blue, and what is left
 const MATS := {
 	"skin": [[1.0, 1.0, 1.0], 0.60, 0.0, 0.012, 0.55, CAMO], "grip": [[0.95, 0.95, 0.95], 0.80, 0.0, 0.05, 0.5, GRIP], "grip2": [[0.90, 0.90, 0.90], 0.80, 0.0, 0.04, 0.7, TREAD], "fit": [[1.05, 1.05, 1.05], 0.55, 0.0, 0.015, 0.8, CAMO],
 	"low": [[0.88, 0.88, 0.88], 0.64, 0.0, 0.03, 0.4, CAMO], "belly": [[0.80, 0.80, 0.80], 0.70, 0.0, 0.03, 0.2, CAMO], "under": [[0.030, 0.035, 0.028], 0.75, 0.0, 0.03, 0.2, PAINT], "weld": [[1.02, 1.02, 1.02], 0.54, 0.0, 0.03, 0.6, WELD],
-	"wheel_g": [[0.0750, 0.1060, 0.0620], 0.56, 0.0, 0.02, 0.6, PAINT], "wheel_b": [[0.1420, 0.0820, 0.0410], 0.56, 0.0, 0.02, 0.6, PAINT], "brown": [[0.1420, 0.0820, 0.0410], 0.56, 0.0, 0.02, 0.6, PAINT], "tooth": [[0.0900, 0.0950, 0.0700], 0.46, 0.35, 0.04, 1.3, PAINT],
+	"wheel_g": [[0.0690, 0.0860, 0.0550], 0.56, 0.0, 0.02, 0.6, PAINT], "wheel_b": [[0.1650, 0.1060, 0.0610], 0.56, 0.0, 0.02, 0.6, PAINT], "brown": [[0.1480, 0.0920, 0.0510], 0.56, 0.0, 0.02, 0.6, PAINT], "tooth": [[0.0900, 0.0950, 0.0700], 0.46, 0.35, 0.04, 1.3, PAINT],
 	"red": [[0.380, 0.012, 0.009], 0.30, 0.0, 0.01, 0.3, PAINT], "white": [[0.600, 0.600, 0.540], 0.60, 0.0, 0.03, 0.4, PAINT], "can": [[0.0220, 0.0250, 0.0235], 0.60, 0.0, 0.05, 0.4, PAINT], "sign": [[0.480, 0.460, 0.340], 0.50, 0.0, 0.02, 0.2, PAINT],
 	"panel": [[0.0800, 0.1050, 0.1200], 0.42, 0.0, 0.02, 0.3, PAINT], "crate": [[0.1500, 0.0920, 0.0450], 0.82, 0.0, 0.12, 0.3, PAINT], "lampin": [[0.0120, 0.0140, 0.0110], 0.60, 0.0, 0.02, 0.0, PAINT], "black": [[0.0140, 0.0140, 0.0150], 0.48, 0.0, 0.04, 0.3, PAINT],
 	"gun": [[0.0360, 0.0370, 0.0400], 0.40, 0.70, 0.03, 0.4, METAL], "boot": [[0.0160, 0.0160, 0.0170], 0.62, 0.0, 0.08, 0.0, RUBBER], "antenna": [[0.0600, 0.0780, 0.0470], 0.52, 0.0, 0.02, 0.3, PAINT],
-	"steel": [[0.330, 0.320, 0.300], 0.38, 1.0, 0.05, 0.0, METAL], "steel_dark": [[0.0700, 0.0720, 0.0750], 0.42, 0.8, 0.04, 0.3, METAL], "pin": [[0.200, 0.185, 0.165], 0.42, 0.9, 0.05, 0.0, METAL], "link": [[0.0820, 0.0660, 0.0550], 0.60, 0.50, 0.14, 0.6, METAL], "guide": [[0.240, 0.225, 0.200], 0.38, 0.9, 0.06, 0.0, METAL],
+	"steel": [[0.330, 0.320, 0.300], 0.38, 1.0, 0.05, 0.0, METAL], "steel_dark": [[0.0700, 0.0720, 0.0750], 0.42, 0.8, 0.04, 0.3, METAL], "pin": [[0.200, 0.185, 0.165], 0.42, 0.9, 0.05, 0.0, METAL], "link": [[0.0820, 0.0720, 0.0620], 0.58, 0.50, 0.14, 0.6, METAL], "guide": [[0.160, 0.150, 0.135], 0.44, 0.8, 0.06, 0.0, METAL],
 	"exhaust": [[0.0300, 0.0280, 0.0260], 0.76, 0.3, 0.10, 0.0, HOT], "tyre": [[0.0210, 0.0206, 0.0198], 0.86, 0.0, 0.15, 0.0, RUBBER], "pad": [[0.0200, 0.0198, 0.0192], 0.86, 0.0, 0.18, 0.0, RUBBER], "skirt": [[0.0185, 0.0185, 0.0190], 0.66, 0.0, 0.06, 0.0, RUBBER], "cable": [[0.0140, 0.0140, 0.0140], 0.50, 0.0, 0.02, 0.0, RUBBER],
 	"tarp": [[0.0850, 0.0900, 0.0500], 0.92, 0.0, 0.40, 0.0, CLOTH], "strap": [[0.0450, 0.0500, 0.0320], 0.86, 0.0, 0.30, 0.0, CLOTH], "mesh": [[0.0420, 0.0470, 0.0370], 0.60, 0.2, 0.03, 0.3, PAINT],
-	"headlamp": [[0.620, 0.640, 0.640], 0.12, 0.5, 0.0, 0.0, LAMP], "amber": [[0.620, 0.190, 0.010], 0.20, 0.0, 0.0, 0.0, LAMP], "lampred": [[0.220, 0.018, 0.014], 0.25, 0.0, 0.0, 0.0, LAMP], "taillamp": [[0.360, 0.010, 0.010], 0.16, 0.0, 0.0, 0.0, LAMP],
-	"lens": [[0.0110, 0.0170, 0.0280], 0.05, 0.0, 0.0, 0.0, GLASS], "mirror": [[0.700, 0.720, 0.740], 0.06, 1.0, 0.0, 0.0, METAL], "periscope": [[0.0070, 0.0140, 0.0160], 0.06, 0.0, 0.0, 0.0, GLASS], "pane_blue": [[0.0100, 0.0180, 0.3400], 0.07, 0.0, 0.0, 0.0, GLASS], "pane_grey": [[0.1100, 0.1650, 0.2200], 0.10, 0.0, 0.0, 0.0, GLASS],
-	"dark": [[0.0060, 0.0060, 0.0060], 0.80, 0.0, 0.0, 0.0, DARK], "gap": [[0.0040, 0.0040, 0.0040], 0.90, 0.0, 0.0, 0.0, DARK],
+	"headlamp": [[0.620, 0.640, 0.640], 0.12, 0.5, 0.0, 0.0, LAMP], "amber": [[0.620, 0.190, 0.010], 0.20, 0.0, 0.0, 0.0, LAMP], "lampred": [[0.220, 0.018, 0.014], 0.25, 0.0, 0.0, 0.0, LAMP], "taillamp": [[0.250, 0.010, 0.010], 0.16, 0.0, 0.0, 0.0, LAMP],
+	"lens": [[0.0110, 0.0170, 0.0280], 0.05, 0.0, 0.0, 0.0, GLASS], "mirror": [[0.700, 0.720, 0.740], 0.06, 1.0, 0.0, 0.0, METAL], "periscope": [[0.0070, 0.0140, 0.0160], 0.06, 0.0, 0.0, 0.0, GLASS], "pane_blue": [[0.0080, 0.0100, 0.1500], 0.07, 0.0, 0.0, 0.0, GLASS], "pane_grey": [[0.1100, 0.1650, 0.2200], 0.10, 0.0, 0.0, 0.0, GLASS],
+	"dark": [[0.0110, 0.0110, 0.0105], 0.80, 0.0, 0.0, 0.0, DARK], "gap": [[0.0040, 0.0040, 0.0040], 0.90, 0.0, 0.0, 0.0, DARK],
 	"letters": [[1.0, 1.0, 1.0], 0.60, 0.0, 0.012, 0.55, LETTERS], "number": [[1.0, 1.0, 1.0], 0.60, 0.0, 0.012, 0.55, NUMBER], "label": [[1.0, 1.0, 1.0], 0.46, 0.0, 0.006, 0.3, LABEL]}
 
 static var _shader: Array = [null, null]; static var _cast: Shader = null; static var _under: Shader = null; static var _table := {}
@@ -119,7 +120,7 @@ void fragment() {
 #ifdef TRACK
 	vec3 k = vec3(1.0, 0.0, 0.5);
 #else
-	bool inked = kind == 12 || kind == 14; vec3 k = texture(mask_tex, UV).rgb; if (inked) { k = vec3(1.0, 0.0, 0.5); }      // (letters lie on the paint of the plate they are on: their first place is that plate's)
+	bool inked = kind == 12 || kind == 14; vec3 k = texture(mask_tex, UV).rgb; if (inked || kind == 13) { k = vec3(0.92, 0.0, 0.5); }      // (letters lie on the paint of the plate they are on: their first place is that plate's, not one of this picture)
 #endif
 	// (held in: at an edge drawn in part a colour can run past its ends, and the power of a number under nothing is a black dot)
 	float shade = clamp(k.r * COLOR.r, 0.0, 1.0); float wear = max(k.g, COLOR.b); float dirt = k.b + COLOR.g - 0.5; vec3 fn = normalize(way);
@@ -172,7 +173,7 @@ void fragment() {
 	} else if (kind == 3) {   // bare metal: handled, a little tarnished; the links' rusty between the places that rub
 		base *= 0.74 + 0.42 * cloud; rough += (cloud - 0.5) * 0.22 - wear * 0.05;
 #ifdef TRACK
-		base *= 0.86 + 0.28 * each; float ru = smoothstep(0.42, 0.72, wide.b * 0.55 + fine.a * 0.45) * (1.0 - 0.8 * wear) * (1.0 - smoothstep(0.6, 0.85, B.x)); base = mix(base, vec3(0.110, 0.052, 0.024), ru * 0.62); metal *= 1.0 - 0.7 * ru; rough = mix(rough, 0.85, ru);
+		base *= 0.86 + 0.28 * each; float ru = smoothstep(0.42, 0.72, wide.b * 0.55 + fine.a * 0.45) * (1.0 - 0.8 * wear) * (1.0 - smoothstep(0.6, 0.85, B.x)); base = mix(base, vec3(0.100, 0.055, 0.030), ru * 0.38); metal *= 1.0 - 0.7 * ru; rough = mix(rough, 0.85, ru);
 #endif
 	} else if (kind == 7) { base *= 0.70 + 0.55 * cloud; base = mix(base, vec3(0.090, 0.055, 0.034), smoothstep(0.45, 0.75, wide.b) * 0.40); rough += (cloud - 0.5) * 0.3; }   // the exhaust: burnt, rusty, sooted
 	else if (kind == 4) { base *= 0.80 + 0.45 * cloud; base = mix(base, vec3(0.052, 0.050, 0.046), wear * 0.12 + 0.08 * wide.a); }                                          // rubber: greyed where the weather gets at it
@@ -263,7 +264,7 @@ class Rig:
 	var kick := Vector2.ZERO  # the barrels' jolt back (m)
 	var roll := Vector2.ZERO  # how far each track has gone (m)
 	var sag := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])   # how far each wheel has come up (m): the left's six from the front, then the right's
-	var sway := Vector2.ZERO  # its two whip aerials, + to the rear
+	var sway := Vector2(LEAN, LEAN)  # its two whip aerials, + to the rear (they stand a little back by themselves)
 	var low := -5.0; var high := 47.0
 	var g: Array[Transform3D] = []; var rows := PackedVector4Array(); var lamp := {}
 	var _p := PackedVector3Array(); var _d := PackedVector3Array(); var _w := {}; var _mouth := Vector3.ZERO; var _ran := false; var _roll := Vector2.ZERO; var _sag := PackedFloat32Array()

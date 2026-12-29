@@ -19,10 +19,10 @@ def wheel():
     # 축받이 뚜껑
     cap = [(0.0765, HALF - 0.022), (0.0765, HALF - 0.004), (0.074, HALF - 0.001), (0.067, HALF + 0.0005), (0.064, HALF + 0.004), (0.062, HALF + 0.020), (0.058, HALF + 0.030), (0.048, HALF + 0.038), (0.028, HALF + 0.043), (0.012, HALF + 0.0445), (0, HALF + 0.0445)]
     ps.append((lathe(cap, 40, 'x', smooth=34), 'paint'))
-    ps.append((hexbolt(0.0085, 0.006).rot('y', 90).at(HALF + 0.0440, 0, 0), 'fit'))
-    ps.append((hexbolt(0.0055, 0.004, False).rot('y', 90).at(HALF + 0.034, 0.041, 0), 'fit'))
+    ps.append((hexbolt(0.0085, 0.006).rot('y', 90).at(HALF + 0.0440, 0, 0), 'paint'))
+    ps.append((hexbolt(0.0055, 0.004, False).rot('y', 90).at(HALF + 0.034, 0.041, 0), 'paint'))
     # 볼트 여덟과 둘레의 리벳 열둘
-    ps.append((join([hexbolt(0.0105, 0.012).rot('y', 90).at(*v) for v in around(8, 0.0945, 'x', 22.5, (HALF - 0.0215, 0, 0))]), 'fit'))
+    ps.append((join([hexbolt(0.0120, 0.014).rot('y', 90).at(*v) for v in around(8, 0.0945, 'x', 22.5, (HALF - 0.0215, 0, 0))]), 'paint'))
     ps.append((join([rivet(0.0098, 0.0055, 10).rot('y', 90).at(*v) for v in around(12, 0.2225, 'x', 0, (HALF - 0.0335, 0, 0))]), 'paint'))
     # 안쪽 원판
     inn = [(R - 0.036, -HALF), (R - 0.036, -HALF + 0.140), (R - 0.050, -HALF + 0.140), (R - 0.052, -HALF + 0.060), (0.200, -HALF + 0.075), (0.085, -HALF + 0.070), (0.085, -HALF + 0.020), (0.120, -HALF + 0.024), (0.190, -HALF + 0.034), (R - 0.060, -HALF + 0.030), (R - 0.050, -HALF + 0.004), (R - 0.044, -HALF)]
@@ -38,12 +38,13 @@ def wheel():
 def sprocket():
     """톱니바퀴: 두 겹의 톱니 고리(신장 모양 구멍 여섯, 볼트 두 바퀴)와 축통. 이가 마디의 이음쇠 사이로 들어감."""
     n = TEETH
-    r0, tip = 0.2445, 0.3265
+    r0, tip = 0.2445, 0.3190                                           # 골과 이끝. 이는 두 핀 통 사이(5.5 cm)의 창으로 드나듦
     pts = []
     for i in range(n):
         a = 2 * math.pi * i / n
         w = math.pi / n
-        for da, r in ((-w, r0 - 0.002), (-w * 0.80, r0 + 0.003), (-w * 0.60, r0 + 0.018), (-w * 0.47, r0 + 0.040), (-w * 0.32, tip - 0.014), (-w * 0.20, tip - 0.003), (w * 0.20, tip - 0.003), (w * 0.32, tip - 0.014), (w * 0.47, r0 + 0.040), (w * 0.60, r0 + 0.018), (w * 0.80, r0 + 0.003)):
+        half = [(1.0, r0), (0.62, r0 + 0.001), (0.46, r0 + 0.010), (0.34, r0 + 0.026), (0.25, tip - 0.016), (0.15, tip - 0.003)]
+        for da, r in [(-u * w, r) for u, r in half] + [(u * w, r) for u, r in half[::-1]][:-1]:
             pts.append((r * math.cos(a + da), r * math.sin(a + da)))
     holes = []
     for i in range(6):                                                 # 신장 모양의 구멍
@@ -54,7 +55,7 @@ def sprocket():
         holes.append([(ro * math.cos(q), ro * math.sin(q)) for q in a] + c(a[-1], rm, 1) + [(ri * math.cos(q), ri * math.sin(q)) for q in a[::-1]] + c(a[0], rm, -1)[::-1])
     ps = []
     for s in (1, -1):
-        ps.append((prism(pts, 0.036, holes, b=0.004, axis='x').at(s * 0.170, 0, 0), 'tooth'))
+        ps.append((prism(pts, 0.026, holes, b=0.004, axis='x').at(s * 0.1525, 0, 0), 'tooth'))
     hub = [(0.0, HALF + 0.018), (0.055, HALF + 0.018), (0.062, HALF + 0.013), (0.066, HALF + 0.004), (0.112, HALF + 0.001), (0.117, HALF - 0.004), (0.119, HALF - 0.012), (0.150, HALF - 0.012), (0.154, HALF - 0.016), (0.154, -HALF + 0.018), (0.0, -HALF + 0.018)]
     ps.append((lathe(hub, 56, 'x', smooth=34), 'fit'))
     ps.append((join([hexbolt(0.0100, 0.010).rot('y', 90).at(*v) for v in around(12, 0.1355, 'x', 0, (HALF - 0.013, 0, 0))]), 'fit'))

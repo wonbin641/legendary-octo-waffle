@@ -13,6 +13,7 @@ NAMES = ['hull', 'tur', 'guns', 'bar_l', 'bar_r', 'pods', 'radar', 'look', 'whip
     + ['spr_l', 'spr_r', 'idl_l', 'idl_r'] + ['rol%d_%s' % (i, s) for s in 'lr' for i in range(3)]
 IDX = {n: i for i, n in enumerate(NAMES)}
 LOOK = (-0.330, -0.775)                                               # 둘째 조준경의 축 (x, z)
+LEAN = 16.0                                                           # 채찍 안테나가 뒤로 누운 각(도)
 WHIP = (0.830, 2.735, -2.290)                                         # 채찍 안테나의 뿌리(왼쪽)
 
 
@@ -60,7 +61,7 @@ def world(p, bone, o, rest=None):
     return p @ M[:3, :3].T + M[:3, 3]
 
 
-def pose(turn_=0.0, up=0.0, pod=None, radar=0.0, look=0.0, kick=(0.0, 0.0), roll=(0.0, 0.0), sag=(0.0,) * 12, sway=(0.0, 0.0)):
+def pose(turn_=0.0, up=0.0, pod=None, radar=0.0, look=0.0, kick=(0.0, 0.0), roll=(0.0, 0.0), sag=(0.0,) * 12, sway=(LEAN, LEAN)):
     o = {n: np.eye(4) for n in NAMES}
     T_ = turn(*AX['tur'], turn_)
     o['tur'] = T_

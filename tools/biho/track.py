@@ -12,42 +12,54 @@ OVER = TRACK_T - UNDER_                                               # 핀의 �
 N = 256                                                               # 길을 나눈 수
 
 
+def pad(o=0.0):
+    """땅에 닿는 고무의 둘레 (x, z): 앞 모서리는 가운데가 패이고 뒤 모서리는 귀가 비스듬해, 다음 마디의 것과 물리는 모양. o만큼 넓힘."""
+    q = [(0.092, -0.063), (0.128, -0.024), (0.128, 0.056), (0.122, 0.062), (0.068, 0.062), (0.050, 0.043)]
+    q = np.array(q + [(-x, z) for x, z in q[::-1]])                    # (반시계)
+    if o:
+        d = np.roll(q, -1, 0) - q
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        n = np.stack([d[:, 1], -d[:, 0]], 1)                          # 변마다의 바깥쪽
+        m = np.roll(n, 1, 0)
+        q = q + (n + m) / (1 + (n * m).sum(1))[:, None] * o
+    return [tuple(v) for v in q]
+
+
 def link():
     """[(조각, 재질, 갈래)]"""
     ps = []
     h = HK['shoe']
     add = lambda p, m='link', k='shoe': ps.append((p, m, k))
+    flat = lambda q, t, holes=(), b=0.003, seg=0: prism([(z, x) for x, z in q], t, [[(z, x) for x, z in o] for o in holes], b=b, seg=seg, axis='y')     # (축 'y': 첫째가 z, 둘째가 x)
+    sq = lambda x0, x1, z0, z1: [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
     # 핀이 지나는 두 통
     for s in (1, -1):
         add(cyl(0.0225, 0.352, 'x', 0.003, 14).at(0, 0, s * h))
-    # 몸판: 가운데가 막히고 양 끝에 창이 난 판
-    w, d = 0.348, h * 2 - 0.018
-    win = lambda c: [(c - 0.019, -d * 0.36), (c + 0.019, -d * 0.36), (c + 0.019, d * 0.36), (c - 0.019, d * 0.36)]
-    plate_ = prism([(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)], 0.026, [win(0.146), win(-0.146)], b=0.003, axis='y').at(0, -0.004, 0)
-    add(plate_)
-    # 땅에 닿는 여덟모 고무와 그 쇠 테
-    oct_ = lambda a, c, k: [(-a + k, -c), (a - k, -c), (a, -c + k), (a, c - k), (a - k, c), (-a + k, c), (-a, c - k), (-a, -c + k)]
-    a, c = 0.120, 0.0615
-    top = [(x, -0.012, z) for x, z in oct_(a, c, 0.030)]
-    mid = [(x, -0.038, z) for x, z in oct_(a - 0.003, c - 0.003, 0.030)]
-    bot = [(x, -UNDER_, z) for x, z in oct_(a - 0.010, c - 0.010, 0.028)]
-    add(solid(loft([top, mid, bot], smooth=30)), 'pad')
-    add(prism(oct_(a + 0.010, c + 0.005, 0.032), 0.016, [oct_(a + 0.0005, c - 0.0005, 0.030)], b=0.003, axis='y').at(0, -0.020, 0))
+    # 몸판: 두 통을 이음. 양 끝에 톱니가 드나드는 창, 창의 둘레에 두드러진 테
+    w, d = 0.174, h - 0.009
+    c, e, g = 0.1525, 0.0165, d * 0.80
+    add(flat(sq(-w, w, -d, d), 0.028, [sq(c - e, c + e, -g, g), sq(-c - e, -c + e, -g, g)]).at(0, -0.005, 0))
+    for s in (1, -1):
+        for x in (c - e - 0.0045, c + e + 0.0035):
+            add(box(0.0085, 0.010, 2 * d + 0.010, 0.002).at(s * x, -0.0205, 0))
+    # 땅에 닿는 고무와 그것을 문 쇠 테
+    add(flat(pad(), UNDER_ - 0.010, b=0.005, seg=1).at(0, -(UNDER_ + 0.010) / 2, 0), 'pad')
+    add(flat(pad(0.0075), 0.024, [pad(-0.0005)], b=0.0025).at(0, -0.0215, 0))
     # 바퀴가 구르는 안쪽 고무 둘
     for s in (1, -1):
         add(box(0.110, 0.012, 0.098, 0.004).at(s * 0.098, OVER - 0.006, 0), 'pad')
     # 가운데의 길잡이 이빨
     t = lambda y, x, z: [(-x, y, -z), (x, y, -z), (x, y, z), (-x, y, z)]
-    add(solid(bevel(loft([t(0.000, 0.032, 0.044), t(0.030, 0.026, 0.038), t(OVER + 0.055, 0.013, 0.022), t(OVER + 0.078, 0.008, 0.013)], smooth=30), 0.004, angle=35)), 'guide')
-    # 이음쇠: 두 핀을 품는 둥근 상자, 가운데의 쐐기 볼트
+    add(solid(bevel(loft([t(0.000, 0.034, 0.046), t(0.030, 0.030, 0.041), t(OVER + 0.055, 0.018, 0.030), t(OVER + 0.070, 0.012, 0.024)], smooth=30), 0.004, angle=35)), 'guide')
+    # 이음쇠: 두 핀을 품는 둥근 상자. 밖에 핀의 둥근 머리 둘, 밑에 네모 테
     for s in (1, -1):
-        q = [(PIN + 0.026 * math.cos(u), 0.026 * math.sin(u)) for u in np.linspace(-math.pi / 2, math.pi / 2, 7)] + [(-PIN + 0.026 * math.cos(u), 0.026 * math.sin(u)) for u in np.linspace(math.pi / 2, 3 * math.pi / 2, 7)]
-        p = prism([(y, z) for z, y in q], 0.040, b=0.005, axis='x')                       # (축 'x': 첫째가 y, 둘째가 z)
-        add(solid(p).at(s * 0.200, 0, 0), 'link', 'horn')
-        for e in (1, -1):
-            add(lathe([(0, 0.0), (0.0125, 0.0), (0.0145, -0.002), (0.0145, -0.010), (0, -0.010)], 12, 'x', smooth=34).scale(s, 1, 1).at(s * 0.2215, 0, e * PIN), 'pin', 'horn')
-        add(box(0.020, 0.012, 0.024, 0.002).at(s * 0.200, -0.030, 0), 'link', 'horn')
-        add(hexbolt(0.0085, 0.008, False).rot('x', 90).at(s * 0.200, -0.036, 0), 'pin', 'horn')
+        q = [(PIN + 0.0265 * math.cos(u), 0.0265 * math.sin(u)) for u in np.linspace(-math.pi / 2, math.pi / 2, 8)] + [(-PIN + 0.0265 * math.cos(u), 0.0265 * math.sin(u)) for u in np.linspace(math.pi / 2, 3 * math.pi / 2, 8)]
+        p = prism([(y, z) for z, y in q], 0.042, b=0.005, axis='x')                       # (축 'x': 첫째가 y, 둘째가 z)
+        add(solid(p).at(s * 0.1995, 0, 0), 'link', 'horn')
+        for k in (1, -1):
+            add(lathe([(0, 0.0), (0.0165, 0.0), (0.0180, -0.0015), (0.0180, -0.006), (0, -0.006)], 14, 'x', smooth=34).scale(s, 1, 1).at(s * 0.2225, 0, k * PIN), 'link', 'horn')
+            add(lathe([(0, 0.0), (0.0085, 0.0), (0.0100, -0.002), (0.0100, -0.007), (0, -0.007)], 10, 'x', smooth=34).scale(s, 1, 1).at(s * 0.2250, 0, k * PIN), 'pin', 'horn')
+        add(prism(rrect(0.050, 0.030, 0.004), 0.008, [rrect(0.032, 0.015, 0.003)], b=0.0015, axis='y').at(s * 0.1995, -0.0275, 0), 'link', 'horn')
     return [(solid(p), m, k) if m != 'none' else (p, m, k) for p, m, k in ps]
 
 

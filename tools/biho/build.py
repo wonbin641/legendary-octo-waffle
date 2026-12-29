@@ -39,6 +39,7 @@ MATS = ['skin', 'grip', 'grip2', 'fit', 'low', 'belly', 'under', 'weld', 'wheel_
 FAR = (0.002, 0.007, 0.016, 0.040, 0.100, 0.240)    # 멀리서 쓸 단계마다 어긋나도 되는 크기(m). 셋째부터는 새로 지음(Far)
 FINEST = 0.0005
 SHADE = 0.012                                # 그림자만 만드는 가벼운 메시
+CLEAN = 0.40                                                          # 고무 치마에는 흙이 덜 앉음(그림의 것은 거의 검음)
 FARL = (0.0012, 0.0040, 0.0120, 0.0300)      # 궤도의 마디
 SPAN = 7.2                                   # 포탑이 드리우는 그늘을 담은 네모의 한 변(m), 포탑 축이 가운데
 K = 0.6                                      # 그늘을 볼 때의 줄임(2.5 m까지의 것이 가림)
@@ -283,7 +284,7 @@ def step_paint(D):
     st = np.stack([cv2.GaussianBlur(x, (0, 0), 0.7) for x in dirt.streaks(m['co'], m['tri'], corner, P[s], N[s], H, 3, 0.004, 1.5, (0, -1.0, 0), 0.40)])
     say('흐른 자국')
     lite, dark = st[0][k], st[1][k]
-    d = np.clip(d + 0.24 * lite * (1 - d) - 0.10 * dark, 0, 1)
+    d = np.clip(d + 0.24 * lite * (1 - d) - 0.10 * dark, 0, 1) * np.where(mt == MATS.index('skirt'), CLEAN, 1.0)
     o = np.clip(np.maximum(o, 0.40 * dark), 0, 1)
     v = m['vao'][piece]
     b = np.where(v, 0.5, np.clip(0.5 + 0.5 * d * (1 - o) - 0.5 * o, 0, 1))
@@ -458,7 +459,7 @@ def step_pack(D):
     rng = np.random.default_rng(2)
     a = At(m).ao(P[own], N[own], bn[own], pose[own], rng.random((int(own.sum()), 2)), 48)
     a = np.where(np.repeat(m['lab'], 3)[at][own, None], np.maximum(a, 0.5), a)
-    d, o, w = dirt.dust(P[own], N[own], a[:, 1], bn[own]), dirt.oil(P[own], N[own], a[:, 1], bn[own]), dirt.hand(P[own], N[own], bn[own], vm[own], MATS)
+    d, o, w = dirt.dust(P[own], N[own], a[:, 1], bn[own]) * np.where(vm[own] == MATS.index('skirt'), CLEAN, 1.0), dirt.oil(P[own], N[own], a[:, 1], bn[own]), dirt.hand(P[own], N[own], bn[own], vm[own], MATS)
     col[own, 0] = lift(a[:, 0], np.zeros(int(own.sum()), bool)) * (0.55 + 0.45 * a[:, 1])
     col[own, 1] = np.clip(0.5 + 0.5 * d * (1 - o) - 0.5 * o, 0, 1)
     col[own, 2] = w
@@ -468,13 +469,14 @@ def step_pack(D):
     R = P.astype(np.float32)
     A = np.column_stack([N, U, U2 * M10, col[:, :3]]).astype(np.float32)
     wt = [0.006] * 3 + [2.4] * 2 + [0.30] * 2 + [0.004] * 3
+    flat = [0.60] * 3 + wt[3:]                                         # (줄일 때는 법선을 무겁게: 가벼우면 큰 판의 모서리에서 법선이 기울어 비스듬한 빛 얼룩이 짐)
     l0 = tool.slim(idx, R, A, wt, FINEST, rims=True)
     say('0단계', len(l0) // 3)
     lods = []
     size = np.array([np.ptp(co[m['start'][i]:m['start'][i + 1]], axis=0).max() for i in range(len(m['start']) - 1)])
     k = np.repeat(m['flat'][vp][l0.reshape(-1, 3)].all(1), 3)
-    lods.append(np.concatenate([tool.slim(l0[~k], R, A, wt, FAR[0]), l0[k]]))
-    lods.append(tool.slim(l0[np.repeat(~(size[vp] < FAR[1])[l0.reshape(-1, 3)].any(1), 3)], R, A, wt, FAR[1]))
+    lods.append(np.concatenate([tool.slim(l0[~k], R, A, flat, FAR[0]), l0[k]]))
+    lods.append(tool.slim(l0[np.repeat(~(size[vp] < FAR[1])[l0.reshape(-1, 3)].any(1), 3)], R, A, flat, FAR[1]))
     lab = np.repeat(m['lab'], 3)[at]
     far = Far(D, m, uv, col[:, :3][idx].reshape(-1, 3, 3))
     for e in FAR[2:]:
@@ -533,8 +535,8 @@ REFS = [dict(), dict(turn_=37.0, up=22.0, pod=22.0, radar=130.0, look=-40.0, kic
 # ================================================================ 6. 궤도의 마디 하나
 # 멀리서 쓸 마디: 상자들 (x0, x1, y0, y1, z0, z1, 위쪽이 좁아지는 정도, 재질, 갈래)
 _H = track.HK['shoe']
-PROXY = [[(-0.176, 0.176, -0.044, 0.028, -_H - 0.016, _H + 0.016, 1.0, 'link', 0), (-0.030, 0.030, 0.028, 0.105, -0.040, 0.040, 0.35, 'guide', 0), (0.180, 0.222, -0.027, 0.027, -0.051, 0.051, 1.0, 'link', 1), (-0.222, -0.180, -0.027, 0.027, -0.051, 0.051, 1.0, 'link', 1)],
-         [(-0.218, 0.218, -0.042, 0.026, -_H - 0.026, _H + 0.026, 1.0, 'link', 0), (-0.028, 0.028, 0.026, 0.100, -0.038, 0.038, 0.4, 'guide', 0)]]
+PROXY = [[(-0.176, 0.176, -0.044, 0.028, -_H - 0.016, _H + 0.016, 1.0, 'link', 0), (-0.032, 0.032, 0.028, 0.100, -0.043, 0.043, 0.55, 'guide', 0), (0.180, 0.222, -0.027, 0.027, -0.051, 0.051, 1.0, 'link', 1), (-0.222, -0.180, -0.027, 0.027, -0.051, 0.051, 1.0, 'link', 1)],
+         [(-0.218, 0.218, -0.042, 0.026, -_H - 0.026, _H + 0.026, 1.0, 'link', 0), (-0.030, 0.030, 0.026, 0.098, -0.041, 0.041, 0.55, 'guide', 0)]]
 
 
 def step_link(D):
