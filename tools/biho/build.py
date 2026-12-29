@@ -36,7 +36,7 @@ PARTS = ('hull', 'gear', 'deck', 'tail', 'turret', 'guns', 'radar', 'marks')
 MATS = ['skin', 'grip', 'grip2', 'fit', 'low', 'belly', 'under', 'weld', 'wheel_g', 'wheel_b', 'brown', 'tooth', 'red', 'white', 'can', 'sign', 'panel', 'crate', 'lampin', 'black', 'gun', 'boot', 'antenna',
         'steel', 'steel_dark', 'pin', 'link', 'guide', 'exhaust', 'tyre', 'pad', 'skirt', 'cable', 'tarp', 'strap', 'mesh', 'headlamp', 'amber', 'lampred', 'taillamp', 'lens', 'mirror', 'periscope', 'pane_blue', 'pane_grey', 'dark', 'gap',
         'letters', 'number', 'label']
-FAR = (0.002, 0.007, 0.016, 0.040, 0.100, 0.240)    # 멀리서 쓸 단계마다 어긋나도 되는 크기(m). 셋째부터는 새로 지음(Far)
+FAR = (0.002, 0.008, 0.016, 0.040, 0.100, 0.240)    # 멀리서 쓸 단계마다 어긋나도 되는 크기(m). 셋째부터는 새로 지음(Far)
 FINEST = 0.0005
 SHADE = [(0.012, 0.03), (0.045, 0.14)]       # 그림자만 만드는 가벼운 메시와 낮음의 것: 어긋남, 이보다 작은 조각은 뺌(m)
 CLEAN = 0.40                                                          # 고무 치마에는 흙이 덜 앉음(그림의 것은 거의 검음)
@@ -664,7 +664,7 @@ def step_pack(D):
             lamp.setdefault(k + ('_l' if c_[:, 0].mean() > 0 else '_r'), []).append(((c_.min(0) + c_.max(0)) / 2, np.ptp(c_, axis=0).max()))
     lamp = {k: v(max(q, key=lambda y: y[1])[0]) for k, q in lamp.items()}
     info = dict(lamp=lamp, ground=[2 * GROUND[0], 2 * GROUND[1]], names=rig.NAMES, mats=MATS, axes=[v(rig.AX[n][0]) + v(rig.AX[n][1]) if n in rig.AX else [0.0] * 6 for n in rig.NAMES], box=[v(lo), v(hi)], span=SPAN, num=marks.NUM,
-                wheel=dict(r=form.WHEEL_R, arm=form.ARM, arm_y=form.ARM_Y, y=form.WHEEL_Y, spr=form.PITCH * form.TEETH / (2 * math.pi), idl=form.IDLER_R, rol=form.ROLLER_R), mouth=[form.GX, form.GY, 2.412], limits=[form.UPMIN, form.UPMAX],
+                wheel=dict(r=form.WHEEL_R, arm=form.ARM, arm_y=form.ARM_Y, y=form.WHEEL_Y, spr=form.PITCH * form.TEETH / (2 * math.pi), idl=form.IDLER_R, rol=form.ROLLER_R), mouth=[form.GX, form.GY, 2.412], limits=[form.UPMIN, form.UPMAX, form.PODMAX],
                 path=v(track.PATH.reshape(-1)), length=float(track.LEN), links=track.LINKS, half=[track.HK['shoe'], track.HK['horn']], tx=form.TX, wheels=v(form.WHEEL_Z), ends=[form.SPROCKET[0], form.IDLER[0]],
                 ref=[dict(at=json.loads(json.dumps(r)), rows=sum((row(rig.pose(**r)[n]) for n in rig.NAMES), [])) for r in REFS])
     js = json.dumps(info).encode()

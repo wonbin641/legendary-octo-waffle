@@ -66,7 +66,7 @@ def pose(turn_=0.0, up=0.0, pod=None, radar=0.0, look=0.0, kick=(0.0, 0.0), roll
     T_ = turn(*AX['tur'], turn_)
     o['tur'] = T_
     o['guns'] = T_ @ turn(*AX['guns'], up)
-    o['pods'] = T_ @ turn(*AX['pods'], up if pod is None else pod)
+    o['pods'] = T_ @ turn(*AX['pods'], min(PODMAX, up if pod is None else pod))
     o['radar'] = T_ @ turn(*AX['radar'], radar)
     o['look'] = T_ @ turn(*AX['look'], look)
     for i, k in enumerate('lr'):

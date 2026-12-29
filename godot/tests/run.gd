@@ -26508,7 +26508,7 @@ func _bh_body() -> void:
 	var order := {"hull": BA.HULL, "tur": BA.TUR, "guns": BA.GUNS, "bar_l": BA.BAR, "pods": BA.PODS, "radar": BA.RADAR, "look": BA.LOOK, "whip_l": BA.WHIP, "arm0_l": BA.ARM, "arm0_r": BA.ARM + 6, "wheel0_l": BA.WHEEL, "wheel0_r": BA.WHEEL + 6, "spr_l": BA.SPR, "idl_l": BA.IDL, "rol0_l": BA.ROL, "rol0_r": BA.ROL + 3}
 	for k: String in order: if not names.has(k) or names[order[k]] != k: bad.push_back([k, names[order[k]]])
 	for k: String in mats: if not BA.MATS.has(k): bad.push_back("no stuff " + k)
-	check(BH + "its mesh of some 380,000 triangles in one surface (one call), six lighter ones by distance in it, each well under the one before (the last under 3,000), one link of its two tracks, and the light one that casts its shadow; every corner on one of the 44 bones and of one of the stuffs in MATS, the shaders' tables as long; 7.1 m long and 3.7 m wide as it is with its guns and its mirrors",
+	check(BH + "its mesh of some 390,000 triangles in one surface (one call), six lighter ones by distance in it, each well under the one before (the last under 3,000), one link of its two tracks, and the light one that casts its shadow; every corner on one of the 44 bones and of one of the stuffs in MATS, the shaders' tables as long; 7.1 m long and 3.7 m wide as it is with its guns and its mirrors",
 		bad.is_empty() and names.size() == BA.NB and rode.size() == BA.NB and Array(mats).filter(func(q: String) -> bool: return not used.has(Array(mats).find(q))) == ["crate", "tarp", "strap"] and mats.size() <= 52 and tri.size() == 7 and int(tri[0]) > 330000 and int(tri[0]) < 420000 and less and int(tri[6]) < 3000 and int(said["biho_shade.res"][1]) < 30000 and int(said["biho_link.res"][1]) < 1600
 		and [BA.BODY_SHADER, BA.SHADE_SHADER].all(func(c: String) -> bool: return c.contains("uniform vec4 bones[%d];" % (BA.NB * 3))) and BA.BODY_SHADER.contains("uniform vec4 mat_a[52];")
 		and absf(box.size.z - 7.06) < 0.08 and absf(box.size.x - 3.65) < 0.08 and absf(box.position.x + box.size.x * 0.5) < 0.01, [bad, said, used.size(), mats.size()])
@@ -26547,8 +26547,8 @@ func _bh_body() -> void:
 		var to := r.root.global_position + Basis.from_euler(Vector3(R.randf_range(0.1, 0.6), R.randf_range(-PI, PI), 0)) * Vector3(0, 0, -R.randf_range(60.0, 2500.0)); var t := r.toward(to); if t.y < r.low or t.y > r.high: continue
 		r.turn = t.x; r.up = t.y; r.kick = Vector2.ZERO; r.pose(); var o := r.at(BA.GUNS, pin.call(BA.GUNS)); miss = maxf(miss, rad_to_deg(r.aim().angle_to(to - o))); var L := r.mouth(0) - o; var S := r.mouth(1) - o; wide.push_back([L.distance_to(S), (L - r.aim() * L.dot(r.aim())).length(), L.dot(r.aim())])
 		if i % 7 == 0: r.kick = Vector2(0.05, 0.02); r.pose(); miss = maxf(miss, absf((r.mouth(0) - o - L).dot(r.aim()) + 0.05) + absf((r.mouth(1) - o - S).dot(r.aim()) + 0.02))
-	check(BH + "its guns go from 5 degrees below level to 47 above and no further, the boxes beside them too; turned as it says it must be to look at a place, it looks straight at it, however its hull lies (%d places); its two mouths lie either side of that line, and jolt back along it" % wide.size(),
-		ends == [[-5.0, -5.0], [47.0, 47.0]] and wide.size() > 30 and miss < 0.02 and wide.all(func(q: Array) -> bool: return absf(q[0] - 1.72) < 0.002 and absf(q[1] - 0.86) < 0.12 and q[2] > 2.5), [ends, snappedf(miss, 0.0001), wide.slice(0, 2)])
+	check(BH + "its guns go from 5 degrees below level to 47 above and no further, the boxes beside them to 34 (higher their rear corners would meet what stands on the deck); turned as it says it must be to look at a place, it looks straight at it, however its hull lies (%d places); its two mouths lie either side of that line, and jolt back along it" % wide.size(),
+		ends == [[-5.0, -5.0], [47.0, 34.0]] and wide.size() > 30 and miss < 0.02 and wide.all(func(q: Array) -> bool: return absf(q[0] - 1.72) < 0.002 and absf(q[1] - 0.86) < 0.12 and q[2] > 2.5), [ends, snappedf(miss, 0.0001), wide.slice(0, 2)])
 	# ---- what it rolls on: a wheel on its arm goes up as far as it is told, the track runs round all of them and its links meet
 	r.root.transform = Transform3D.IDENTITY; var W: Dictionary = m.get_meta("wheel"); var rolls := []
 	for s: float in [-0.10, 0.0, 0.08, 0.17]:
@@ -26578,6 +26578,28 @@ func _bh_body() -> void:
 				var p := r.g[b] * vs[i]; var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL)); if p.y < float(deck.get(k, 0.0)) - 0.01: into[[t, names[b]]] = int(into.get([t, names[b]], 0)) + 1
 		if t == 0.0: low.push_back(snappedf(y, 0.001))
 	check(BH + "nothing of it goes under the ground it stands on, and its guns and boxes, as low as they go, turn all the way round over its deck and through nothing on it", low[0] > -0.005 and low[0] < 0.02 and into.is_empty(), [low, into])
+	# ---- and at any height they go to, all the way round: by how far from the turret's axis a place is (rings of 2 cm outside the ring it turns on), what stands highest on the deck, and what comes lowest over it
+	var fv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var fi: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var axle: Vector3 = pin.call(BA.TUR); var stood := PackedInt32Array(); var borne := PackedInt32Array(); var room := {}
+	for i in range(0, fi.size(), 3):
+		var b := int(c0[fi[i]]) & 63; if b >= BA.ARM: continue
+		var A3 := fv[fi[i]]; var B3 := fv[fi[i + 1]]; var C3 := fv[fi[i + 2]]
+		var most := maxf(A3.y, maxf(B3.y, C3.y)); var few := minf(A3.y, minf(B3.y, C3.y))
+		if b == BA.HULL and most > 1.93: stood.push_back(i)
+		if b != BA.HULL and (few < 2.2 or b in [BA.GUNS, BA.BAR, BA.BAR + 1, BA.PODS]): borne.push_back(i)
+	var rings := func(of: PackedInt32Array, up: bool) -> PackedFloat32Array:
+		var out := PackedFloat32Array(); out.resize(160); out.fill(0.0 if up else 9.0)
+		for i in of:
+			var a3 := r.g[int(c0[fi[i]]) & 63] * fv[fi[i]]; var b3 := r.g[int(c0[fi[i + 1]]) & 63] * fv[fi[i + 1]] - a3; var c3 := r.g[int(c0[fi[i + 2]]) & 63] * fv[fi[i + 2]] - a3; var k := clampi(ceili(maxf(b3.length(), c3.length()) / 0.03), 1, 80)
+			for u in k + 1:
+				for v in k + 1 - u:
+					var p := a3 + b3 * (float(u) / k) + c3 * (float(v) / k); var w := int(Vector2(p.x - axle.x, p.z - axle.z).length() / 0.02); if w < 160: out[w] = maxf(out[w], p.y) if up else minf(out[w], p.y)
+		return out
+	r.turn = 0.0; r.up = 0.0; r.pod = 0.0; r.pose(); var floor_: PackedFloat32Array = rings.call(stood, true)
+	for up: float in [-5.0, 0.0, 12.0, 24.0, 34.0, 47.0]:
+		r.up = up; r.pod = up; r.pose(); var over: PackedFloat32Array = rings.call(borne, false); var least := [9.0, 0.0]
+		for w in range(63, 160): if over[w] - floor_[w] < least[0]: least = [snappedf(over[w] - floor_[w], 0.001), w * 0.02, snappedf(floor_[w], 0.001)]
+		room[up] = least
+	check(BH + "turned all the way round with its guns and boxes at any height they go to, its turret, the baskets at its sides and the boxes clear all that stands on the deck (its covers, the lifting eyes, the driver's hatch, the exhaust) by 8 mm and more", stood.size() > 5000 and borne.size() > 20000 and room.values().all(func(q: Array) -> bool: return q[0] > 0.008 and q[0] < 0.2), [room, stood.size(), borne.size()])
 	# ---- how it is drawn: by two renderers, a body that casts nothing and the light mesh that does; its tracks one call; its shade on the ground
 	var drawn := []
 	for f: bool in [true, false]:

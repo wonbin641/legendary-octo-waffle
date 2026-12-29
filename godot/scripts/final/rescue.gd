@@ -160,7 +160,7 @@ func _guns(dt: float) -> void:
 		if v.on != null: var f = v.on; to = r.toward(f.at + f.vel * (r.root.global_position.distance_to(f.at) / V))
 		elif v.d.there: to = Vector2((16.0 if v.i < 2 else -16.0) + 26.0 * sin(t * 0.42 + v.i * 1.7), 14.0 + 5.0 * sin(t * 0.31 + v.i))
 		var a := wrapf(to.x - r.turn, -180.0, 180.0); var fast := 1.0 if v.on != null else 0.34; v.tv = move_toward(v.tv, clampf(a * 9.0, -TURN * fast, TURN * fast), PUSH * dt); r.turn = wrapf(r.turn + v.tv * dt, -180.0, 180.0)
-		var u := clampf(to.y, r.low, r.high) - r.up; v.uv = move_toward(v.uv, clampf(u * 9.0, -RISE * fast, RISE * fast), PUSH * dt); r.up = clampf(r.up + v.uv * dt, r.low, r.high); r.pod = lerpf(r.pod, r.up, 1.0 - exp(-dt * 5.0))
+		var u := clampf(to.y, r.low, r.high) - r.up; v.uv = move_toward(v.uv, clampf(u * 9.0, -RISE * fast, RISE * fast), PUSH * dt); r.up = clampf(r.up + v.uv * dt, r.low, r.high); r.pod = lerpf(r.pod, minf(r.up, r.top), 1.0 - exp(-dt * 5.0))
 		r.look = lerpf(r.look, clampf(wrapf(to.x - r.turn, -180.0, 180.0), -90.0, 90.0), 1.0 - exp(-dt * 9.0)); r.kick *= exp(-dt * 26.0); r.pose()
 		v.flash.visible = v.hot > 0.9
 		if v.flash.visible: v.flash.position = v.n.global_transform.affine_inverse() * ((mouth(v.i, 0) + mouth(v.i, 1)) * 0.5) + Vector3(0, 0, 0.4); v.flash.light_energy = randf_range(1.2, 4.2)

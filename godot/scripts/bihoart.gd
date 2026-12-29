@@ -268,7 +268,7 @@ class Rig:
 	var root: Node3D; var mi: MeshInstance3D; var mat: ShaderMaterial; var belts: MultiMeshInstance3D; var bmat: ShaderMaterial; var stand: MeshInstance3D; var smat: ShaderMaterial; var under: MeshInstance3D; var umat: ShaderMaterial
 	# where its parts stand: degrees, but where it says otherwise. A pair is the left's, then the right's
 	var turn := 0.0           # the turret, + to its left
-	var up := 0.0             # the guns (low .. high), and the boxes beside them
+	var up := 0.0             # the guns (low .. high), and the boxes beside them, which go no higher than top: their rear corners would touch what stands on the deck
 	var pod := 0.0
 	var radar := 0.0          # the radar on its mast, and the sight on its roof, both as the turret sees it
 	var look := 0.0
@@ -276,12 +276,12 @@ class Rig:
 	var roll := Vector2.ZERO  # how far each track has gone (m)
 	var sag := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])   # how far each wheel has come up (m): the left's six from the front, then the right's
 	var sway := Vector2(LEAN, LEAN)  # its two whip aerials, + to the rear (they stand a little back by themselves)
-	var low := -5.0; var high := 47.0
+	var low := -5.0; var high := 47.0; var top := 34.0
 	var g: Array[Transform3D] = []; var rows := PackedVector4Array(); var lamp := {}
 	var _p := PackedVector3Array(); var _d := PackedVector3Array(); var _w := {}; var _mouth := Vector3.ZERO; var _ran := false; var _roll := Vector2.ZERO; var _sag := PackedFloat32Array()
 
 	func setup(m: Mesh) -> void:
-		var a: PackedFloat32Array = m.get_meta("axes"); var l: Vector2 = m.get_meta("limits"); low = l.x; high = l.y; _w = m.get_meta("wheel"); _mouth = m.get_meta("mouth"); lamp = m.get_meta("lamp")
+		var a: PackedFloat32Array = m.get_meta("axes"); var l: Vector2 = m.get_meta("limits"); low = l.x; high = l.y; top = m.get_meta("boxes"); _w = m.get_meta("wheel"); _mouth = m.get_meta("mouth"); lamp = m.get_meta("lamp")
 		for b in NB: _p.push_back(Vector3(a[b * 6], a[b * 6 + 1], a[b * 6 + 2])); _d.push_back(Vector3(a[b * 6 + 3], a[b * 6 + 4], a[b * 6 + 5]))
 		rows.resize(NB * 3); g.resize(NB)
 		for b in NB: g[b] = Transform3D.IDENTITY
@@ -291,7 +291,7 @@ class Rig:
 
 	## the parts put where the numbers above say, and the shaders told
 	func pose() -> void:
-		up = clampf(up, low, high); pod = clampf(pod, low, high); var t := _turn(TUR, turn); g[TUR] = t; g[GUNS] = t * _turn(GUNS, up); g[PODS] = t * _turn(PODS, pod); g[RADAR] = t * _turn(RADAR, radar); g[LOOK] = t * _turn(LOOK, look)
+		up = clampf(up, low, high); pod = clampf(pod, low, top); var t := _turn(TUR, turn); g[TUR] = t; g[GUNS] = t * _turn(GUNS, up); g[PODS] = t * _turn(PODS, pod); g[RADAR] = t * _turn(RADAR, radar); g[LOOK] = t * _turn(LOOK, look)
 		for i in 2: g[BAR + i] = g[GUNS] * Transform3D(Basis.IDENTITY, Vector3(0, 0, -kick[i])); g[WHIP + i] = t * _turn(WHIP + i, sway[i])
 		var rolled := not _ran or roll != _roll or sag != _sag
 		if rolled: _ran = true; _roll = roll; _sag = sag.duplicate(); _run()

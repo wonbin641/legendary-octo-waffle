@@ -80,7 +80,7 @@ static func act(p: BihoArt.Rig, t: float) -> void:
 	# the radar gets up its speed; the turret looks to its left and up, to its right, and ahead again; and once under way after something that flies past
 	var w := maxf(0.0, t - 0.8); p.radar = fposmod(84.0 * minf(w, 2.0) * minf(w, 2.0) * 0.5 + 168.0 * maxf(0.0, w - 2.0), 360.0)
 	p.turn = to.call(1.6, 3.4, 0.0, 58.0) + to.call(4.6, 7.0, 0.0, -96.0) + to.call(7.6, 9.2, 0.0, 38.0) + to.call(10.4, 14.5, 0.0, 74.0)
-	p.up = to.call(2.4, 4.2, 0.0, 41.0) + to.call(4.8, 6.4, 0.0, -30.0) + to.call(7.4, 9.0, 0.0, -6.0) + to.call(10.4, 13.0, 0.0, 19.0); p.pod = to.call(2.6, 4.5, 0.0, 41.0) + to.call(5.0, 6.7, 0.0, -30.0) + to.call(7.6, 9.3, 0.0, -6.0) + to.call(10.6, 13.3, 0.0, 19.0)
+	p.up = to.call(2.4, 4.2, 0.0, 41.0) + to.call(4.8, 6.4, 0.0, -30.0) + to.call(7.4, 9.0, 0.0, -6.0) + to.call(10.4, 13.0, 0.0, 19.0); p.pod = to.call(2.6, 4.5, 0.0, 33.0) + to.call(5.0, 6.7, 0.0, -23.0) + to.call(7.6, 9.3, 0.0, -5.0) + to.call(10.6, 13.3, 0.0, 18.0)
 	p.look = 34.0 * sin(t * 0.9) * (1.0 - smoothstep(9.0, 10.0, t))
 	# it gets under way at 9.6 s: leans back as it does, its aerials after it
 	var g := maxf(0.0, t - 9.6); var v := minf(6.4, 1.7 * g); var z := (-13.5 if t >= 9.0 else 0.0) + 0.85 * minf(g, 3.76) * minf(g, 3.76) + 6.4 * maxf(0.0, g - 3.76); var back: float = to.call(9.6, 10.2, 0.0, 1.0) * (1.0 - smoothstep(13.0, 13.8, t))
