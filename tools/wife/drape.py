@@ -18,9 +18,9 @@ def soft(V, N, z):
         i = g[a:a + 4000]; d, j = t.query(V[i], k=900, distance_upper_bound=r); k = np.where(np.isfinite(d), np.exp(-(d / .009) ** 2), 0); j = np.minimum(j, len(src) - 1); m = (N[src][j] * k[..., None]).sum(1); m /= np.linalg.norm(m, axis=1, keepdims=True); q = N[i] * (1 - w[i, None]) + m * w[i, None]; o[i] = q / np.linalg.norm(q, axis=1, keepdims=True)
     print('leans made even at', len(g), 'points, turned most %.0f degrees' % np.degrees(np.arccos(np.clip((o * N).sum(1), -1, 1)).max())); return o
 def pressed(V, z):
-    """the bound edges about neck and arms lie on her: a millimetre and more nearer the skin than the open cloth, their rims in it"""
+    """the bound edges lie on her: a millimetre and more nearer the skin than the open cloth, their rims in it"""
     from scipy.spatial import cKDTree as KD
-    b = np.load(W + 'flex/w/in.npz'); X, F = b['X'].astype(float), b['F']; Nx = B.normals(X, B.tri(F)); g = np.flatnonzero((z['hem'] < 13) & (V[:, 1] > .10)); d, j = KD(X).query(V[g], k=12); w = np.exp(-(d / .006) ** 2) + 1e-9; n = (Nx[j] * w[..., None]).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True); V = V.copy(); V[g] -= n * (.0013 * ss(13, 4, z['hem'][g]))[:, None]; return V
+    b = np.load(W + 'flex/w/in.npz'); X, F = b['X'].astype(float), b['F']; Nx = B.normals(X, B.tri(F)); g = np.flatnonzero(z['hem'] < 13); d, j = KD(X).query(V[g], k=12); w = np.exp(-(d / .006) ** 2) + 1e-9; n = (Nx[j] * w[..., None]).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True); V = V.copy(); V[g] -= n * (np.where(V[g, 1] > .10, .0013, .0011) * ss(13, 4, z['hem'][g]))[:, None]; return V
 if __name__ == '__main__':
     if not os.path.exists(W + 'sewn0.npz'): shutil.copy(W + 'sewn.npz', W + 'sewn0.npz')
     z = dict(np.load(W + 'sewn0.npz')); V, N, T = z['V'].astype(float), z['N'].astype(float), z['T']; h = np.zeros(len(V)); body = z['kind'] == 0; T0 = T[body[T].all(1)] if body.sum() > 100 else T

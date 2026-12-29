@@ -11,6 +11,12 @@ def fair(X, E, w, bl):
     n = len(X); i, j = E.T; A = sp.coo_matrix((np.ones(2 * len(E)), (np.r_[i, j], np.r_[j, i])), (n, n)).tocsr(); dg = np.asarray(A.sum(1)).ravel(); L = sp.diags(1 / dg) @ A - sp.identity(n); le = np.linalg.norm(X[i] - X[j], axis=1); el = np.bincount(np.r_[i, j], np.r_[le, le], n) / dg; fr = np.flatnonzero(w > .01); near = np.unique(np.r_[fr, A[fr].indices]); K = sp.diags(np.sqrt(w[near]) / el[near] ** 2 * bl ** 2) @ L[near]; H = (K[:, fr].T @ K[:, fr] + sp.identity(len(fr))).tocsc(); lu = sl.splu(H); bo = np.setdiff1d(np.arange(n), fr); o = X.copy()
     for c in range(3): o[fr, c] = lu.solve(X[fr, c] - K[:, fr].T @ (K[:, bo] @ X[bo, c]))
     return o
+def rounded(X, E, w, bl):
+    """as fair, but told by how far the net's points lie apart: where a net goes from wide steps to narrow ones, fair leaves an edge"""
+    n = len(X); i, j = E.T; l = np.maximum(np.linalg.norm(X[i] - X[j], axis=1), 2e-4); A = sp.coo_matrix((np.r_[1 / l, 1 / l], (np.r_[i, j], np.r_[j, i])), (n, n)).tocsr(); tl = np.bincount(np.r_[i, j], np.r_[l, l], n); L = sp.diags(2 / tl) @ (A - sp.diags(np.asarray(A.sum(1)).ravel())); f = np.flatnonzero(w > .01); near = np.unique(np.r_[f, A[f].indices]); ar = (tl / np.diff(A.indptr)) ** 2
+    K = sp.diags(np.sqrt(w[near] * ar[near]) * bl ** 2) @ L[near]; lu = sl.splu((K[:, f].T @ K[:, f] + sp.diags(ar[f])).tocsc()); bo = np.setdiff1d(np.arange(n), f); o = X.copy()
+    for c in range(3): o[f, c] = lu.solve(ar[f] * X[f, c] - K[:, f].T @ (K[:, bo] @ X[bo, c]))
+    return o
 def field(X, eye, mou, chin, h1):
     """how the grown look moves a point of the head at rest (before its size)"""
     D = np.zeros_like(X); x, y, z = X.T; ax = np.abs(x); t = s((eye[1] - .004 - y) / (eye[1] - chin[1])); D[:, 1] -= .0034 * t; D[:, 2] += .0008 * g(np.hypot(x, y - chin[1]), .022)   # (longer below the eyes; the chin a trace forward)

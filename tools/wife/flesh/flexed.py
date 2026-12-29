@@ -62,7 +62,11 @@ def soft(Ms, Ys):
             for s_ in hang: t_ = hang[s_]; Yf_[t_.i] += (t_(Yf_) - Yf_[t_.i]) * dn_
         FULL.append(Yf_.astype(np.float32)); Yn = Yf_[sid]; keep = al[sid] > .999; keep &= ~(np.isin(sid, np.concatenate([t_.i for t_ in taut.values()])) & ((up_ > 0) | (dn_ > 0))); Yn[keep] = Ys[p][keep]; mv.append(np.linalg.norm(Yn - Ys[p], axis=1).max()); out_.append(Yn)
     print('soft flesh: moved at most (mm, each pose)', np.round(np.array(mv) * 1e3).astype(int).tolist(), 'of', len(sid), 'points', (al[sid] < .5).sum(), 'mostly smooth'); return np.stack(out_)
-Ms, Ys = fl['Ms'], np.nan_to_num(fl['Ys']); Ys = soft(Ms, Ys); np.save(W + 'soft_full.npy', np.stack(FULL)); np.save(W + 'soft_M.npy', Ms)
+Ms, Ys = fl['Ms'], np.nan_to_num(fl['Ys'])
+if os.path.exists(W + 'solved.npz'):
+    # (the body the poses were solved with; where her shape at rest was made finer since, by some millimetres, that goes along with her bones: nothing need be solved again)
+    X_ = np.load(W + 'solved.npz')['X'].astype(float); by = X - (X_ - [0, X_[:, 1].min(), 0]); print('her shape since the poses were solved: %d points moved, most %.1f mm' % ((np.linalg.norm(by, axis=1) > 1e-6).sum(), np.linalg.norm(by, axis=1).max() * 1e3)); Ys = np.stack([y + np.einsum('nb,bij,nj->ni', W4[sid], M_[:, :, :3], by[sid]) for y, M_ in zip(Ys, Ms)])
+Ys = soft(Ms, Ys); np.save(W + 'soft_full.npy', np.stack(FULL)); np.save(W + 'soft_M.npy', Ms)
 if os.environ.get('ONLY') == 'soft': print('soft only %.0f s' % (time.time() - t0)); sys.exit()
 P = len(Ys); C_ = np.zeros((P, n, 3), np.float32)
 def back(p):

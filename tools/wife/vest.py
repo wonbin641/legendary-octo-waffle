@@ -8,6 +8,13 @@ from scipy.spatial import cKDTree
 unit = B.unit; SS = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1)); GROUND = .8712
 ARMISH = {'.L': [7, 57, 58, 59, 8, 9, 10, 60, 61], '.R': [31, 67, 68, 69, 32, 33, 34, 70, 71]}; CLAV = {'.L': 6, '.R': 30}
 def joints(): return PO.joints(np.load(W + 'head4.npz')['V'].astype(float))
+def itself(T, n, least):
+    """the points of the cloth itself (its pieces of more than `least` points), not of the edges turned in and the tapes sewn on, which are pieces of their own"""
+    from scipy.sparse.csgraph import connected_components as cc
+    e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]]]); lab = cc(sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)[1]; return np.bincount(lab)[lab] > least
+def facing(V, N, main):
+    """which way the cloth looks at each of its points: a turned-in edge and a tape look as the cloth beneath them does. By this it is told what flesh each goes with: what lies at one place moves as one and no slit opens at the edge"""
+    o = np.flatnonzero(~main); d, j = cKDTree(V[main]).query(V[o], k=4); w = np.exp(-(d / np.maximum(d[:, :1] * 1.3, 2e-4)) ** 2); Nm = N[main]; F_ = N.copy(); F_[o] = np.where(d[:, :1] < 1e-6, Nm[j[:, 0]], unit((Nm[j] * w[..., None]).sum(1))); return F_
 def blend(W_, M): A = np.einsum('nb,bij->nij', W_, M); return A[:, :, :3], A[:, :, 3]
 put = lambda X, R, t: np.einsum('nij,nj->ni', R, X) + t
 SMALL = np.array([.087, .300, .138])   # (where the body has a small relief that is not the cloth's to show; the same on the other side)
@@ -44,11 +51,11 @@ def lifted(X, N, F, hem, V, T, kd):
     return X + D
 class Vest:
     def __init__(s, V, N, T, kd, X, Nx, F, hem, W77, i, w, so):
-        s.V, s.N, s.T, s.so = V, N, T, so; s.J = J = joints(); s.F3 = B.tri(F); s.XL = lifted(X, Nx, F, hem, V, T, kd); s.i, s.w = i, w; Wb = (W77[i] * w[..., None]).sum(1); s.q = np.zeros(len(V)); s.W = Wb.copy(); s.side = {}; E_ = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0)
+        s.V, s.N, s.T, s.so = V, N, T, so; s.J = J = joints(); s.F3 = B.tri(F); s.XL = lifted(X, Nx, F, hem, V, T, kd); s.i, s.w = i, w; Wb = (W77[i] * w[..., None]).sum(1); s.q = np.zeros(len(V)); s.W = Wb.copy(); s.side = {}; k_ = np.unique(np.round(V * 2e5).astype(np.int64), axis=0, return_index=True, return_inverse=True); one = k_[1][np.asarray(k_[2]).ravel()]; E_ = np.unique(np.sort(one[np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])], 1), axis=0); E_ = E_[E_[:, 0] != E_[:, 1]]   # (points at one place count as one)
         for sd, k in (('.L', 1), ('.R', -1)):
             a = J[B.JI['ua' + sd]]; o = np.linalg.norm((V - a) * [1, .8, 1], axis=1); q = SS(.200, .125, o) * SS(.012, .045, V[:, 0] * k); g = np.flatnonzero(q > 0); Wc = Wb[g].copy(); ar = Wc[:, ARMISH[sd]].sum(1); Wc[:, ARMISH[sd]] = 0; top = SS(.375, .425, V[g][:, 1]); Wc[:, CLAV[sd]] += ar * top; Wc[:, 2] += ar * (1 - top);   # (it goes with the collarbone as the skin does everywhere: however she holds her shoulders it lies on her; the arm does not take it along)
             s.W[g] = Wb[g] + (Wc - Wb[g]) * q[g][:, None]; s.q[g] = q[g]
-            near = np.flatnonzero(np.linalg.norm(X - a, axis=1) < .30); pos = np.full(len(V), -1); pos[g] = np.arange(len(g)); e = pos[E_[(pos[E_] >= 0).all(1)]]; fn = s.F3[np.isin(s.F3, near).all(1)]; r = np.full(len(X), -1); r[near] = np.arange(len(near)); s.side[sd] = (g, near, e, r[fn])
+            near = np.flatnonzero(np.linalg.norm(X - a, axis=1) < .30); pos = np.full(len(V), -1); pos[g] = np.arange(len(g)); e = pos[E_[(pos[E_] >= 0).all(1)]]; fn = s.F3[np.isin(s.F3, near).all(1)]; r = np.full(len(X), -1); r[near] = np.arange(len(near)); s.side[sd] = (g, near, e, r[fn], pos[one[g]])
         bl = (s.XL[i] * w[..., None]).sum(1); nb = unit((B.normals(s.XL, s.F3)[i] * w[..., None]).sum(1)); s.off = np.clip(((V - bl) * nb).sum(1), -.0042, .0045 + np.load(W + 'drape.npz')['h']);   # (what is tucked under at a bound edge stays tucked under)
         s.Wb = Wb; s.kept = {}
         u = np.flatnonzero(hem > 1); r = np.full(len(X), -1); r[u] = np.arange(len(u)); e = B.edges(F); e = r[e[(r[e] >= 0).all(1)]]; s.un = (u, e, np.maximum(np.bincount(e.ravel(), minlength=len(u)), 1)[:, None], .5 * SS(2, 14, hem[u])[:, None])
@@ -73,12 +80,13 @@ class Vest:
     def at(s, p, slide=True):
         S = s.plain(p)
         if not slide: return S
-        for sd, (g, near, e, fn) in s.side.items():
+        for sd, (g, near, e, fn, one) in s.side.items():
             R, t = blend(s.so.W77[near], s.so.M[p]); Y = put(s.XL[near] + s.rest(p)[near], R, t); Ny = B.normals(Y, fn); R, t = blend(s.W[g], s.so.M[p]); T_ = put(s.V[g], R, t); Nt = unit(np.einsum('nij,nj->ni', R, s.N[g])); tr = cKDTree(Y); n = len(g); c = np.maximum(np.bincount(e.ravel(), minlength=n), 1)[:, None]; lone = np.bincount(e.ravel(), minlength=n) == 0; D = np.zeros_like(T_); off = s.off[g]
             for it in range(4):
                 d, j = tr.query(T_ + D, k=14); ww = np.exp(-(d / np.maximum(d[:, :1] * 1.15, .006)) ** 2) * (.01 + np.clip((Ny[j] * Nt[:, None]).sum(2), 0, 1)) ** 2; ww /= ww.sum(1, keepdims=True) + 1e-15; c0 = (Y[j] * ww[..., None]).sum(1); n0 = unit((Ny[j] * ww[..., None]).sum(1)); g0 = T_ + D; Z = g0 - n0 * (((g0 - c0) * n0).sum(1) - off)[:, None]; D = Z - T_
                 if it < 3:
                     for _ in range(12): D = np.where(lone[:, None], D, .5 * D + .5 * np.stack([np.bincount(e[:, 0], D[e[:, 1], j], n) + np.bincount(e[:, 1], D[e[:, 0], j], n) for j in range(3)], 1) / c)
+                    D = D[one]
             q = s.q[g][:, None]; S[g] += (Z - S[g]) * q
         return S
     def shift(s, S, p, W_=None): R, t = blend(s.W if W_ is None else W_, s.so.M[p]); Rt = R.transpose(0, 2, 1); d = S - put(s.V, R, t); return np.linalg.solve(Rt @ R + .004 * np.eye(3), (Rt @ d[:, :, None]))[:, :, 0]
@@ -92,11 +100,11 @@ def holes(X):
     J = joints(); return np.maximum(*[SS(.175, .145, np.linalg.norm((X - J[B.JI['ua' + sd]]) * [1, .8, 1], axis=1)) * SS(.050, .075, X[:, 0] * k) for sd, k in (('.L', 1), ('.R', -1))])
 def load():
     import pack as PK
-    z0 = np.load(W + 'flex/w/in.npz'); X, F = z0['X'].astype(float), z0['F']; Nx = B.normals(X, B.tri(F)); fl = np.load(W + 'flexed.npz'); W77 = np.zeros((len(X), 77)); np.put_along_axis(W77, fl['bone'].astype(int), fl['share'].astype(float), 1); z = np.load(W + 'sewn.npz'); V, N, T, kd = z['V'].astype(float), z['N'].astype(float), z['T'], z['kind'].astype(int); i, w = PK.borrow(V, N, X, Nx, 10, .005); hem = np.load(W + 'hem3.npy').astype(float); return X, Nx, F, hem, W77, V, N, T, kd, i, w
+    z0 = np.load(W + 'flex/w/in.npz'); X, F = z0['X'].astype(float), z0['F']; Nx = B.normals(X, B.tri(F)); fl = np.load(W + 'flexed.npz'); W77 = np.zeros((len(X), 77)); np.put_along_axis(W77, fl['bone'].astype(int), fl['share'].astype(float), 1); z = np.load(W + 'sewn.npz'); V, N, T, kd = z['V'].astype(float), z['N'].astype(float), z['T'], z['kind'].astype(int); N = facing(V, N, itself(T, len(V), 9000)); i, w = PK.borrow(V, N, X, Nx, 10, .005); hem = np.load(W + 'hem3.npy').astype(float); return X, Nx, F, hem, W77, V, N, T, kd, i, w
 if __name__ == '__main__':
     import sys, os, cv2, clay as CL, time
     from posedlook import C
-    t0 = time.time(); X, Nx, F, hem, W77, V, N, T, kd, i, w = load(); so = Solved(X, W77); ve = Vest(V, N, T, kd, X, Nx, F, hem, W77, i, w, so); F3 = ve.F3; print('taut skin made %.0f s' % (time.time() - t0)); lim = under(X, hem); vis = (hem[F] - lim[F]).min(1) < 0; vis &= (X[F][:, :, 1].min(1) > .02); fs = B.tri(F[vis]); A = [a.split('@') for a in sys.argv[2:]]; ps = sorted({int(a[0]) for a in A}); at = {p: ve.at(p) for p in ps}; print('laid %.0f s' % (time.time() - t0)); o = []; in_ = SS(1.0, 9, hem) * .0022
+    t0 = time.time(); X, Nx, F, hem, W77, V, N, T, kd, i, w = load(); so = Solved(X, W77); ve = Vest(V, N, T, kd, X, Nx, F, hem, W77, i, w, so); F3 = ve.F3; print('taut skin made %.0f s' % (time.time() - t0)); lim = under(X, hem); vis = (hem[F] - lim[F]).min(1) < 0; vis &= (X[F][:, :, 1].min(1) > .02); fs = B.tri(F[vis]); A = [a.split('@') for a in sys.argv[2:]]; ps = sorted({int(a[0]) for a in A}); at = {p: ve.at(p) for p in ps}; print('laid %.0f s' % (time.time() - t0)); o = []; in_ = SS(3.0, 11, hem) * .0022
     for a in A:
         p = int(a[0]); v = [float(x) for x in a[1].split(',')]; Y = so.skin(p); Ny = B.normals(Y, F3); S = at[p]; Yd = Y - Ny * in_[:, None]; Nn = np.vstack([Ny, B.normals(S, T)]); cl = np.vstack([np.tile((150, 172, 214.), (len(Y), 1)), np.array([C[6 + q] for q in kd])]); o.append(CL.draw(np.vstack([Yd, S]) + [0, GROUND, 0], None, v[0], (v[2], v[3], v[4]), 420, 1., v[1], col=cl, tri=np.r_[fs, T + len(Y)], N=Nn, lamp=(.45, .55, .7)))
     k = 6; r = [np.hstack(o[j:j + k]) for j in range(0, len(o), k)]; wd = max(x.shape[1] for x in r); im = np.vstack([cv2.copyMakeBorder(x, 0, 0, 0, wd - x.shape[1], cv2.BORDER_CONSTANT) for x in r]); cv2.imwrite(O + sys.argv[1] + '.jpg', im, [1, 90]); print(im.shape, '%.0f s' % (time.time() - t0))

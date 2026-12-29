@@ -1,6 +1,6 @@
 """How her flesh goes when she moves: the giant's own way of finding it (tools/giant/flex.py), with her measures and the poses her
    film and her dance ask for. In: w/flex/w/in.npz (flesh_in.py). -> w/flex/w/flex.pkl"""
-import os, sys, numpy as np, concurrent.futures as cf, multiprocessing as mp, time
+import os, sys, shutil, numpy as np, concurrent.futures as cf, multiprocessing as mp, time
 Y = os.environ['WIFE_WORK']; os.environ['GIANT_WORK'] = Y + '/w/flex'; UP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def _bare():
     """flex.py asks its neighbours for little: the names of the bones, and the simplifier (theirs want the giant's own files)"""
@@ -59,6 +59,6 @@ def poses(which):
         for i, Y_, s in ex.map(solve, [(i, 8, 10, 50) for i in which]): print(s, flush=True); np.save(W + 'pose_%d.npy' % i, Y_)
     print('done %.0f s' % (time.time() - t0))
 if __name__ == '__main__':
-    if sys.argv[1] == 'web': FX.make()
+    if sys.argv[1] == 'web': FX.make(); shutil.copy(W + 'in.npz', W + 'solved.npz')
     if sys.argv[1] == 'poses': poses([int(q) for q in sys.argv[2:]] or range(len(FX.ARM)))
     if sys.argv[1] == 'fit': FX.fit()

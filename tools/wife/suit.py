@@ -25,9 +25,12 @@ def taut(X, F, s, MI=None, it=1500):
     for k in range(it): Y_ = Y_ + .55 * (Lu @ Y_) * free[:, None]; d = np.clip(((Y_ - Xb) * Nb).sum(1), off, .030); Y_ = Xb + Nb * d[:, None]
     d = off + (d - off) * .92; O_ = X1.copy(); O_[u] = Xb + Nb * d[:, None]; g = np.zeros(n); g[u] = d; return O_, X1, g
 def cut(V, T3, s, at):
-    """triangles cut along s = at: new points on the crossed edges. V: every number a point carries (n, k), s among them"""
-    a = s[T3] - at; a[np.abs(a) < 1e-9] = 1e-9; pos = a > 0; k = pos.sum(1); same = (k == 0) | (k == 3); out = [T3[same]]; t = T3[~same]; p = pos[~same]; kk = k[~same]; lone = np.where(kk == 1, p.argmax(1), (~p).argmax(1)); r = np.arange(len(t)); A = t[r, lone]; Bv = t[r, (lone + 1) % 3]; Cv = t[r, (lone + 2) % 3]
-    ed = np.r_[np.c_[A, Bv], np.c_[A, Cv]]; es = np.sort(ed, 1); key = es[:, 0].astype(np.int64) * len(V) + es[:, 1]; u, i0, inv = np.unique(key, return_index=True, return_inverse=True); e = es[i0]; w = ((at - s[e[:, 0]]) / (s[e[:, 1]] - s[e[:, 0]]))[:, None]; new = V[e[:, 0]] * (1 - w) + V[e[:, 1]] * w; n = len(V); P = n + inv[:len(t)]; Q = n + inv[len(t):]; out += [np.c_[A, P, Q], np.c_[P, Bv, Cv], np.c_[P, Cv, Q]]; s2 = np.r_[s, np.full(len(new), at)]; return np.vstack([V, new]), np.vstack(out), s2
+    """triangles cut along s = at: new points on the crossed edges. V: every number a point carries (n, k), s among them. A point that lies on the line itself (s = at) is used as it is"""
+    a = s[T3] - at; zero = np.abs(a) < 1e-9; pos = a >= 1e-9; neg = a <= -1e-9; same = ~pos.any(1) | ~neg.any(1); out = [T3[same]]; k1 = ~same & ~zero.any(1); k2 = ~same & zero.any(1); n = len(V)
+    t = T3[k1]; p = pos[k1]; lone = np.where(p.sum(1) == 1, p.argmax(1), (~p).argmax(1)); r = np.arange(len(t)); A = t[r, lone]; Bv = t[r, (lone + 1) % 3]; Cv = t[r, (lone + 2) % 3]
+    u2 = T3[k2]; z = zero[k2].argmax(1); r2 = np.arange(len(u2)); A2, B2, C2 = u2[r2, z], u2[r2, (z + 1) % 3], u2[r2, (z + 2) % 3]
+    ed = np.r_[np.c_[A, Bv], np.c_[A, Cv], np.c_[B2, C2]]; es = np.sort(ed, 1); key = es[:, 0].astype(np.int64) * n + es[:, 1]; _, i0, inv = np.unique(key, return_index=True, return_inverse=True); e = es[i0]; w = ((at - s[e[:, 0]]) / (s[e[:, 1]] - s[e[:, 0]]))[:, None]; new = V[e[:, 0]] * (1 - w) + V[e[:, 1]] * w; m = len(t); P, Q, O = n + inv[:m], n + inv[m:2 * m], n + inv[2 * m:]
+    out += [np.c_[A, P, Q], np.c_[P, Bv, Cv], np.c_[P, Cv, Q], np.c_[A2, B2, O], np.c_[A2, O, C2]]; return np.vstack([V, new]), np.vstack(out), np.r_[s, np.full(len(new), at)]
 def loops(T3, on):
     """the closed lines of edges that only one triangle has, between points where `on`"""
     e = np.r_[T3[:, [0, 1]], T3[:, [1, 2]], T3[:, [2, 0]]]; n = T3.max() + 1; k = np.sort(e, 1) @ np.array([n, 1]); u, i, c = np.unique(k, return_index=True, return_counts=True); b = e[i[c == 1]]; b = b[on[b].all(1)]; nx = dict(b.tolist()); o = []
