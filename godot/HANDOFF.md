@@ -434,7 +434,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   what: "C-9 로 한 일: 스테이지 3·3-1·3-2 의 얼룩말을 주인의 영상 둘대로 깎은 모델로 (걷기~갤럽, 풀 뜯기, 안장), 모든 동물이 맞으면 피가 튐 (README '스테이지 3의 얼룩말', '동물의 피')"
   state: done
   code: {pose_and_draw: zebraart.gd, blood: blood.gd, hooks: "animals.gd _zebra_build · HITS.zebra, enemies.gd damage()·kill()·Foe.was/go, fx.gd blood·blood_ready·sparks/puff(…, seen), game.gd begin(), guns.gd beast_hit, view3.gd·hero.gd (등자)", make: tools/zebra/}
-  next: "다른 동물(물소·하마·치타·호랑이·기린·코끼리·고릴라)은 예전의 상자 모습 → 코뿔소와 얼룩말과 사자(1.103.0)만 튐; 주인이 사진·영상을 주면 같은 길로 (tools/zebra 의 차례, Rig 의 걸음과 자세). 피를 끄는 설정은 없음 (주인이 말한 적 없음)"
+  next: "다른 동물(물소·하마·치타·호랑이·기린·코끼리·고릴라)은 예전의 상자 모습 → 코뿔소와 얼룩말과 사자(1.103.0)만 튐; 1.120.0 뒤부터 보조 세션 C-ㅁ 이 만듦 (주인의 말 C-43 \"동물들 C-ㅁ에서 만들게 해줘.\"): 자료는 주인이 C-ㅁ 에 올리고, 할 일과 지킬 것은 tools/animals.md, 메인 세션은 합치기만. 피를 끄는 설정은 없음 (주인이 말한 적 없음)"
 - id: drone_and_elder_1_100_0
   what: "C-13 (주인의 말 \"둘 다 합쳐서 내놔\") 으로 한 일: C-ㄱ 의 드론 A (4-1 의 36대, 4-2 의 호위 10대; 모습·윙윙 소리·터지는 모션) 와 C-ㅁ 의 할아버지 조직원 (스테이지 1 의 100명 가운데 24명) 을 합침 (README '드론 A', '할아버지 조직원')"
   state: done
