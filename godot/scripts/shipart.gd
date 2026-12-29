@@ -50,7 +50,7 @@ static func mirrors(on: bool) -> void:
 		if m.has_meta("kind"): (m as ShaderMaterial).shader = shader(m.get_meta("kind"))
 const MIRROR_GLSL := """float spec = 0.0; IRRADIANCE = vec4(0.0, 0.0, 0.0, 1.0); RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
 	if (metal < 0.01 && rough < 0.65 && gw.y > 0.7 && m != 8 && m != 9) {   // (the engine lets the less be mirrored the less light falls there; that much is given back)
-		spec = 0.5; IRRADIANCE.rgb = ld; RADIANCE.rgb = seen * so / clamp(dot(ld, vec3(0.3, 0.59, 0.11)) * 8.0, 0.02, 1.0); o = vec3(0.0); mi = vec3(0.0);
+		spec = 0.5; IRRADIANCE.rgb = soft(base * ld) / max(base, vec3(1e-4)); RADIANCE.rgb = seen * SOFT * so / clamp(dot(ld, vec3(0.3, 0.59, 0.11)) * 8.0, 0.02, 1.0); o = vec3(0.0); mi = vec3(0.0);
 	}"""
 
 static func mesh(nm: String) -> ArrayMesh:
@@ -84,6 +84,17 @@ static func shine_tex(nm: String) -> ImageTexture:
 # =====================================================================================================================
 # the shaders
 # =====================================================================================================================
+## how much of the light traced for it is shown (다음 버전, the owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘"). As it was made it
+## filled the screen with strong orange, rows of lamps burnt out white in it, and neither a white robot nor a dark drone stood out of
+## that. Its red is taken down the most (so gold stays gold: less of all three alike and it goes rusty), the brightest of it a little
+## more than the rest; the big rooms, lit from more sides, more than the corridor (SOFT_BY). A gun's flash and an explosion light the
+## walls less than who stands before them (FLARE): with each shot of a burst the whole corridor used to flare up
+const SOFT_GLSL := """const vec3 SOFT = vec3(0.52, 0.68, 0.95) * $BY; const float FLARE = 0.45;
+vec3 soft(vec3 o) { o *= SOFT; return o / (1.0 + 0.25 * max(o.r, max(o.g, o.b))); }
+"""
+const SOFT_BY := {"room": "0.9", "hall": "0.85"}   # (the corridor, its corner: 1)
+static func _soft(kind: String) -> String: return SOFT_GLSL.replace("$BY", str(SOFT_BY.get(kind, "1.0")))
+
 ## the corridor as seen from anywhere in it: which spot of its octagon a line runs into, off the picture of it (tools/ship's shine_tube:
 ## all round it across, two bays down); p, d: the corridor's own place and way (across from its middle, up, back along it)
 const TUBE_GLSL := """
@@ -133,7 +144,7 @@ uniform sampler2D light_map : filter_linear, repeat_disable;
 uniform sampler2D shine : filter_linear_mipmap, repeat_enable;
 uniform mat4 into;               // from the world to the corridor's own measure
 uniform float screens = 1.0;      // how bright the screens are now
-$CORE
+$SOFT$CORE
 varying flat vec4 v_base; varying flat vec4 v_worn; varying flat vec4 v_par; varying flat vec2 v_gain; varying flat ivec2 v_id; varying float v_tint; varying float v_wear; varying vec3 wp;
 varying vec3 v_light;
 $ALBEDO
@@ -145,13 +156,11 @@ void vertex() {
 	if (m == 3 && k == 1) { v_par.y = 4.0; v_par.z = 1.0; v_gain.y *= PAD_K; }   // (the padded door has a square of its own)
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; $SPOT
 }
-vec3 glow_of(int k, vec2 uv) {   // a light's own look: brightest along its middle
-	float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)); float c = 0.80 + 0.20 * smoothstep(0.0, 0.22, e);
-	if (k == 1) return vec3(1.0, 0.54, 0.09) * 2.1 * c;
-	if (k == 3) return vec3(1.0, 0.658, 0.246) * 2.6 * c;
-	if (k == 4) return vec3(1.0, 0.738, 0.333) * 3.0 * c;
-	if (k == 5) return vec3(1.0, 0.042, 0.016) * 2.4 * c;
-	return vec3(1.0, 0.56, 0.10) * 2.0 * c;
+vec3 glow_of(int k, vec2 uv) {   // a light's own look: brightest along its middle, amber at its edges. Only as bright as it takes to look lit (until 다음 버전 two to three times what the screen can show: white bars with a haze round them)
+	float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)); float c = smoothstep(0.0, 0.5, e);
+	if (k == 1) return vec3(0.46, 0.245, 0.095);   // (the lines at the walls' feet and along the steps: there are hundreds)
+	if (k == 5) return vec3(1.0, 0.042, 0.016) * (1.5 + 0.5 * c);
+	return mix(vec3(0.46, 0.250, 0.095), vec3(0.86, 0.545, 0.270), c) * (k == 3 || k == 4 ? 0.9 : 1.0);
 }
 float box_(vec2 p, vec2 a, vec2 b, float s) { vec2 q = smoothstep(a - s, a + s, p) * (1.0 - smoothstep(b - s, b + s, p)); return q.x * q.y; }
 float ring_(vec2 p, float r, float w) { return smoothstep(w, w * 0.4, abs(length(p) - r)); }
@@ -161,7 +170,7 @@ float rows_(vec2 uv, vec2 a, vec2 b, float n, float seed, float s) {   // lines 
 	vec2 q = (uv - a) / (b - a); float row = floor(q.y * n); float w = fract(sin(row * 12.98 + seed) * 437.5); return box_(vec2(q.x, fract(q.y * n)), vec2(0.0, 0.3), vec2(0.35 + 0.6 * w, 0.64), s * n / (b.y - a.y)) * 0.55;
 }
 vec3 screen_of(int k, vec2 uv) {   // a cream screen with its lines of brown writing, faint from afar; k: which picture
-	vec3 paper = vec3(1.0, 0.72, 0.30) * 1.15; float s = 0.5 * fwidth(uv.y) + 0.002; float ink = 0.0; float lw = max(0.006, 0.8 * fwidth(uv.y));
+	vec3 paper = vec3(0.41, 0.300, 0.130); float s = 0.5 * fwidth(uv.y) + 0.002; float ink = 0.0; float lw = max(0.006, 0.8 * fwidth(uv.y));
 	if (k == 1) {   // a long one: a dial, a curve over its grid, bars
 		vec2 p = uv * vec2(4.4, 1.0); ink = max(ink, ring_(p - vec2(0.52, 0.5), 0.36, lw * 3.0) * 0.8); ink = max(ink, ring_(p - vec2(0.52, 0.5), 0.22, lw * 2.0) * 0.5); ink = max(ink, line_(p, vec2(0.52, 0.5), vec2(0.76, 0.28), lw * 2.0) * 0.8);
 		vec2 g = p - vec2(1.15, 0.12); if (g.x > 0.0 && g.x < 1.7 && g.y > 0.0 && g.y < 0.76) { vec2 c = abs(fract(g / vec2(0.17, 0.19)) - 0.5) * vec2(0.17, 0.19); ink = max(ink, 0.25 * (1.0 - smoothstep(0.0, lw, min(0.085 - c.x, 0.095 - c.y)))); float y = 0.40 + 0.20 * sin(g.x * 5.2 + 0.4) * sin(g.x * 2.1 + 1.0) + 0.05 * sin(g.x * 23.0); ink = max(ink, smoothstep(lw * 5.0, lw * 2.0, abs(g.y - y)) * 0.85); }
@@ -204,14 +213,14 @@ void fragment() {
 	vec3 rd = reflect(-v, nw); float px = length(fwidth(rd)); float lit = dot(li, vec3(0.3, 0.59, 0.11)); float so = clamp(lit * 3.2, 0.0, 1.0);
 	vec3 sd = mat3(into) * rd; vec3 seen = li * $LOW; if (FINE > 0) { seen = seen_at(shine, p, sd, rough, px); } $CORE_SEEN
 	vec3 mi = seen * (f0 * brdf.x + brdf.y) * so; $MIRROR
-	o += mi;
-	NORMAL = n; ALBEDO = albedo_of(base * (1.0 - metal * 0.7)); METALLIC = 0.0; ROUGHNESS = rough; SPECULAR = $SPEC; EMISSION = albedo_of(o + emis); v_light = li;
+	o = soft(o + mi);
+	NORMAL = n; ALBEDO = albedo_of(base * (1.0 - metal * 0.7)); METALLIC = 0.0; ROUGHNESS = rough; SPECULAR = $SPEC; EMISSION = albedo_of(o + emis); v_light = li * SOFT;
 }
 void light() {   // only what is not the ship's own: a gun's flash, an explosion; and (Forward+) the shade of what moves in the overhead light
 	if (LIGHT_IS_DIRECTIONAL) { DIFFUSE_LIGHT -= v_light * ($SHADE * max(dot(NORMAL, LIGHT), 0.0) * (1.0 - ATTENUATION)); }
 	else {
-		float nl = max(dot(NORMAL, LIGHT), 0.0); DIFFUSE_LIGHT += LIGHT_COLOR * (nl * ATTENUATION * 0.31831);
-		float s = exp2(10.0 - 8.0 * ROUGHNESS); SPECULAR_LIGHT += LIGHT_COLOR * (pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), s) * nl * ATTENUATION * (s + 8.0) * 0.0016 * SPECULAR_AMOUNT);
+		float nl = max(dot(NORMAL, LIGHT), 0.0); DIFFUSE_LIGHT += LIGHT_COLOR * (nl * ATTENUATION * 0.31831 * FLARE);
+		float s = exp2(10.0 - 8.0 * ROUGHNESS); SPECULAR_LIGHT += LIGHT_COLOR * (pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), s) * nl * ATTENUATION * (s + 8.0) * 0.0016 * SPECULAR_AMOUNT * FLARE);
 	}
 }
 """
@@ -225,7 +234,7 @@ uniform float lamps = 1.0;        // how much of the hall's lamps is left
 vec3 column_in(vec3 p, vec3 d, float r, float px) {   // (1.2 m round, from -10.7 to 44.4 up the middle)
 	float a = dot(d.xz, d.xz); float t = max(-dot(p.xz, d.xz) / max(a, 1e-5), 0.0); vec3 q = p + d * t; float w = 0.03 + t * max(r * r * 1.3, px);
 	float k = smoothstep(1.2 + w, 1.2 - w, length(q.xz)) * min(1.0, 1.2 / w) * smoothstep(-10.7 - w, -10.7 + w, q.y) * smoothstep(44.4 + w, 44.4 - w, q.y) * step(0.2, t);
-	return core_col * (k * 5.0);
+	return core_col * (k * 3.0);
 }
 """
 ## what is beyond the ship's windows: stars and a faint haze, worked out from where you look (they do not move as you walk); and in the
@@ -242,7 +251,7 @@ uniform vec3 globe_sun = vec3(0.35, 0.80, 0.48);        // where its light comes
 uniform vec2 gloss = vec2(0.7, 0.10);   // how much of the room behind you is in the glass, how blurred
 varying vec3 wp;
 $ALBEDO
-$SEEN
+$SOFT$SEEN
 $SPACE
 vec4 world_at(vec3 d) {   // a blue world: seas, dun lands, cloud, its thin air bright along the rim on its day side
 	float dd = dot(d, globe.xyz); vec3 o = (d - globe.xyz * dd) / sin(globe.w); float q = length(o); if (dd <= 0.0 || q > 1.6) return vec4(0.0);
@@ -259,7 +268,7 @@ void fragment() {
 	c += (stars(d, 210.0, 0.08, 0.0, 0.9) + stars(d, 420.0, 0.10, 11.0, 0.6) + stars(d, 76.0, 0.035, 23.0, 1.5)) * vec3(0.78, 0.90, 1.0);
 	if (globe.w > 0.0) { vec4 g = world_at(d); c = c * (1.0 - g.a) + g.rgb; }
 	float nv = max(dot(n, -d), 0.0); float fr = 0.035 + 0.965 * pow(1.0 - nv, 5.0); vec3 rd = reflect(d, n);
-	c += seen_at(shine, (into * vec4(wp, 1.0)).xyz, mat3(into) * rd, gloss.y, length(fwidth(rd))) * fr * gloss.x;
+	c += seen_at(shine, (into * vec4(wp, 1.0)).xyz, mat3(into) * rd, gloss.y, length(fwidth(rd))) * SOFT * (fr * gloss.x);
 	ALBEDO = albedo_of(c);
 }
 """
@@ -273,7 +282,7 @@ static func space_mat(space: Variant, globe := Vector4(0, -1, 0, 0)) -> ShaderMa
 	var key := "space %s %s" % [space, globe]
 	if not _mats.has(key):
 		var kind := "space " + ("tube" if _kind(space) == "tube" else "room")
-		if not _shaders.has(kind): var s := Shader.new(); s.code = SPACE.replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$SEEN", _seen(kind.trim_prefix("space "))).replace("$SPACE", Ship.STARS_GLSL); _shaders[kind] = s
+		if not _shaders.has(kind): var s := Shader.new(); s.code = SPACE.replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$SOFT", _soft("" if kind == "space tube" else "hall")).replace("$SEEN", _seen(kind.trim_prefix("space "))).replace("$SPACE", Ship.STARS_GLSL); _shaders[kind] = s
 		var m := ShaderMaterial.new(); m.shader = _shaders[kind]; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); var gd := Vector3(globe.x, globe.y, globe.z).normalized(); m.set_shader_parameter("globe", Vector4(gd.x, gd.y, gd.z, globe.w)); _measure(m, space); _mats[key] = m
 	return _mats[key]
 ## windows' panes, their upper corners cut: each [x, z, half its width, its foot, its top, the corners' cut], facing the middle from its side
@@ -295,7 +304,7 @@ static func _table() -> String:   # the materials for the shader: BASE (colour, 
 static func shader(kind := "tube") -> Shader:
 	var key := "%s %d%s" % [kind, fine, " mirror" if mirror else ""]
 	if not _shaders.has(key):
-		var hall := kind == "hall"; var s := Shader.new(); s.code = BODY.replace("$FINE", str(fine)).replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$TABLE", _table()).replace("$SEEN", _seen(kind)).replace("$SHADE", "0.5").replace("$AMBIENT", "" if mirror else ", ambient_light_disabled").replace("$MIRROR", MIRROR_GLSL if mirror else "").replace("$SPEC", "spec" if mirror else "0.0").replace("SPECULAR_AMOUNT", "0.25").replace("$LOW", {"hall": "0.85", "room": "0.7"}.get(kind, "0.4")) \
+		var hall := kind == "hall"; var s := Shader.new(); s.code = BODY.replace("$FINE", str(fine)).replace("$SOFT", _soft(kind)).replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$TABLE", _table()).replace("$SEEN", _seen(kind)).replace("$SHADE", "0.5").replace("$AMBIENT", "" if mirror else ", ambient_light_disabled").replace("$MIRROR", MIRROR_GLSL if mirror else "").replace("$SPEC", "spec" if mirror else "0.0").replace("SPECULAR_AMOUNT", "0.25").replace("$LOW", {"hall": "0.85", "room": "0.7"}.get(kind, "0.4")) \
 			.replace("$CORE_LI", "vec3 e1 = texture(core_map, UV2).rgb; li = li * lamps + e1 * e1 * 6.0 * core_col;" if hall else "").replace("$CORE_SEEN", "if (FINE > 0) { seen = seen * lamps + column_in(p, sd, rough, px); } emis *= 0.35 + 0.65 * lamps;" if hall else "").replace("$CORE", CORE_GLSL if hall else "").replace("$SPOT", "UV2 += (INSTANCE_CUSTOM.xy * 64.0 + INSTANCE_CUSTOM.zw) / vec2(textureSize(light_map, 0));" if hall else "")
 		if fine < 2: s.code = s.code.replace("linear_mipmap_anisotropic", "linear_mipmap")
 		_shaders[key] = s
@@ -452,7 +461,7 @@ void fragment() {
 	float nv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0); float a = atan(at.z, at.x) / 6.2831853;
 	float n1 = texture(noise_tex, vec2(a * 2.0 + at.y * 0.021, at.y * 0.055 - TIME * 0.16)).b; float n2 = texture(noise_tex, vec2(a * 4.0 - at.y * 0.043, at.y * 0.13 - TIME * 0.43)).b;
 	float v = 0.72 + 0.46 * smoothstep(0.30, 0.75, n1 * 0.6 + n2 * 0.4); float hot = pow(nv, 2.5);
-	ALBEDO = albedo_of(mix(col * vec3(0.95, 0.60, 0.30), (col * 0.75 + max(col.r, max(col.g, col.b)) * 0.25) * vec3(1.45, 1.05, 0.62), hot) * v);
+	ALBEDO = albedo_of(mix(col * vec3(0.95, 0.60, 0.30), (col * 0.75 + max(col.r, max(col.g, col.b)) * 0.25) * vec3(1.45, 1.05, 0.62), hot) * (v * 0.5));   // (half as bright since 다음 버전: a white bar down the middle of the hall, and 응애 before it)
 }
 """
 ## upright panes with all their corners cut: each [x, half its width, its foot, its top, the corners' cut], facing +z

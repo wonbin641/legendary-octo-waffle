@@ -26815,7 +26815,7 @@ func _ship_look() -> void:
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
 	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
-	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_floors(gm); _sl_drawn(); _sl_device(gm); _sl_lighter(gm); _sl_let_go(gm)
+	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_floors(gm); _sl_drawn(); _sl_device(gm); _sl_lighter(gm); _sl_soft(gm); _sl_let_go(gm)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	Gfx.fplus = fp; reset_test_state()
 
@@ -27073,6 +27073,29 @@ func _sl_device(gm: Game) -> void:
 	var off: Array = now.call(); gm.player.zero_g = false
 	check(SHIP_LOOK + "the gravity device's light on everything in the hall, warm while it runs; once it is broken the lamps falter and stay at two thirds, its column goes dark red and the red lights turning go over it all",
 		on[0].r > on[0].b * 2.0 and on[0].b > on[0].r * 0.2 and float(on[2]) == 1.0 and (on[1] as Vector3).x > 0.8 and (on[3] as Color).srgb_to_linear().r < 0.05 and not plain and absf(low - 0.66) < 0.01 and off[0].r > off[0].b * 8.0 and off[0].r < on[0].r * 0.4 and red > 12.0 and flash > 0.6, [on, off, low, red, flash])
+
+## it does not dazzle ((다음 버전), the owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘"; how it looks is aim.gd's to see, --only=dazzle): each of its shaders, at every quality, its floors mirroring
+## or not, softens the light traced for it, what is mirrored and a flash's light on it, its red the most, and none has a mark left unfilled; who moves in it is lit whiter than its lamps are, from below too, and a gun's
+## flash is weaker there than anywhere else
+func _sl_soft(gm: Game) -> void:
+	var keep := [ShipArt.fine, ShipArt.mirror]; var bad := []; var n := 0
+	for f in 3:
+		for mi: bool in [false, true]:
+			ShipArt.fine = f; ShipArt.mirror = mi
+			for k: String in ["tube", "turn", "room", "hall"]:
+				var c := ShipArt.shader(k).code; n += 1
+				if c.contains("$") or c.count("const vec3 SOFT = ") != 1 or not c.contains("o = soft(o + mi)") or c.count("* FLARE)") != 2 or c.contains("RADIANCE.rgb = seen * SOFT") != mi: bad.push_back([f, mi, k])
+	ShipArt.fine = keep[0]; ShipArt.mirror = keep[1]; gm.begin(4); var St: Dictionary = gm.world.style; var up := Color(str(St.hemi[0])); var low := Color(str(St.hemi[1])); var lamp := Color(str(St.lamp[0]))
+	var weak := []; for st: int in World.STAGE_STYLE: if (World.STAGE_STYLE[st] as Dictionary).has("flash"): weak.push_back([st, World.STAGE_STYLE[st].flash])
+	check(SHIP_LOOK + "it does not dazzle ((다음 버전)): in all %d of its shaders the light traced for it, what it mirrors and a flash's light on it are softened, red the most; who moves in it is lit white, from below too, and a gun's flash is 0.6 times as strong as elsewhere" % n,
+		n == 24 and bad.is_empty() and ShipArt.SOFT_GLSL.contains("vec3(0.52, 0.68, 0.95)") and up.s < 0.08 and low.s < 0.15 and lamp.s < 0.25 and float(St.hemi[2]) > 1.2 and weak == [[4, 0.6]], [n, bad, up.s, low.s, lamp.s, St.hemi, weak])
+	var rb = gm.enemies.robots; var mine: Enemies.Foe = null; var told := []
+	for e: Enemies.Foe in gm.enemies.list: if e.type == "mine": mine = e; break
+	for b: String in ["hidden", "wake", "run", "hidden"]:
+		mine.bs = b; rb._mine_legs(mine, 0.02, 4.0); var ms := []
+		for h: Node in [mine.body] + (mine.k.cl as Array): for c: Node in h.get_children(): if c.has_meta("body"): ms.push_back((c as MeshInstance3D).material_override)
+		told.push_back([b, ms.size(), ms.all(func(q: Material) -> bool: return q == (rb._kit() if b == "hidden" else rb._kit_up()))])
+	check(SHIP_LOOK + "a spider mine ((다음 버전)) lies in the floor as dark as it did; once it is awake and after you its shell and its legs are lighter, for the hall's floor is as dark as it was", told.all(func(q: Array) -> bool: return q[1] == 7 and q[2]) and rb._kit().albedo_color == Color.WHITE and rb._kit_up().albedo_color.r > 1.4 and rb._kit_up().vertex_color_use_as_albedo, told)
 
 ## the lower the picture quality, the lighter: simpler shaders, the lighter meshes from nearer by; and all of it drawn once for a moment as it changes (its shaders made ready then, not as
 ## a door opens)

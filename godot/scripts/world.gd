@@ -111,9 +111,11 @@ const STAGE_STYLE := {
 	26: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
 	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
-	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt)
-	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["dcb27c", "5a3c22", 0.85], "moon": ["ffe6c0", 0.75], "lamp": ["ffc478", 1.5],
-		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12},
+	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt), softer since 다음 버전, the
+	# owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘". From then on who moves there is lit whiter and stronger than
+	# the ship, from below too, so that they stand out of its gold; only what is truly bright gets a haze (post), a gun's flash is weaker (flash)
+	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["e8ebf0", "a89f96", 1.40], "moon": ["fffaf0", 1.0], "lamp": ["ffead0", 0.75],
+		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12, "flash": 0.6, "post": {"threshold": 0.86, "knee": 0.08, "strength": 0.34, "vig": 0.5, "sat": 1.05}},
 	# the sealed lab: cold fluorescent light from above, a pale tiled floor
 	3: {"indoor": true, "lab": true, "ride": true, "fog": [0.02, 0.026, 0.032], "density": 0.008, "zenith": [0.004, 0.006, 0.01], "glow": [0.02, 0.03, 0.04], "hemi": ["dfe8f0", "5a6066", 0.95], "moon": ["f4f8ff", 0.95], "lamp": ["e6f2ff", 2.2],
 		"seed": 41, "crates": 40, "sunOff": [-12, 70, 18], "exposure": 1.08},

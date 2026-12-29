@@ -151,7 +151,7 @@ void fragment() {
 	float a004 = min(r4.x * r4.x, exp2(-9.28 * nv)) * r4.x + r4.y; vec2 brdf = vec2(-1.04, 1.04) * a004 + r4.zw; vec3 d = reflect(-v, n);
 	float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);   // (what the corners' shade leaves of a reflection)
 	emis += hall_at(d, wp, rough) * (f0 * brdf.x + brdf.y) * so;
-	emis += vec3(0.50, 0.34, 0.17) * (pow(1.0 - nv, 2.5) * so * 0.42 * smoothstep(4.0, 15.0, length(VERTEX)) * (1.0 - char_k));   // (far off, more of the lamps along its edges: it is dark, and so is the ceiling behind it)
+	emis += vec3(0.42, 0.52, 0.66) * (pow(1.0 - nv, 2.0) * (0.35 + 0.65 * so) * mix(0.22, 1.0, smoothstep(3.0, 16.0, length(VERTEX))) * (1.0 - char_k));   // (a cool light along its edges, the more the farther off it is: it is dark, and so is the ceiling behind it. The lamps' own gold till (다음 버전): it went into the gold walls, the owner's "적이 잘 안보여")
 	emis += vec3(1.0, 0.035, 0.018) * (m.b * eye * 3.2);
 	emis += vec3(0.319, 0.1, 0.033) * flash;
 	EMISSION = albedo_of(emis);
@@ -194,7 +194,7 @@ void fragment() {
 	vec3 v = normalize(INV_VIEW_MATRIX[3].xyz - wp); a = 1.0 - pow(1.0 - min(a, 0.9), 1.0 + 0.25 / (abs(dot(up, v)) + 0.06));   // (the flatter you see it the more of its blades you look through)
 	vec3 t = (-ax * sin(th) - az * cos(th)) * way; vec3 n = normalize(up * 1.0 + t * mix(0.42, 0.16, r)); if (dot(n, v) < 0.0) n = -n;
 	float nv = clamp(dot(n, v), 0.0, 1.0); vec3 h = hall_at(reflect(-v, n), wp, 0.34);
-	c = vec3(0.046, 0.053, 0.066) + h * (0.13 + 0.6 * pow(1.0 - nv, 5.0)); a = clamp(a * (1.0 + 1.6 * dot(h, vec3(0.3)) * (0.10 + 0.5 * pow(1.0 - nv, 4.0))), 0.0, 0.85);
+	c = vec3(0.110, 0.130, 0.165) * (1.0 + 0.7 * smoothstep(6.0, 18.0, dist)) /* (paler since (다음 버전), and paler still far off: four dark discs before a dark ceiling were hard to see) */ + h * (0.13 + 0.6 * pow(1.0 - nv, 5.0)); a = clamp(a * (1.0 + 1.6 * dot(h, vec3(0.3)) * (0.10 + 0.5 * pow(1.0 - nv, 4.0))), 0.0, 0.85);
 	}
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALBEDO = albedo_of(c); ALPHA = a;

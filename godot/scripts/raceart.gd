@@ -24,6 +24,7 @@ uniform vec3 tint = vec3(1.0);    // the studio's light leaning to the place's o
 uniform float view_env = 0.0;     // 1: the studio turns with the eye (the weapon in your hands), 0: it stays with the world
 uniform float pscale = 7.0;       // the patterns: tiles a metre
 uniform float far = 18.0;         // past this the patterns fade out
+uniform float lift = 1.0;         // (a body in the world) how much more of the sky it takes from far away than from close by
 uniform float glow[8];            // each glow group's brightness...
 uniform vec3 glow_col[8];         // ...and colour (linear)
 uniform float fill = 0.0;         // group 7: how far along its length the fill has come (0..1)
@@ -126,7 +127,7 @@ void fragment() {
 	vec3 c = diffuse * lit + spec + (rad * fss + fms * ems * irr) * env_k + emis;
 	ALBEDO = albedo_of(c);
 #else
-	EMISSION = albedo_of((rad * fss + fms * ems * irr) * env_k + diffuse * irr * amb_k + emis);
+	EMISSION = albedo_of((rad * fss + fms * ems * irr) * env_k * mix(1.0, lift, smoothstep(6.0, 28.0, length(VERTEX))) + diffuse * irr * amb_k + emis);
 #endif
 }
 """
