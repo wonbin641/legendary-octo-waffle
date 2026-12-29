@@ -479,7 +479,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 		if s_fade <= 0.0: _stop_savanna()
 	if s_on: _s_mix(S_GAIN * volume * Snd.volume * s_fade * (0.4 if paused else 1.0))
 	if not off: queen.step(dt, env_dt)
-	final.step(dt, env_dt, ctx if what == "final" else {}); final2.step(dt, env_dt, ctx if what == "final2" else {});
+	final.step(dt, env_dt, ctx if what == "final" else {}); final2.step(dt, env_dt, ctx if what == "final2" else {})
 	war.step(dt, env_dt, ctx if what == "war" else {})
 	var m2 := master * fade * (0.4 if paused else 1.0)
 	_tape(env_dt)
