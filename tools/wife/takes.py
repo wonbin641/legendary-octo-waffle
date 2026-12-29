@@ -149,12 +149,18 @@ def feet(G, P, say=''):
         A[s], R_[s] = A2, R2; res = {k: A2 + off[k] for k in 'hb'}
         for k in 'hb': sp_ = np.linalg.norm(np.diff(res[k][:, [0, 2]], axis=0), axis=1) * 1e3; on = np.minimum(W_[k][1:], W_[k][:-1]) > .98; print(say, 'LR'[s], k, 'stands', [(a, b) for kk, a, b, _ in stands[s] if kk == k], 'slides mm a frame', np.round(sp_[on].max(), 2) if on.any() else '-', 'moved from the film mm (median, most)', np.round(np.percentile(np.linalg.norm(d, axis=1) * 1e3, [50, 100]), 1).tolist() if k == 'b' else '')
     return A, R_, O, stands
+OPEN = .408   # (how open the same finder sees her eyes in the game when nothing in her face moves: their height by their width)
+def opened(f):
+    """how open her eyes are in each frame of the film, height by width"""
+    d = lambda p, a, b: np.linalg.norm(p[a] - p[b]); return fill([(lambda p: (d(p, 159, 145) / d(p, 33, 133) + d(p, 386, 374) / d(p, 362, 263)) / 2)(x['face']) if 'blend' in x else np.nan for x in f], .8, 3)
 def face(f):
     """the sixteen looks of her face (WifeBones.FACE) out of the 52 of the finder; where her eyes look, in her head's space"""
     names = sorted(next(x['blend'] for x in f if 'blend' in x)); B = {k: fill([x['blend'][k] if 'blend' in x else np.nan for x in f], .8, 3) for k in names}; seen = gf(np.array(['blend' in x for x in f], float), 2.); two = lambda k: (B[k + 'Left'] + B[k + 'Right']) / 2; ss = lambda a, b, t: SM(a, b, t); o = np.zeros((len(f), 16))
-    sm = two('mouthSmile'); up = two('mouthUpperUp'); jaw = B['jawOpen']; o[:, 3] = np.clip(sm / .75, 0, 1.12); o[:, 6] = np.clip((up - .02) / .6, 0, 1.05); o[:, 1] = np.clip((jaw - .03) * 1.1, 0, .8); sq = two('eyeSquint'); o[:, 7] = np.clip(ss(.28, .80, sm) * .85 + np.clip(sq - np.percentile(sq, 20), 0, 1) * .5, 0, 1.05);   # (the two smiles by the same measure they were read by: smiles.py)
+    sm = two('mouthSmile'); up = two('mouthUpperUp'); jaw = B['jawOpen']; o[:, 3] = np.interp(sm / .75, [0, .06, .17, .45, .60, .76, .90, 1., 1.12, 9], [0, .18, .46, .64, .73, .86, .94, 1., 1.12, 1.12]);   # (the finder calls a beginning smile less than it is)
+    o[:, 6] = np.clip((up - .02) / .6, 0, 1.05); o[:, 1] = np.clip((jaw - .03) * 1.1, 0, .8); sq = two('eyeSquint'); o[:, 7] = np.clip(ss(.28, .80, sm) * .85 + np.clip(sq - np.percentile(sq, 20), 0, 1) * .5, 0, 1.05);   # (the two smiles by the same measure they were read by: smiles.py)
     bi = B['browInnerUp']; o[:, 8] = np.clip((bi - np.median(bi)) * 1.0 + .10, 0, 1); o[:, 9] = np.clip(two('browDown') * .5, 0, 1)
-    bl, br = B['eyeBlinkLeft'], B['eyeBlinkRight']; base = np.percentile(np.r_[bl, br], 25); k = lambda b: np.clip((b - base) / max(.80 - base, .2), 0, 1); a, c = k(bl), k(br); o[:, 4] = SM(.08, .95, np.minimum(a, c)); o[:, 15] = SM(.15, .9, a - np.minimum(a, c)); o[:, 13] = np.clip(B['mouthPucker'] - .25, 0, 1) * .8; o[:, 11] = np.clip(two('mouthPress') - .15, 0, 1) * .7
+    op = opened(f); bl, br = B['eyeBlinkLeft'], B['eyeBlinkRight']; base = np.percentile(np.r_[bl, br], 25); k = lambda b: np.clip((b - base) / max(.80 - base, .2), 0, 1); a, c = k(bl), k(br); o[:, 4] = np.maximum(SM(.08, .95, np.minimum(a, c)), np.clip(1 - op / (OPEN * (1 - .17 * o[:, 7])), 0, .6));   # (.. and a lid that only hangs lower than ours as she looks down or smiles)
+    o[:, 15] = SM(.15, .9, a - np.minimum(a, c)); o[:, 13] = np.clip(B['mouthPucker'] - .25, 0, 1) * .8; o[:, 11] = np.clip(two('mouthPress') - .15, 0, 1) * .7
     o *= (.35 + .65 * seen)[:, None]; o[:, 3] = np.maximum(o[:, 3], .35 * (1 - seen)); yaw_ = (B['eyeLookOutLeft'] - B['eyeLookInLeft'] + B['eyeLookInRight'] - B['eyeLookOutRight']) / 2; pit = (two('eyeLookUp') - two('eyeLookDown')); g = np.c_[yaw_ * .55, (pit - np.median(pit)) * .5] * seen[:, None]; return o, gf(g, .8, axis=0), seen
 def make(n, least=None):
     m = pickle.load(open(W + 'mo_%s.pkl' % n, 'rb')); f = m['f']; F = len(f)

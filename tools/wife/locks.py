@@ -54,11 +54,11 @@ A_BACK = [(780, 113), (800, 118), (820, 128), (835, 142), (848, 160), (858, 180)
 F_FRONT = [(690, 141), (675, 147), (660, 156), (645, 170), (633, 188), (625, 207), (621, 228), (622, 248), (628, 267)]
 G_LEFT = [(690, 139), (674, 151), (660, 164), (651, 180), (647, 194), (645, 210), (644, 226), (644, 244)]; G_RIGHT = [(790, 141), (808, 150), (823, 164), (834, 180), (842, 197), (847, 215), (849, 235), (849, 258)]
 A_LEFT = [(700, 131), (680, 143), (664, 159), (650, 176), (640, 195), (633, 215), (629, 235), (628, 255)]
-BORDER_F = [(700, 138), (704, 146), (709, 158), (714, 172), (719, 190), (723, 210), (727, 232), (732, 252), (742, 262), (756, 258), (772, 254), (788, 262), (795, 280), (795, 300), (796, 320), (800, 338), (806, 350)]   # where the back hair begins, her left side: behind the front hair, over the ear, behind it, the nape
+BORDER_F = [(700, 138), (704, 146), (709, 158), (713, 172), (716, 190), (719, 210), (722, 232), (727, 252), (737, 267), (750, 270), (760, 265), (773, 260), (787, 265), (795, 280), (795, 300), (796, 321), (800, 341), (806, 354)]   # where the back hair begins, her left side: behind the front hair, over the ear, behind it, the nape
 def skin(v, x, y):
     """the skin of the head seen at a place of a picture"""
     o, d = ray(v, x, y); a = np.linspace(2.4, 3.9, 3000); q = o + a[:, None] * d; r = np.linalg.norm(q - C0, axis=1); u = (q - C0) / r[:, None]; m = np.flatnonzero(r < .3); k = np.flatnonzero(r[m] < rs_(u[m])); return q[m[k[0]]] if len(k) else q[m[(r[m] - rs_(u[m])).argmin()]]
-BORDER = np.array([skin('f', *p) for p in BORDER_F]); BORDER[0, 0] = 0; BORDER = np.vstack([BORDER, [skin('f', 817, 358) * [0, 1, 1]]])   # (to the middle of the nape)
+BORDER = np.array([skin('f', *p) for p in BORDER_F]); BORDER[0, 0] = 0; BORDER = np.vstack([BORDER, [skin('f', 817, 363) * [0, 1, 1]]])   # (to the middle of the nape)
 BAND = np.mean([skin('f', 700, 138)] * 0 + [ray('f', 881, 229)[0] + ray('f', 881, 229)[1] * ((0 - ray('f', 881, 229)[0][0]) / ray('f', 881, 229)[1][0])], 0); _t, _b = [(lambda o, d: o + d * (-o[0] / d[0]))(*ray('f', *p)) for p in ((889, 209), (880, 250))]; AX = np.cross(unit((_t - _b)[None])[0], [1., 0, 0]); AX = AX * np.sign(-AX[2]); UPB = unit((_t - _b)[None])[0]; RB = .0175
 UB = unit((BAND - C0)[None])[0]
 def on_skull(v, x, y, h):
@@ -69,7 +69,7 @@ def smoothed_(p):
     return p
 PX = .0195   # (her parting: so far to her left of the middle, in all three pictures from before)
 def mid(x, y): o, d = ray('f', x, y); return o + d * ((PX - o[0]) / d[0])
-PART_G = [(764.8, 187.5, .0006), (765, 180, .0007), (764.6, 172, .0011), (764.0, 165, .0018), (764.4, 157.5, .0030)]; _p = np.array([on_skull('g', x, y, h) for x, y, h in PART_G] + [mid(685, 150.5) - [.0012, 0, 0], mid(698, 144.5) - [.0016, 0, 0]]); _s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_p, axis=0), axis=1))]; PART = smoothed_(PchipInterpolator(_s, _p, axis=0)(np.linspace(0, _s[-1], 15)))   # (the parting, forehead to crown: a line on her scalp, where the front picture has it; its end as high as her side shows it)
+PART_G = [(764.8, 193, .0005), (765, 182, .0007), (764.6, 172, .0011), (764.0, 165, .0018), (764.4, 157.5, .0030)]; _p = np.array([on_skull('g', x, y, h) for x, y, h in PART_G] + [mid(685, 150.5) - [.0012, 0, 0], mid(698, 144.5) - [.0016, 0, 0]]); _s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(_p, axis=0), axis=1))]; PART = smoothed_(PchipInterpolator(_s, _p, axis=0)(np.linspace(0, _s[-1], 15)))   # (the parting, forehead to crown: a line on her scalp, where the front picture has it; its end as high as her side shows it)
 BORDER[0] = PART[-1]
 def shells():
     U_, T_ = [], []
@@ -81,6 +81,8 @@ def shells():
     for p in A_BACK: u, t = touch('a', *p); put(u, t)
     for p in BORDER: q = unit((p - C0)[None])[0]; put(q, .005, abs(q[0]) > .02)
     q = np.linalg.norm(BAND - C0) - rs_(UB[None])[0]; put(UB, q, False); print('band %.0f mm off the skull; the cap most %.0f mm off' % (q * 1e3, max(T_) * 1e3)); back = Shell(U_, T_)
+    back.t = np.clip(back.t - .0026 * np.exp(-(SU[:, 0] / .38) ** 2) * ss(.006, .015, back.t), .001, .075)   # (its own locks lie on it)
+    for v, x, y, dt, wd in (('g', 704, 123, .0074, .28), ('g', 778, 110, -.0014, .20), ('g', 866, 194, -.0050, .22)): u, _ = touch(v, x, y); back.t = np.clip(back.t + dt * np.exp(-((SU - u) ** 2).sum(1) / 2 / wd ** 2) * ss(.004, .014, back.t), .001, .075)   # (the two sides are not quite alike in the picture from before)
     U_, T_ = [], []
     for p in F_FRONT:
         for at, dz in ((-.006, 0), (-.026, .0012), (-.045, .0050), (-.060, .0125), (.044, .0016), (.060, .0125)): o, d = ray('f', *p); q = o + d * ((at - o[0]) / d[0]) - [0, 0, dz]; r = np.linalg.norm(q - C0); u = (q - C0) / r; put(u, r - rs_(u[None])[0], False)   # (it rises gently from the parting: only a thumb's breadth off is it as full as her side shows it)
@@ -88,7 +90,7 @@ def shells():
     for p in A_LEFT: u, t = touch('a', *p); put(u, t)
     for q in PART[::2]: r = np.linalg.norm(q - C0); u = (q - C0) / r; put(u, r - rs_(u[None])[0] + .002, False)
     print('front hair off the skull: most %.0f mm; the parting raised %.0f mm at the crown' % (max(T_) * 1e3, (np.linalg.norm(PART[-1] - C0) - rs_(unit((PART[-1] - C0)[None]))[0]) * 1e3))
-    fr = Shell(U_, T_, 2e-5); sp = lambda p: C0 + unit(p - C0) * rs_(unit(p - C0))[:, None]; pt = PchipInterpolator(np.linspace(0, 1, len(PART)), PART, axis=0)(np.linspace(0, 1, 160)); d, i = cKDTree(sp(pt)).query(C0 + SU * SR[:, None]); hp = (np.linalg.norm(pt - C0, axis=1) - rs_(unit(pt - C0)))[i] + .0008; x = np.clip(d / .040, 0, 1); k = x * x * (3 - 2 * x); fr.t = np.where(x < 1, np.minimum(fr.t, hp + (np.maximum(fr.t, hp) - hp) * k), fr.t)   # (from the parting it rises gently, no steeper than hair combed over: full three fingers' breadth off)
+    fr = Shell(U_, T_, 2e-5); sp = lambda p: C0 + unit(p - C0) * rs_(unit(p - C0))[:, None]; pt = PchipInterpolator(np.linspace(0, 1, len(PART)), PART, axis=0)(np.linspace(0, 1, 160)); d, i = cKDTree(sp(pt)).query(C0 + SU * SR[:, None]); hp = (np.linalg.norm(pt - C0, axis=1) - rs_(unit(pt - C0)))[i] + .0008; x = np.clip(d / .032, 0, 1); k = x * x * (3 - 2 * x); fr.t = np.where(x < 1, np.minimum(fr.t, hp + (np.maximum(fr.t, hp) - hp) * k), fr.t); fr.t = fr.t - .0020 * ss(.006, .018, fr.t) * ss(.7, 1.5, d / .032)   # (from the parting it rises gently, no steeper than hair combed over: full three fingers' breadth off)
     return back, fr
 BACK, FRONT = shells(); 
 def p3(q):
@@ -116,7 +118,14 @@ def smoothed(p, s):
     k = int(4 * s); e = np.concatenate([2 * p[:1] - p[k:0:-1], p, 2 * p[-1:] - p[-2:-k - 2:-1]]); return gf1(e, s, axis=0)[k:-k]
 L = []   # the locks: dict(p (n,3), n outward, w half breadth along it, h half depth, kind, chain, at (node), tone, count)
 def lock(p, n, w, h, kind, chain=-1, node=None, tone=0., count=1., wave=0.): L.append(dict(p=p, n=n, w=np.broadcast_to(w, len(p)).copy(), h=np.broadcast_to(h, len(p)).copy(), kind=kind, chain=chain, node=np.full(len(p), -1.) if node is None else node, tone=tone, count=count, wave=wave))
-T16 = np.linspace(0, 1, NP)
+T16 = np.linspace(0, 1, NP); TB = PchipInterpolator([0, .38, .80, 1], [0, .17, .74, 1])(T16)   # (the combed-back hair: closer where it rises from her skin and turns back, or its outline from behind has corners)
+def lie(tab):
+    """which way is out of a shape over the skull (not from the head's middle: from behind it is steep, and locks laid flat to the middle made stairs of its outline)"""
+    q = C0 + SU * (SR + tab)[:, None]; i = ST.query(SU, k=25)[1]; d = q[i] - q[i].mean(1, keepdims=True); v = np.linalg.eigh(np.einsum('nki,nkj->nij', d, d))[1][..., 0]; v = v * np.sign((v * SU).sum(1, keepdims=True)); i = ST.query(SU, k=40)[1]
+    for _ in range(2): v = unit(v[i].mean(1))
+    def f(p): u = unit(p - C0); d, i = ST.query(u, k=6); w = 1 / (d + 1e-3) ** 2; return unit((v[i] * w[..., None]).sum(-2))
+    return f
+OUT = lie(BACK.t)
 # ---- a: combed back
 def cap():
     """what is seen; under it; under that: from behind the front hair, fanning out from the end of the parting, over the full back to the band"""
@@ -131,50 +140,59 @@ def cap():
             for k in range(N):
                 a = (k + .5 + rng.uniform(-.35, .35)) / N * L0; q = np.clip(a / L0, 0, 1); low = ss(.62, .80, q); a0 = a * (.50 + .50 * ss(.34, .64, q)); r0, rb = bc(a0), bc(np.clip(a, 0, L0))
                 if lay: g_ = (BAND - r0) * inn * 6 * rng.uniform(.6, 1.3); r0, rb = r0 + g_, rb + g_
-                f_ = np.array([0, .10, 1.]) * .013 * (1 - ss(.30, .46, q)) * ss(.015, .11, q); r0, rb = r0 + f_, rb + f_; u0, ub = unit((r0 - C0)[None])[0], unit((rb - C0)[None])[0]; om = np.arccos(np.clip(ub @ UB, -1, 1)); t = np.linspace(0, 1, 60)[:, None]; u = (np.sin((1 - t) * om) * ub + np.sin(t * om) * UB) / np.sin(om) + (u0 - ub) * (1 - t) ** 2.4; u[:, 1] -= (np.sin(np.pi * t[:, 0]) * .10 * low); u = unit(u); sk = rs_(u); th = rs_(u, BACK.t); t = t[:, 0]
-                lift = 1 - (1 - np.clip((t + .012) / (.20 + .06 * rng.random()), 0, 1)) ** 1.9; up = (.06 + .94 * lift) * drop; lp = lump(a); r = sk + .0015 + th * up + lp * .0021 * np.sin(np.pi * np.clip(t * 1.12, 0, 1)) ** .8 * ss(0, .010, th) + rng.normal(0, .0005); p = C0 + u * r[:, None]
+                f_ = np.array([0, .10, 1.]) * .013 * (1 - ss(.30, .46, q)) * ss(.015, .11, q); r0, rb = r0 + f_, rb + f_; o_ = r0 - BAND; n_ = unit((r0 - C0)[None])[0]; o_ = unit((o_ - n_ * (o_ @ n_))[None])[0]; r0 = r0 + o_ * (.0028 + .0034 * ss(.72, .86, q)) * ss(.33, .42, q); u0, ub = unit((r0 - C0)[None])[0], unit((rb - C0)[None])[0]; om = np.arccos(np.clip(ub @ UB, -1, 1)); t = np.linspace(0, 1, 60)[:, None]; u = (np.sin((1 - t) * om) * ub + np.sin(t * om) * UB) / np.sin(om) + (u0 - ub) * (1 - t) ** 2.4; u[:, 1] -= (np.sin(np.pi * t[:, 0]) * .10 * low); u = unit(u); sk = rs_(u); th = rs_(u, BACK.t); t = t[:, 0]
+                lift = 1 - (1 - np.clip((t + .012) / (.215 + .012 * rng.random() + .03 * bt_[min(np.searchsorted(be_, a), 80)] * .5), 0, 1)) ** 1.9; up = (.06 + .94 * lift) * drop; lp = lump(a); r = sk + .0015 + th * up + lp * (.0009 + .0012 * ss(.10, .42, t)) * np.sin(np.pi * np.clip(t * 1.12, 0, 1)) ** .8 * ss(0, .010, th) + rng.normal(0, .0004); r = sk - .0006 + (r - sk + .0006) * ss(-.03, .055, t); p = C0 + u * r[:, None]
                 # into the band, each from its own side
                 v = p[52] - BAND; v = v - AX * (v @ AX); e = BAND + unit(v[None])[0] * RB * (.88 - .22 * lay) * rng.uniform(.92, 1.02) - AX * .004; m = ss(.58, 1.0, t)[:, None]; p = p * (1 - m) + (e + (p - p[-1]) * .12) * m; p[-1] = e; p = smoothed(p, 2.6)
-                q_ = along(p, NP, T16 ** 1.22); o = unit(q_ - C0); acr, o = side_of(q_, o); tb = 0.
-                if lay == 0: ib = np.searchsorted(be_, a) - 1; ub_ = np.clip((a - (be_[ib] + be_[ib + 1]) / 2) / (be_[ib + 1] - be_[ib]) * 2, -1, 1); sg = np.sign(acr[2] @ (bc(min(a + .002, L0)) - bc(max(a - .002, 0)))); env = ss(0, .14, T16) * (1 - .6 * ss(.80, 1., T16)); q_ = q_ + o * ((bd_[ib] - .0015 * ub_ ** 2 + .0004) * env)[:, None]; o = unit(o + acr * (sg * ub_ * .60 * env)[:, None]); _, o = side_of(q_, o); tb = .55 * bt_[ib] - .35 * ub_ ** 2
-                w = np.interp(T16, [0, .12, .45, .8, 1], [.0032, .0042, .0050, .0028, .0010]) * (1.1 if lay else 1.) * rng.uniform(.85, 1.2); lock(q_, o, w, w * .15, 0, tone=.30 * lp + .30 * rng.normal() + tb, wave=.3); n += 1
+                q_ = along(p, NP, TB); o = OUT(q_); acr, o = side_of(q_, o); tb = 0.
+                if lay == 0: ib = np.searchsorted(be_, a) - 1; ub_ = np.clip((a - (be_[ib] + be_[ib + 1]) / 2) / (be_[ib + 1] - be_[ib]) * 2, -1, 1); sg = np.sign(acr[2] @ (bc(min(a + .002, L0)) - bc(max(a - .002, 0)))); env = ss(.03, .34, TB) * (1 - .6 * ss(.80, 1., TB)); q_ = q_ + o * ((bd_[ib] - .0015 * ub_ ** 2 + .0004) * env)[:, None]; o = unit(o + acr * (sg * ub_ * .60 * env)[:, None]); _, o = side_of(q_, o); tb = .55 * bt_[ib] - .35 * ub_ ** 2
+                w = np.interp(TB, [0, .04, .10, .40, .8, 1], [.0010, .0030, .0042, .0050, .0028, .0010]) * (1.1 if lay else 1.) * rng.uniform(.85, 1.2); lock(q_, o, w, w * .15, 0, tone=.30 * lp + .30 * rng.normal() + tb, wave=.17); n += 1
     print('combed back', n)
 # ---- b: the front hair, from the parting
 KEY = {  # name: (what it hangs on, half breadth in the picture, places); her right side is the picture's left
-    'R1': (7, 3.0, [(763, 187), (752, 181.5), (746.5, 193), (743.4, 205), (741.2, 218), (740.4, 233), (741.2, 250), (743.3, 270)]),
-    'R2': (7, 5.5, [(763, 180), (745, 181), (731, 197), (723, 222), (724, 248), (728, 272)]),
-    'R3': (7, 7.5, [(763, 170), (738, 172), (717, 188), (704, 215), (698, 242), (694.5, 270)]),
-    'R4': (7, 7.0, [(763, 162), (728, 164), (703, 182), (688, 210), (679, 240), (675, 274)]),
-    'R5': (3, 13., [(763, 155), (720, 157), (691, 176), (673, 205), (664, 240), (665, 275, 690), (673, 315, 696), (687, 351, 697)]),
-    'R6': (3, 12.5, [(763, 150), (713, 152), (683, 170), (664, 200), (652, 240), (647, 285, 699), (651, 336, 702)]),
-    'RM': (4, 11., [(763, 147), (709, 148, 703), (678, 167, 706), (657, 198, 708), (643, 238, 709), (635, 279, 711), (643, 322, 712)]),
-    'R7': (4, 11.5, [(763, 144), (706, 144, 703), (675, 162, 708), (654, 195, 712), (638, 232, 715), (627, 265, 717), (630, 303, 717)]),
-    'R8': (5, 7.5, [(763, 148), (704, 150, 704), (672, 176, 710), (657, 228, 712), (655, 285, 712), (657, 330, 716), (667, 370, 714), (689, 398, 706)]),
-    'R9': (5, 8.5, [(763, 142), (707, 143, 706), (674, 169, 714), (655, 226, 720), (650, 285, 716), (653, 335, 718), (660, 382, 714), (675, 417, 708), (694, 439, 702)]),
-    'L1': (8, 3.2, [(763, 186), (780, 182, 656), (790, 196, 648), (797, 212, 646), (800.6, 228, 648), (801, 246, 655), (798.6, 263, 661)]),
-    'L2': (8, 5.0, [(763, 180), (780, 181, 662), (799, 200, 655), (809, 230, 654), (813, 256, 672), (815, 277, 686)]),
-    'L3': (1, 10., [(763, 170), (789, 166, 675), (813, 188, 683), (826, 228, 690), (829.5, 268, 700), (828, 292, 702), (824, 312, 703), (811.5, 346, 694)]),
-    'L4': (2, 6.5, [(763, 160), (797, 156, 697), (823, 182, 706), (835, 228, 716), (838, 275, 731), (836.5, 310, 736), (833, 345, 737), (826, 375, 733), (817, 398, 727)]),
-    'L5': (2, 6.0, [(763, 145), (803, 146, 707), (830, 174, 716), (842, 220, 726), (843, 268, 738), (841, 302, 745), (838.5, 332, 748), (836, 354, 749), (831.5, 378, 748), (822, 407, 740), (811, 431, 728)])}
+    'R1': (7, 3.6, [(763, 191), (752, 187), (745.5, 196), (741.6, 207), (739.8, 219), (739.3, 233), (740.4, 250), (743.0, 270)]),
+    'R2': (7, 6.4, [(763, 184), (745, 184), (732, 198), (725, 222), (726, 248), (728.5, 272)]),
+    'R3': (7, 7.5, [(763, 173), (738, 173), (717, 188), (704, 215), (698, 242), (694.5, 270)]),
+    'R4': (7, 7.0, [(763, 164), (728, 164), (703, 182), (688, 210), (679, 240), (675, 274)]),
+    'R5': (3, 13., [(763, 155), (740, 149), (720, 153), (691, 175), (673, 205), (664, 240), (665, 275, 690), (673, 315, 696), (686, 350, 697)]),
+    'R6': (3, 12.5, [(763, 150), (738, 143), (715, 147), (685, 168), (666, 200), (655, 240), (651, 285, 699), (655, 336, 702)]),
+    'RM': (4, 9.5, [(763, 147), (711, 142, 703), (681, 163, 706), (661, 198, 708), (649, 238, 709), (643, 279, 711), (649, 324, 712)]),
+    'R7': (4, 6.2, [(763, 144), (709, 137, 703), (677, 158, 708), (654.5, 195, 712), (636.5, 232, 715), (625.5, 265, 717), (627.5, 309, 717)]),
+    'R8': (5, 7.0, [(763, 148), (707, 143, 704), (675, 172, 710), (662, 228, 713), (663, 285, 717), (667, 330, 724), (673.5, 370, 727), (687, 399, 724)]),
+    'R9': (5, 8.0, [(763, 142), (709, 136, 706), (678, 164, 714), (660, 226, 720), (658, 285, 723), (662, 335, 730), (670.5, 382, 735), (681.5, 417, 735), (695.5, 441, 733)]),
+    'L1': (8, 3.2, [(763, 190), (780, 187, 656), (790, 199, 648), (797, 213, 646), (800.6, 228, 648), (801, 246, 655), (798.6, 263, 661)]),
+    'L2': (8, 5.0, [(763, 184), (780, 183, 662), (799, 201, 655), (810, 230, 654), (814, 256, 672), (815.5, 278, 686)]),
+    'LM': (8, 7.0, [(763, 177), (785, 173, 668), (806, 193, 668), (817, 228, 672), (821, 262, 682), (820.5, 290, 690), (817, 314, 692)]),
+    'L3': (1, 10., [(763, 170), (789, 166, 673), (813, 188, 680), (824, 228, 686), (827, 268, 691), (826, 292, 693), (822, 316, 692), (811.5, 346, 687)]),
+    'L4': (2, 5.0, [(763, 160), (795, 151, 697), (822.5, 180, 706), (836, 228, 715), (842, 268, 726), (843, 304, 733), (842, 340, 737), (838, 374, 737), (830, 402, 733)]),
+    'L5': (2, 5.4, [(763, 145), (800, 140, 705), (828.5, 171, 711), (839, 220, 716), (839.5, 262, 720), (838.5, 302, 723), (836, 340, 726), (832, 372, 727), (825, 404, 724), (813, 432, 716)])}
 ROOT = {}
 PCP = PchipInterpolator(np.linspace(0, 1, len(PART)), PART, axis=0); _gy = proj('g', PCP(np.linspace(0, 1, 200)))[:, 1]
+def apart(s):
+    """how far from the parting's line the roots stand (metres; below nothing: over it, so that it is shut where it begins at her brow)"""
+    return .0007 - .0019 * (1 - ss(.02, .16, s))
 def share(y):
     """how far along the parting it is so high in the front picture"""
     return float(np.interp(-y, -_gy, np.linspace(0, 1, 200)))
 def front():
     kc = {}; mm = .895e-3; n = 0
     for k, (ch, w, P_) in KEY.items():
-        q = np.array([p3(p) for p in P_]); y = P_[0][1]; q[0] = PCP(share(y)) + unit((PART[6] - C0)[None])[0] * .001; kc[k] = along(off(along(q, 40), (.0052 if k in ('L4', 'L5', 'R8', 'R9', 'RM', 'R7') else .0046 if k in ('L3', 'R5', 'R6') else .0030) * ss(0, .12, np.linspace(0, 1, 40)), 9), 40)
+        q = np.array([p3(p) for p in P_]); y = P_[0][1]; q[0] = PCP(share(y)) + unit((PART[6] - C0)[None])[0] * .001; kc[k] = along(off(along(q, 40), (.0052 if k in ('R8', 'R9', 'RM', 'R7') else .0022 if k in ('L3', 'L4', 'L5') else .0046 if k in ('R5', 'R6') else .0030) * ss(0, .12, np.linspace(0, 1, 40)), 9), 40)
     # the sheet of hair under the locks that are seen: from one of these curves to the next (over her brow so short that her skin shows between their points)
-    SHORT = {'R1R2': .52, 'R2R3': .80, 'R3R4': .82, 'L1L2': .74, 'L2L3': .86}
-    for sd, names in ((-1, ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'RM', 'R7']), (1, ['L1', 'L2', 'L3', 'L4', 'L5'])):
+    BETW = {'R2R3': (.36,), 'R3R4': (.30, .66), 'R4R5': (.28, .60), 'R5R6': (.5,), 'L1L2': (), 'L2LM': (.4,), 'LML3': (.5,), 'L3L4': (.5,)}; SHORT = {'R1R2': .52, 'L1L2': .56}; FULL = ('R2R3', 'R3R4', 'R4R5', 'L2LM', 'LML3')   # (between these the picture shows no brow for a long way: there the sheet goes down as far as the picture has hair, but for the last of its points, and ends just over the brows)
+    import fit as T_; HM = cv2.morphologyEx((T_.LAB['g'] == 3).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
+    def reach(p):
+        q = proj('g', along(p, 200)); x, y = q[:, 0], q[:, 1]; ok = HM[np.clip(y.round().astype(int), 0, 1999), np.clip(x.round().astype(int), 0, 1499)] | (y < 192); ok &= y < np.where(x < 748, 252., 248.) + 1.2 * np.maximum(x - 806, 0); bad = np.flatnonzero(~ok); return (bad[0] if len(bad) else 200) / 200.
+    for sd, names in ((-1, ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'RM', 'R7']), (1, ['L1', 'L2', 'LM', 'L3', 'L4', 'L5'])):
         for a, b in zip(names[:-1], names[1:]):
-            m = 10 if a in ('R1', 'R2', 'L1') else 13
+            m = 10 if a in ('R1', 'R2', 'L1') else 13; full_ = a + b in FULL; m += 5 * full_
             for i in range(m * 3 if a not in ('R1', 'L1') else m * 2):
                 lay = i // m; i = i % m
                 x = (i + rng.uniform(.2, .8)) / m; edge_ = a in ('R1', 'L1'); x = .16 + .84 * x if edge_ else x; A, B_ = kc[a], kc[b]; ea = min(1., .92 if a not in ('R5', 'R6', 'RM', 'L3', 'L4') else .74); eb = .92 if b not in ('R5', 'R6', 'RM', 'R7', 'L3', 'L4', 'L5') else .72; ea, eb = (ea * SHORT.get(a + b, 1.), eb * SHORT.get(a + b, 1.)); end = (ea * (1 - x) + eb * x) * (rng.uniform(.72, .88) if not lay else rng.uniform(.50, .66) if lay == 1 else rng.uniform(.34, .48)); la, lb = [np.linalg.norm(np.diff(c, axis=0), axis=1).sum() for c in (A, B_)]
-                p = along(A, NP, np.linspace(0, ea, NP)) * (1 - x) + along(B_, NP, np.linspace(0, eb, NP)) * x; p = along(p, NP, np.linspace(0, min(end / max(ea * (1 - x) + eb * x, .1), 1), NP)); o = unit(p - C0); h_ = np.linalg.norm(p - C0, axis=1) - rs_(o); p = p - o * np.clip((.0022 + .0010 * lay if edge_ else .0030 + .0075 * lay) * ss(.02, .25, T16), 0, np.maximum(h_ - .0012 - .0008 * (2 - lay), 0))[:, None] + rng.normal(0, .0008, 3) * ss(0, .1, T16)[:, None];   # (never into her scalp)
-                p[:, 0] += sd * .0007 * (1 - ss(0, .1, T16)); _, o = side_of(p, o); w = np.interp(T16, [0, .2, .55, .85, 1], [.0030, .0045, .0040, .0018, .0003]); ch = KEY[a][0] if x < .5 else KEY[b][0]; lock(p, o, w, w * .5, 1, chain=ch, tone=-1.10 + .22 * rng.normal(), wave=.4); n += 1
+                if full_: ea = eb = 1.; tp = np.array([0., *BETW[a + b], 1.]); j_ = np.abs(tp - x).argmin(); g_ = np.abs(np.delete(tp, j_) - tp[j_]).min() / 2; away = min(abs(x - tp[j_]) / g_, 1.); x_ = (x + (tp[j_] - x) * .70 * ss(.50, .97, T16))[:, None]   # (drawn together to the points of the locks over it, and shorter between them)
+                else: x_ = x; away = 0.
+                p = along(A, NP, np.linspace(0, ea, NP)) * (1 - x_) + along(B_, NP, np.linspace(0, eb, NP)) * x_; end = (reach(p) * (rng.uniform(.93, 1.) if not lay else rng.uniform(.80, .92) if lay == 1 else rng.uniform(.62, .78))) * (1 - .17 * away ** 1.4) if full_ else end; p = along(p, NP, np.linspace(0, min(end / max(ea * (1 - x) + eb * x, .1), 1), NP)); o = unit(p - C0); h_ = np.linalg.norm(p - C0, axis=1) - rs_(o); p = p - o * np.clip((.0022 + .0010 * lay if edge_ else .0030 + .0075 * lay) * ss(.02, .25, T16), 0, np.maximum(h_ - .0012 - .0008 * (2 - lay), 0))[:, None] + rng.normal(0, .0008, 3) * ss(0, .1, T16)[:, None];   # (never into her scalp)
+                p[:, 0] += sd * apart(cKDTree(PCP(np.linspace(0, 1, 200))).query(p[0])[1] / 199) * (1 - ss(0, .1, T16)); _, o = side_of(p, o); w = np.interp(T16, [0, .2, .55, .85, 1], [.0030, .0045, .0040, .0018, .0003]) if not full_ else np.interp(T16, [0, .2, .70, .90, 1], [.0030, .0043, .0043, .0026, .0004]); ch = KEY[a][0] if x < .5 else KEY[b][0]; lock(p, o, w, w * .5, 1, chain=ch, tone=-1.10 + .22 * rng.normal(), wave=.4); n += 1
     # the locks that are seen: each of several, spread over its flat round, drawn together to a point; their roots side by side all along the parting
     pc = PchipInterpolator(np.linspace(0, 1, len(PART)), PART, axis=0); at = {k: share(P_[0][1]) for k, (_, _, P_) in KEY.items()}; seen = []
     for k, (ch, w0, P_) in KEY.items():
@@ -182,24 +200,24 @@ def front():
         if k in ('R8', 'R9'): s0, s1 = .74, 1.
         seen.append((k, ch, w0, kc[k], max(s0, at[k] - .16), min(s1, at[k] + .16), 1.))
     # (smaller ones between them, each to its own point, some before and some behind)
-    for a, b, xs in (('R2', 'R3', (.36,)), ('R3', 'R4', (.30, .66)), ('R4', 'R5', (.28, .60)), ('R5', 'R6', (.5,)), ('L1', 'L2', (.5,)), ('L2', 'L3', (.34, .66)), ('L3', 'L4', (.5,))):
+    for (a, b), xs in {(q[:2], q[2:]): v for q, v in BETW.items()}.items():
         for x in xs:
             ea, eb = (.95 if q[1] in '1234' and q not in ('L3', 'L4') else .60 for q in (a, b)); q = along(kc[a], 40, np.linspace(0, ea, 40)) * (1 - x) + along(kc[b], 40, np.linspace(0, eb, 40)) * x; e = rng.uniform(.88, 1.); q = along(q, 40, np.linspace(0, e, 40)); a_, o_ = side_of(q, unit(q - C0)); tt = np.linspace(0, 1, 40); q = q + a_ * (rng.normal(0, .0016) * tt ** 2)[:, None] + o_ * (rng.uniform(-.0012, .0022) * ss(.1, .6, tt))[:, None]; m_ = at[a] * (1 - x) + at[b] * x; seen.append((a[0] + '~', KEY[a][0] if x < .5 else KEY[b][0], rng.uniform(3.4, 5.2), q, m_ - .05, m_ + .05, .8))
     for k, ch, w0, c, s0, s1, many in seen:
-        atk = (s0 + s1) / 2 if k not in at else at[k]; m = int(np.clip(w0 * 1.3 * many, 4, 16)); o = unit(c - C0); a_, o_ = side_of(c, o); tt = np.linspace(0, 1, 40); pr = np.interp(tt, [0, .18, .5, .66, .82, .93, 1], [.55, .85, 1., .86, .46, .16, .01]); lift = .0012 if k in ('R1', 'R2', 'L1') else .0020; low = k in ('R8', 'R9', 'L5'); fat = .85 if k in ('RM', 'R7', 'R8', 'R9', 'L4', 'L5') else .42
+        atk = (s0 + s1) / 2 if k not in at else at[k]; m = int(np.clip(w0 * 1.3 * many, 4, 16)); o = unit(c - C0); a_, o_ = side_of(c, o); tt = np.linspace(0, 1, 40); pr = np.interp(tt, [0, .18, .5, .66, .82, .93, 1], [.55, .85, 1., .86, .46, .16, .01]); lift = .0012 if k in ('R1', 'R2', 'L1') else .0020; low = k in ('R8', 'R9', 'L5'); fat = .85 if k in ('RM', 'R7', 'R8', 'R9') else .42
         dr = np.sign(a_[0] @ pc(atk, 1)); wr = 1 - ss(0, .42, tt); up = ss(0, .30, tt); sx = -1. if k[0] == 'R' else 1.
         for i in range(m):
-            r = np.sqrt((i + .5) / m); th = i * 2.399 + .7; u, v = r * np.cos(th), r * np.sin(th); e = 1 - .07 * abs(u) ** 1.5 - .03 * rng.random() ** 1.5; s_ = np.clip((s0 + s1) / 2 + dr * u * (s1 - s0) * .56 + rng.normal(0, .008), 0, 1); root = pc(s_) + np.array([sx * .0007, 0, 0]) + np.array([rng.normal(0, .00022), 0, 0]); q0 = c + a_ * (u * w0 * mm * pr)[:, None]; q = q0 + (root - q0[0]) * wr[:, None]
+            r = np.sqrt((i + .5) / m); th = i * 2.399 + .7; u, v = r * np.cos(th), r * np.sin(th); e = 1 - .07 * abs(u) ** 1.5 - .03 * rng.random() ** 1.5; s_ = np.clip((s0 + s1) / 2 + dr * u * (s1 - s0) * .56 + rng.normal(0, .008), 0, 1); root = pc(s_) + np.array([sx * apart(s_), 0, 0]) + np.array([rng.normal(0, .00022), 0, 0]); q0 = c + a_ * (u * w0 * mm * pr)[:, None]; q = q0 + (root - q0[0]) * wr[:, None]
             dep = v * w0 * mm * (.42 + (fat - .42) * ss(.15, .5, tt)) * pr * (1 - .6 * ss(.2, 1., dr * u) * (atk > .9)) + lift - (.0050 * (1 - ss(.30, .62, tt)) if low else 0.); q = q + o_ * (dep * up)[:, None]; dv = rng.normal(0, 1, 2) * w0 * mm * .10; q = q + a_ * (dv[0] * np.sin(np.pi * tt) * tt)[:, None] + o_ * (dv[1] * .6 * np.sin(np.pi * tt) * tt)[:, None]
             p = along(q, NP, np.linspace(0, e, NP)); out = (o_ * .85 + a_ * u * .6)[np.clip((np.linspace(0, e, NP) * 39).round().astype(int), 0, 39)]; _, out = side_of(p, unit(out)); w = np.interp(T16, [0, .15, .55, .75, .90, 1], [.75, .9, 1., .80, .40, .03]) * w0 * mm * .56; h = w * (.45 if fat < .5 else .8) * np.interp(T16, [0, .10, .3], [.25, .6, 1.]); lock(p, out, w, h, 2, chain=ch, tone=.6 * rng.normal() + .25 * v, wave=.3); n += 1
     print('front', n); return kc
 # ---- c: the tail
-TAIL_F = [(884, 229), (899, 233), (912, 246), (921, 271), (924, 302), (916, 350), (908, 400), (909, 450), (917, 500), (921, 540), (918, 578), (914, 615), (910, 650), (907, 677)]   # its middle, her side's picture
-TAIL_A = [18, 20, 24, 28, 31, 36, 43, 47, 49, 45, 39, 31, 23, 15]; TAIL_B = [15, 17, 21, 27, 34, 41, 47, 54, 60, 56, 48, 38, 27, 15]   # half its depth there, half its breadth from behind
+TAIL_F = [(884, 229), (899, 233), (913, 246), (923, 271), (926, 302), (918, 350), (910, 400), (911, 450), (918, 500), (921, 540), (918, 578), (914, 615), (910, 650), (907, 677)]   # its middle, her side's picture
+TAIL_A = [18, 20, 24, 28, 31, 36, 43, 47, 49, 45, 39, 31, 23, 15]; TAIL_B = [15, 17, 22, 29, 37, 45, 51, 58, 63, 58, 49, 38, 27, 15]; TAIL_X = [0, 0, 1, 3, 7, 13, 18, 22, 24, 25, 25, 25, 25, 25]   # half its depth there, half its breadth from behind, how far it hangs to her left (mm: 40 in the picture from before, 25 in the one from her left, none from behind)
 def tail():
     mm = .915e-3; o = []
     for p in TAIL_F: a, d = ray('f', *p); o.append(a + d * (-a[0] / d[0]))
-    c = along(np.array(o), 60); t = np.linspace(0, 1, 60); ln = np.linalg.norm(np.diff(c, axis=0), axis=1).sum(); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(o), axis=0), axis=1))]; s /= s[-1]; A = np.interp(t, s, TAIL_A) * mm; Bb = np.interp(t, s, TAIL_B) * mm; X_ = np.array([1., 0, 0]); T = unit(np.gradient(c, axis=0)); E2 = unit(np.cross(T, X_)); n = 0; print('tail %.0f mm' % (ln * 1e3))
+    o = [q + [x * 1e-3, 0, 0] for q, x in zip(o, TAIL_X)]; c = along(np.array(o), 60); t = np.linspace(0, 1, 60); ln = np.linalg.norm(np.diff(c, axis=0), axis=1).sum(); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(o), axis=0), axis=1))]; s /= s[-1]; A = np.interp(t, s, TAIL_A) * mm; Bb = np.interp(t, s, TAIL_B) * mm; X_ = np.array([1., 0, 0]); T = unit(np.gradient(c, axis=0)); E2 = unit(np.cross(T, X_)); n = 0; print('tail %.0f mm' % (ln * 1e3))
     for ring, (N, rr, sub) in enumerate(((19, .86, 9), (12, .52, 6), (5, .2, 5))):
         for k in range(N):
             th = (k + rng.uniform(-.22, .22)) / N * 2 * np.pi + ring; e0 = rng.uniform(.78, 1.0) if ring else np.clip(rng.normal(.90, .07), .74, 1.); bow = rng.normal(0, 1, 3); w0 = (.0082 if ring == 0 else .0095) * rng.uniform(.8, 1.25); tone0 = rng.normal(0, .6)
@@ -211,8 +229,8 @@ def tail():
 def loose(c):
     n = 0
     for k in range(20):   # (over the back's shape, a finger's breadth off at most)
-        s = rng.integers(0, 2) * 2 - 1; r0 = BORDER[0] * .8 + BORDER[2] * .2 if k % 3 else BORDER[rng.integers(1, 8)]; r0 = r0 * [s, 1, 1]; u0 = unit((r0 + rng.normal(0, .004, 3) - C0)[None])[0]; u1 = unit((UB + rng.normal(0, .10, 3))[None])[0]; om = np.arccos(u0 @ u1); t = T16[:, None] * rng.uniform(.5, .95); u = (np.sin((1 - t) * om) * u0 + np.sin(t * om) * u1) / np.sin(om); th = rs_(u, BACK.t); p = C0 + u * (rs_(u) + th * ss(-.02, .2, T16) + .0006 + np.abs(rng.normal(0, .0014)) * np.sin(np.pi * T16))[:, None]; lock(p, side_of(p, u)[1], .0022, .0008, 4, tone=-.4, count=.04, wave=.35); n += 1
-    for k in range(26):   # (the nape: short ones that hang)
+        s = rng.integers(0, 2) * 2 - 1; r0 = BORDER[0] * .8 + BORDER[2] * .2 if k % 3 else BORDER[rng.integers(1, 8)]; r0 = r0 * [s, 1, 1]; u0 = unit((r0 + rng.normal(0, .004, 3) - C0)[None])[0]; u1 = unit((UB + rng.normal(0, .10, 3))[None])[0]; om = np.arccos(u0 @ u1); t = T16[:, None] * rng.uniform(.5, .95); u = (np.sin((1 - t) * om) * u0 + np.sin(t * om) * u1) / np.sin(om); th = rs_(u, BACK.t); p = C0 + u * (rs_(u) + th * ss(-.02, .2, T16) + .0006 + np.abs(rng.normal(0, .0014)) * np.sin(np.pi * T16))[:, None]; lock(p, side_of(p, u)[1], .0022, .0008, 4, tone=-.4, count=.04, wave=.25); n += 1
+    for k in range(18):   # (the nape: short ones that hang)
         s = rng.integers(0, 2) * 2 - 1; r0 = BORDER[-1 - rng.integers(0, 5)] * [s, 1, 1] + rng.normal(0, .003, 3); d = np.array([-s * .12 + rng.normal(0, .12), -1., -.38 + rng.normal(0, .12)]); ln = rng.uniform(.018, .046); cu = rng.normal(0, .6, 2); p = r0 + unit(d[None]) * (T16 * ln)[:, None] + np.stack([cu[0] * .007 * T16 ** 2, 0 * T16, (.004 + .007 * cu[1]) * T16 ** 2], 1); o = np.tile(unit(np.array([[s * .3, .2, -1.]])), (NP, 1)); lock(p, side_of(p, o)[1], np.interp(T16, [0, .5, 1], [.0014, .0022, .0014]), .0012, 4, tone=-.2, count=.06, wave=.5); n += 1
     for k in range(9):   # (beside the front locks)
         nm = [q for q in KEY if q not in ('R1', 'R2', 'L1')][rng.integers(0, len(KEY) - 3)]; q = along(KC[nm], NP, np.linspace(rng.uniform(.0, .2), 1, NP)); o = unit(q - C0); a, o = side_of(q, o); p = q + a * (rng.normal(0, .0034) * T16)[:, None] + o * (np.abs(rng.normal(0, .004)) * np.sin(np.pi * T16 * .8))[:, None]; lock(p, o, np.interp(T16, [0, .6, 1], [.0010, .0016, .0008]), .0008, 4, chain=KEY[nm][0], tone=.2, count=.08, wave=1.); n += 1
@@ -231,7 +249,7 @@ def scalp(P):
     """for points of the skin (in the pictures' space): how far within the hairline (metres, about), how dark with roots, and where they go to stand under the hair"""
     u = unit(P - C0); f = flat(u); pg = _line(); pg2 = np.vstack([pg, pg[:1]]); a, b = pg2[:-1], pg2[1:]; d = np.full(len(f), 9.); inn = np.zeros(len(f), bool)
     for p, q in zip(a, b): cr = (p[1] > f[:, 1]) != (q[1] > f[:, 1]); inn ^= cr & (f[:, 0] < p[0] + (q[0] - p[0]) * (f[:, 1] - p[1]) / (q[1] - p[1] if q[1] != p[1] else 1e-9)); e = q - p; t = np.clip(((f - p) @ e) / (e @ e), 0, 1); d = np.minimum(d, np.linalg.norm(f - p - t[:, None] * e, axis=1))
-    s = np.where(inn, d, -d) * .092; r = np.linalg.norm(P - C0, axis=1); m = (r < .17) & (P[:, 1] > .50); s = np.where(m, s, -.1); dp = cKDTree(along(PART, 200)).query(P)[0]; dark = ss(-.0015, .0050, s) * (1 - .80 * np.exp(-(dp / .0011) ** 2) * (P[:, 2] > PART[-1][2] - .002)); tf, tb = rs_(u, FRONT.t), rs_(u, BACK.t); bz = ss(-.012, .012, P[:, 2] - PART[-1][2] + (PART[-1][1] - P[:, 1]) * .32); T = tf * bz + tb * .75 * (1 - bz); near = 1 - ss(.002, .014, dp); up = np.clip(T - .002 - .0075 * (1 - near), 0, .024) * ss(.0005, .024, s); return s, dark, u * up[:, None]
+    s = np.where(inn, d, -d) * .092; r = np.linalg.norm(P - C0, axis=1); m = (r < .17) & (P[:, 1] > .50); s = np.where(m, s, -.1); dp, ip = cKDTree(along(PART, 200)).query(P); dark = ss(-.0015, .0050, s) * (1 - .80 * np.exp(-(dp / .0011) ** 2) * (P[:, 2] > PART[-1][2] - .002) * ss(.05, .20, ip / 199.)); tf, tb = rs_(u, FRONT.t), rs_(u, BACK.t); bz = ss(-.012, .012, P[:, 2] - PART[-1][2] + (PART[-1][1] - P[:, 1]) * .32); T = tf * bz + tb * .75 * (1 - bz); near = 1 - ss(.002, .014, dp); up = np.clip(T - .002 - .0075 * (1 - near), 0, .024) * ss(.0005, .024, s); return s, dark, u * up[:, None]
 def chains(c):
     CH = {0: (c, 14, 0.)}
     for i, (nm, y0) in {1: ('L3', 200), 2: ('L4', 210), 3: ('R5', 205), 4: ('R7', 200), 5: ('R9', 215), 7: ('R3', 190), 8: ('L2', 190)}.items(): q = KC[nm]; k = int(np.abs(proj('g', q)[:, 1] - y0).argmin()); CH[i] = (q[k:], 8 if i in (2, 5) else 6 if i in (1, 3, 4) else 4, 0.)
@@ -251,4 +269,5 @@ if __name__ == '__main__':
     fr = np.isin(o['kind'], (1, 2)) | ((o['kind'] == 4) & (o['chain'] > 0)); q_ = off(o['p'][fr], (.0009 + .5 * np.minimum(o['h'][fr], .003)) * ss(0, .12, T16), 3); print('front locks moved off her skin: most %.1f mm, of them over 1 mm %d' % (1e3 * np.linalg.norm(q_ - o['p'][fr], axis=-1).max(), (np.linalg.norm(q_ - o['p'][fr], axis=-1).max(1) > .001).sum())); o['p'][fr] = q_
     sk_ = np.zeros(len(L)); fk = np.flatnonzero(np.isin(o['kind'], (1, 2))); pl = along(PART, 400); pd = unit(np.gradient(pl, axis=0)); e_ = pd[cKDTree(pl).query(o['p'][fk, 0])[1]]; Tr = unit(o['p'][fk, 1] - o['p'][fk, 0]); ar = unit(np.cross(Tr, o['n'][fk, 0])); al, be = (ar * e_).sum(1), (Tr * e_).sum(1); sk_[fk] = np.clip(be / np.where(np.abs(al) < .3, np.inf, al), -1.5, 1.5); print('the parting askew to its locks: median %.2f most %.2f' % (np.median(np.abs(sk_[fk])), np.abs(sk_).max())); o['askew'] = sk_; o['long'] = np.linalg.norm(np.diff(o['p'], axis=1), axis=2).sum(1)
     q = {k: g(o[k]) for k in ('p', 'nodes', 'band', 'part', 'border')}; tl = o['chain'] == 0; k0 = base[0]; b1 = q['band'] - BAND; q['p'][tl] = o['p'][tl] + b1; q['nodes'][k0[0]:k0[0] + k0[1]] = o['nodes'][k0[0]:k0[0] + k0[1]] + b1   # (the tail is as long and hangs as far off as the pictures have it, though her head is a little smaller)
+    bd = C.load(2); up_ = bd[0][:, 1] > .43; ix = np.full(len(up_), -1); ix[up_] = np.arange(up_.sum()); T3 = B.tri(bd[2]); T3 = ix[T3[up_[T3].all(1)]]; X_ = bd[0][up_].astype(float); _SK[:] = [X_, B.normals(X_, T3), cKDTree(X_)]; cb = (o['kind'] == 0) | ((o['kind'] == 4) & (o['chain'] < 0)); q_ = off(q['p'][cb], (.0008 + .5 * np.minimum(o['h'][cb], .003)) * ss(-.02, .06, T16), 3); mv = np.linalg.norm(q_ - q['p'][cb], axis=-1).max(1); print('the combed-back hair moved off the grown head: most %.1f mm, of them over 1 mm %d' % (1e3 * mv.max(), (mv > .001).sum())); q['p'][cb] = q_   # (the neck stays as it is where the head is made a little smaller)
     np.savez(W + 'locks.npz', **{('pic_' + k if k in q else k): v for k, v in o.items()}, **q); print(len(L), 'locks')

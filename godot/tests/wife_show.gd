@@ -3,7 +3,7 @@ extends Node3D
 ## numbers for the tools (tools/wife/posed.py). A real window for pictures (xvfb-run, --rendering-driver vulkan), --headless for the numbers:
 ##   res://tests/wife_show.tscn -- --out=/tmp/w --shots=0,90/5,180/2/33/3   (degrees round / degrees up / the height looked at / how much closer; or, with --poses=FILE, the
 ##       lens and the pose of one of the pictures: --shots=g,a) [--box=x0,y0,x1,y1 of a picture 1500 x 2000] [--look=smile:.6,blink:1] [--lod=0] [--soft=0.6] [--light: her light form]
-##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55]
+##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55] [--box=x0,y0,x1,y1 of the film, 720 x 1280]
 ##   res://tests/wife_show.tscn -- --out=FILE --at=v1:0,clip:bars:5.2[,st:g]
 ## The two files are made by tools/wife (posejson.py: w/poses.json; takes.py cams: w/cams.json)
 var opt := {}; var rig: WifeArt.Rig; var moves: WifeMoves; var cam: Camera3D; var P := {}
@@ -38,7 +38,7 @@ func stand(s: String) -> void:
 	if P.has(s):
 		var q: Dictionary = P[s]; f = q.f; p.root = v3(q.root) + (v3(q.head) if opt.has("head") else Vector3.ZERO)   # (--head: moved so that her head lies on the picture's, which do not all agree with one body)
 		for b in (q.L as Array).size(): p.L[b] = turn(q.L[b])
-		for h in 2: p.grip(h, 0.24, -0.12)   # (her hands hang at ease)
+		for h in 2: p.grip(h, 0.24, -0.12); p.L[GiantBones.B_EYEL + h] = Quaternion(p.who.gaze[h], Vector3.BACK) * p.L[GiantBones.B_EYEL + h]   # (her hands hang at ease; she looks at the lens as she looks at anything)
 		cam.transform = Transform3D(); p.solve(false)
 	else:
 		p.root = p.who.rest[0]; p.solve(false); var e := s.split("/"); var a := deg_to_rad(float(e[0])); var b := deg_to_rad(float(e[1]) if e.size() > 1 else 2.3); var o := Vector3(0, float(e[2]) if e.size() > 2 else 20.0, 0); f *= float(e[3]) if e.size() > 3 else 1.0
@@ -58,7 +58,9 @@ func film() -> void:
 	while i <= to:
 		if i > maxi(from - 12, 0): moves.step(1.0 / 24.0); rig.frame(1.0 / 24.0)   # (half a second before the first picture: her hair is on its way)
 		if i >= from and ((still.is_empty() and (i - from) % step == 0) or i in still):
-			cam.transform = Transform3D(Basis(Vector3.RIGHT, float(q.pitch)), v3(q.at[i])); rig.show_lod(int(opt.get("lod", "0"))); await get_tree().process_frame; await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); n += 1
+			cam.transform = Transform3D(Basis(Vector3.RIGHT, float(q.pitch)), v3(q.at[i]))
+			if opt.has("box"): var b := Array(str(opt.box).split(",")).map(func(t: String) -> float: return float(t)); cam.set_frustum((b[3] - b[1]) / float(q.f) * cam.near, Vector2((b[0] + b[2]) * 0.5 - 360.0, 640.0 - (b[1] + b[3]) * 0.5) / float(q.f) * cam.near, cam.near, cam.far)
+			rig.show_lod(int(opt.get("lod", "0"))); await get_tree().process_frame; await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); n += 1
 			if im.get_width() > 1000: im.shrink_x2()   # (drawn twice as fine, as the game's top level is)
 			im.save_jpg("%s_%04d.jpg" % [opt.out, i], 0.95)
 		i += 1

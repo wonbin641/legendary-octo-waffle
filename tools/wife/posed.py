@@ -8,7 +8,7 @@ def dump(at, out=None):
     d = json.load(open(out)); return {k: dict(P=np.array(v['P']), G=np.array(v['G']), f=np.array(v['f']), looks=np.array(v['looks'])) for k, v in d.items()}
 class Model:
     def __init__(s, lv=0, surf=(1, 4)):
-        f = open(W + 'wife.bin', 'rb'); assert f.read(4) == b'WIF3'; u = lambda n=1: struct.unpack('<%dI' % n, f.read(4 * n)); fl = lambda n, k: np.frombuffer(f.read(n * k * 4), np.float32).reshape(n, k); M = []
+        f = open(os.environ.get('WIFE_BIN', W + 'wife.bin'), 'rb'); assert f.read(4) == b'WIF3'; u = lambda n=1: struct.unpack('<%dI' % n, f.read(4 * n)); fl = lambda n, k: np.frombuffer(f.read(n * k * 4), np.float32).reshape(n, k); M = []
         for l in range(u()[0]):
             o = []
             for q in range(u()[0]): n, ni = u(2); a = [fl(n, k) for k in (3, 3, 4, 2, 4, 2, 4, 4, 2)]; o.append((a, np.frombuffer(f.read(ni * 4), np.uint32).reshape(-1, 3)))
@@ -29,5 +29,10 @@ class Model:
                 at, k, first = s.of[gi]; rr = r[m].astype(int)
                 for q in range(k): d[m] += s.im[at + (rr * k + q) * 2] * mix[first + q]; e[m] += s.im[at + (rr * k + q) * 2 + 1] * mix[first + q]
         return d, e
+    def raised(s, p):
+        """how far each upper arm is up (as WifeArt.Rig.upload tells it)"""
+        o = []
+        for a, b in ((7, 8), (31, 32)): d = p['P'][b] - p['P'][a]; t = np.clip((p['G'][2][:, 1] @ d / np.linalg.norm(d) + .80) / .60, 0, 1); o.append(t * t * (3 - 2 * t))
+        return o
     def at(s, p, shape=True, only=None):
-        mix = np.zeros(60); L = p['looks']; mix[:8] = L[:8]; mix[8:52] = p['f'][:44]; mix[52:60] = L[8:16]; d, e = s.shifts(mix, only) if shape else (0., 0.); return S.skin(s.V + d, s.N + e, s.b, s.w, p['G'], p['P'])
+        mix = np.zeros(62); L = p['looks']; mix[:8] = L[:8]; mix[8:52] = p['f'][:44]; mix[52:60] = L[8:16]; mix[60:62] = s.raised(p); d, e = s.shifts(mix, only) if shape else (0., 0.); return S.skin(s.V + d, s.N + e, s.b, s.w, p['G'], p['P'])

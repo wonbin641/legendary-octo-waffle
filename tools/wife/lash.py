@@ -11,14 +11,14 @@ def edge(X, PL, ring, side, c, up):
     idx = np.array(idx); P = X[idx]; x = (P[:, 0] - c[0]) * side; ia, ib = int(np.argmin(x)), int(np.argmax(x)); n = len(r); w1 = np.arange(ia, ia + (ib - ia) % n + 1) % n; w2 = np.arange(ia, ia - (ia - ib) % n - 1, -1) % n; k = w1 if (P[w1, 1].mean() > P[w2, 1].mean()) == up else w2; return idx[k], P[k]
 def make(X, S, PL, lv=0, seed=5, NX=None):
     """-> points, triangles, shares along each (0 root .. 1 tip), the fine body's point each stands on, its lid's turn (radians, blink), which eye (+1, -1), upper"""
-    z = np.load(W + 'head4.npz'); V = z['V'].astype(float); rb = float(z['rb']); n_up, n_lo, seg, fat = ((132, 26, 6, 1.0), (70, 16, 4, 1.9), (26, 0, 3, 3.8))[lv]; out = [[] for _ in range(7)]; base = 0
+    z = np.load(W + 'head4.npz'); V = z['V'].astype(float); rb = float(z['rb']); n_up, n_lo, seg, fat = ((88, 26, 6, 1.0), (48, 16, 4, 1.9), (20, 0, 3, 3.8))[lv]; out = [[] for _ in range(7)]; base = 0
     for side in (1, -1):
         c = z['eye'] * [side, 1, 1]; near_ = np.flatnonzero(np.linalg.norm(X - c, axis=1) < .030); tree = cKDTree(X[near_]); a = S @ LO.lids(V, side, z['eye'], rb)[:S.shape[1]]; rg = np.random.default_rng(seed)   # (both eyes alike)
         for up, n in ((True, n_up), (False, n_lo)):
             idx, P = edge(X, PL, LO.MF, side, c, up); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; s /= s[-1]; f = PI(s, P); ang = PI(s, a[idx]); t = (np.arange(n) + .5 + rg.uniform(-.3, .3, n)) / n; t = .07 + .925 * t if up else .42 + .56 * t; nc = max(int(n / 4.6), 1); cl = np.round(t * nc) / nc
             for i in range(n):
                 p0 = f(t[i]); o = B.unit((p0 - c)[None])[0]; T_ = B.unit((f(min(t[i] + .02, 1)) - f(max(t[i] - .02, 0)))[None])[0]; k = np.clip((t[i] - .05) / .8, 0, 1); fan = -.42 + 1.35 * k ** 1.3; upv = np.array([0, 1., 0]); tw = (cl[i] - t[i]) * (s[-1] and np.linalg.norm(P[-1] - P[0])) * .85
-                if up: L = np.interp(k, [0, .25, .55, .8, 1], [.0014, .0022, .0032, .0050, .0060]) * rg.uniform(.80, 1.10) * (1 if t[i] < .96 else .8); d1 = B.unit((o * .95 + T_ * fan * .50 - upv * .06)[None])[0]; d2 = B.unit((o * .60 + T_ * fan * .95 + upv * (.34 + .24 * k))[None])[0]; q = [p0 - o * .0002, p0 + d1 * L * .42, p0 + d1 * L * .42 + d2 * L * .62 + T_ * tw]; wd = .000070
+                if up: L = np.interp(k, [0, .25, .55, .8, 1], [.0014, .0021, .0029, .0041, .0050]) * rg.uniform(.80, 1.10) * (1 if t[i] < .96 else .8); d1 = B.unit((o * .95 + T_ * fan * .50 - upv * .06)[None])[0]; d2 = B.unit((o * .60 + T_ * fan * .80 + upv * (.36 + .30 * k))[None])[0]; q = [p0 - o * .0002, p0 + d1 * L * .42, p0 + d1 * L * .42 + d2 * L * .62 + T_ * tw]; wd = .000070
                 else: L = (.0015 + .0016 * k) * rg.uniform(.70, 1.1); d1 = B.unit((o * .75 + T_ * fan * .70 - upv * .25)[None])[0]; d2 = B.unit((o * .35 + T_ * fan * 1.1 - upv * .50)[None])[0]; q = [p0 - o * .0001, p0 + d1 * L * .45, p0 + d1 * L * .45 + d2 * L * .6 + T_ * tw * .6]; wd = .000038
                 u = np.linspace(0, 1, seg + 1)[:, None]; x = (1 - u) ** 2 * q[0] + 2 * u * (1 - u) * q[1] + u * u * q[2]
                 if not up and NX is not None:   # (none lies in the skin below the lid: it goes out along it)

@@ -41,7 +41,7 @@ def chain(p):
     for b in range(1, 54):
         if b in L: G[b] = G[PAR[b]] @ L[b]; P[b] = P[PAR[b]] + (G[PAR[b]] @ OFFT[b])
     return G, P, L
-def fit(film, its=(500, 900), seed=0, say=True):
+def fit(film, its=(500, 900), seed=0, say=True, lay=12):
     d = pickle.load(open(W + film + '.pkl', 'rb')); f = d['f']; F = len(f); w_, h_ = d['size']; X2 = np.array([x['pose'] for x in f], float); Wd = np.array([x['world'] for x in f], float)[..., :3] * [1, -1, -1]; vis = np.clip((X2[..., 3] - .3) / .5, .05, 1)
     for j in range(33): X2[:, j, :2] = median_filter(X2[:, j, :2], (3, 1)); Wd[:, j] = gaussian_filter1d(median_filter(Wd[:, j], (3, 1)), 1.0, axis=0)
     ids = np.array(IDS); x2, vz = T_(X2[:, ids, :2]), T_(vis[:, ids]); wd = T_(Wd)
@@ -70,17 +70,18 @@ def fit(film, its=(500, 900), seed=0, say=True):
     def lens(P):
         fo, pi_, y_, zc = torch.exp(cam[0]), cam[1], cam[2], cam[3]; q = P - torch.stack([torch.zeros(()), y_, zc]); c, s = torch.cos(pi_), torch.sin(pi_); y, z = c * q[..., 1] - s * q[..., 2], s * q[..., 1] + c * q[..., 2]; z = -z; return torch.stack([w_ / 2 + fo * q[..., 0] / z, h_ / 2 - fo * y / z], -1), fo / z
     WIDE_ = T_([6. if i in (25, 26, 27, 28) else 2. for i in IDS])   # (a knee or an ankle far from where it is seen is no slip of the finder's)
-    def loss(st_):
+    LEG2 = T_([.2 if i in (23, 24) else .12 if i in (25, 26, 27, 28) else .5 if i > 28 else 1. for i in IDS])
+    def loss(st_, laid=False):
         G, P, L = chain(p); PL = torch.stack([P[b] + torch.einsum('fab,b->fa', G[b], LP[i] + off[i]) for i, b in enumerate(LB)], 1); xy, k = lens(PL); e = torch.linalg.norm(xy - x2 + 1e-6, dim=-1) / k.detach(); o = {}
         # (a raised arm takes the finder's shoulder with it: then it says little)
         up = torch.ones_like(e)
         for s in (0, 1): el_ = ((P[FA[s]] - P[UA[s]])[:, 1] / .217).detach(); q_ = torch.clamp((el_ + .1) / .7, 0, 1); up[:, at[11 + s]] = 1 - .85 * q_ * q_ * (3 - 2 * q_)
-        o['2d'] = (hub(e / .015, WIDE_) * vz * up * T_([.5 if i in (17, 18, 19, 20, 21, 22) else .7 if i < 11 else .12 if i in (29, 30) else 5. if i in (25, 26) else 3. if i in (27, 28) else 1. for i in IDS])).sum(1).mean() * (1. if st_ else .25); hl_ = 0.
+        o['2d'] = (hub(e / .015, WIDE_) * vz * up * T_([.5 if i in (17, 18, 19, 20, 21, 22) else .7 if i < 11 else .12 if i in (29, 30) else 5. if i in (25, 26) else 3. if i in (27, 28) else 1. for i in IDS]) * (LEG2 if laid else 1.)).sum(1).mean() * (1. if st_ else .25); hl_ = 0.
         for s in (0, 1): xy_, k_ = lens(P[SH[s]] + torch.einsum('fab,b->fa', G[SH[s]], hem[s])); hl_ = hl_ + (hub((xy_[:, 0] - hx_[:, s]).abs() / k_.detach() / .006, 2.0) * hok[:, s]).mean()
-        o['hem'] = hl_ * (1.5 if st_ else .3)
+        o['hem'] = hl_ * (0. if laid else 1.5 if st_ else .3)
         c, s_ = torch.cos(cam[1]), torch.sin(cam[1]); Rc = torch.stack([torch.stack([torch.ones(()), 0 * c, 0 * c]), torch.stack([0 * c, c, s_]), torch.stack([0 * c, -s_, c])])   # (from the lens' axes to the room's)
         e3 = 0.
-        for a, b in dirs: v = PL[:, at[b]] - PL[:, at[a]]; v = v / torch.linalg.norm(v, dim=-1, keepdim=True); q = wd[:, b] - wd[:, a]; q = q / torch.linalg.norm(q, dim=-1, keepdim=True); q = q @ Rc.T; e3 = e3 + (hub(torch.linalg.norm(v - q + 1e-6, dim=-1) / .25, 1.5) * torch.minimum(T_(vis[:, a]), T_(vis[:, b]))).mean() * (.5 if a in (23, 24, 25, 26) and b in (25, 26, 27, 28) else 1.)
+        for a, b in dirs: v = PL[:, at[b]] - PL[:, at[a]]; v = v / torch.linalg.norm(v, dim=-1, keepdim=True); q = wd[:, b] - wd[:, a]; q = q / torch.linalg.norm(q, dim=-1, keepdim=True); q = q @ Rc.T; e3 = e3 + (hub(torch.linalg.norm(v - q + 1e-6, dim=-1) / .25, 1.5) * torch.minimum(T_(vis[:, a]), T_(vis[:, b]))).mean() * ((.15 if laid else .5) if a in (23, 24, 25, 26) and b in (25, 26, 27, 28) else .3 if laid and a == 24 else 1.)
         o['3d'] = e3 * (.5 if st_ else 4.)
         c_h, k_h = lens(P[5]); fo_ = torch.exp(cam[0]).detach(); lens0 = {'v1': 2076., 'v3': 2044.}[film]; aim = torch.stack([w_ / 2 + lens0 * hj[:, 0], h_ / 2 - lens0 * hj[:, 1]], 1); o['head'] = (((G[5] - Rc @ FR) ** 2).sum((1, 2)) * fw).mean() / .05 ** 2 * .5 + (hub(torch.linalg.norm(c_h - aim + 1e-6, dim=-1) / k_h.detach() / .010, 2.) * fw).mean() * 2.
         hl = 0.
@@ -104,9 +105,19 @@ def fit(film, its=(500, 900), seed=0, say=True):
         for i in range(n):
             opt.zero_grad(); o, _ = loss(st_); l = sum(o.values()); l.backward(); opt.step(); sch.step()
             if say and (i == 0 or i == n - 1): print(film, st_, i, '%.1f' % float(l), {k: round(float(v), 2) for k, v in o.items()}, '%.0f s' % (time.time() - t0), flush=True)
-    with torch.no_grad(): o, (G, P, L, PL) = loss(1); xy, k = lens(PL); e = (torch.linalg.norm(xy - x2, dim=-1)).numpy()
+    if lay:   # the last: hips and legs laid on the suit's own outline, the ends of its legs and its pale seams (outline.py), the lens as it is
+        import outline as OU; ou = OU.Outline(film); fm = ou.film_mask(); rs = T_(ou.rest); cam.requires_grad_(False); lg = OU.LEGS
+        for r_ in range(lay + 1):
+            with torch.no_grad(): G, P, _ = chain(p)
+            C, mk = ou.meet({b: v.detach().numpy().astype(float) for b, v in G.items()}, {b: v.detach().numpy().astype(float) for b, v in P.items()}, cam.detach().numpy().astype(float), 34. - 18. * min(r_ / 6., 1.)); sh = OU.shared(mk, fm, [q[5] for q in ou.see]); print(film, 'round', r_, 'the suit below the ribs shared with the film %.1f %%, least %.1f %% (frame %d)' % (sh.mean() * 100, sh.min() * 100, sh.argmin()), 'places', len(C[0]), '%.0f s' % (time.time() - t0), flush=True)
+            if r_ == lay: break
+            fi = torch.as_tensor(C[0].astype(np.int64)); vs, ws, de, to, nn, wt = (T_(c) for c in C[1:]); q = vs[:, None] - rs[None]; opt = torch.optim.Adam([{'params': [v for k, v in p.items() if k != 'pos'], 'lr': .008}, {'params': [p['pos']], 'lr': .0015}]); sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 45, .001)
+            for i in range(45):
+                opt.zero_grad(); o, (G, P, L, PL) = loss(1, True); Gs = torch.stack([G[b] for b in lg], 1)[fi]; Ps = torch.stack([P[b] for b in lg], 1)[fi]; x = (ws[..., None] * (torch.einsum('nbij,nbj->nbi', Gs, q) + Ps)).sum(1) + de; xy, k = lens(x); e = ((xy - to) * nn).sum(1).abs() / k.detach(); o['line'] = (hub(e / .005, 3.) * wt).sum() / F * 20.; l = sum(o.values()); l.backward(); opt.step(); sch.step()
+            print('    ', {k: round(float(v), 2) for k, v in o.items()}, flush=True)
+    with torch.no_grad(): o, (G, P, L, PL) = loss(1, bool(lay)); xy, k = lens(PL); e = (torch.linalg.norm(xy - x2, dim=-1)).numpy()
     print(film, 'off by (picture dots, median)', {i: round(float(np.median(e[:, j])), 1) for j, i in enumerate(IDS)}, 'lens %.0f, down %.1f deg, high %.2f, off %.2f' % (float(torch.exp(cam[0])), np.degrees(float(cam[1])), float(cam[2]), float(cam[3])))
-    return dict(p={k: v.detach().numpy() for k, v in p.items()}, cam=cam.detach().numpy(), G={b: v.detach().numpy() for b, v in G.items()}, P={b: v.detach().numpy() for b, v in P.items()}, xy=xy.detach().numpy(), stand=st.numpy(), fing=fing, size=(w_, h_), f=f)
+    return dict(p={k: v.detach().numpy() for k, v in p.items()}, cam=cam.detach().numpy(), G={b: v.detach().numpy() for b, v in G.items()}, P={b: v.detach().numpy() for b, v in P.items()}, xy=xy.detach().numpy(), stand=st.numpy(), off=off.detach().numpy(), fing=fing, size=(w_, h_), f=f)
 def steady(R_, t, ok, er):
     """the head's turns with the finder's leaps taken out"""
     from scipy.spatial.transform import Rotation as Ro; F = len(ok); ok = ok & (np.nan_to_num(er, nan=99.) < 4.); R_, t = R_.copy(), t.copy(); q = R_.copy(); keep = ok.copy()
