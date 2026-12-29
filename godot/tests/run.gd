@@ -26099,6 +26099,10 @@ func _nt_dark() -> void:
 		N.step(0.01); near.push_back(snappedf(N.list.reduce(func(a: float, l: Array) -> float: return maxf(a, l[2]), 0.0), 0.001)); sky1.push_back(snappedf(N.glow.length() / sky0, 0.01)); N.sparks.clear()
 	Store.settings.flashLess = true; N.burn("shot", Vector3(0, 22, 20), 1.4e4); N.step(0.01); var soft: float = N.list.reduce(func(a: float, l: Array) -> float: return maxf(a, l[2]), 0.0); Store.settings.flashLess = false
 	check(NT + "what burns close by lights the hill and does not turn the whole picture white: the Singung's missile leaving the roof, a missile and a jet coming over you, an aeroplane falling beside the hill, a burst over the wire each throw %.1f at the most on the guns (a flare 700 m off %.2f), and the clouds over it all are never twice as light for it; with 번쩍임 줄이기 on, less than half as much" % [NightSky.BLAZE, flare], near.all(func(k: float) -> bool: return k > flare and k <= NightSky.BLAZE + 0.001) and sky1.all(func(k: float) -> bool: return k < 2.0) and soft > flare and soft < NightSky.BLAZE * 0.5, [near, sky1, soft])
+	# the eye, used to the dark, closes again more slowly than a flare's light comes up (the opening film measured picture by picture: what the first flare did not reach went dark at once, and the whole was darker for it)
+	N.clear(); N.step(0.05); var eye := [N.up.y]; N.pop(Vector3(0, 285, -640), 1.0, 1.0)
+	for i in 75: N.step(1.0 / 30.0); if i == 11 or i == 74: eye.push_back(N.up.y)
+	check(NT + "a flare never makes the night darker than it was: when it opens you still see by the cloud as you did, and your eyes give that up only once its light is there", eye[1] > eye[0] * 0.8 and eye[2] < eye[0] * 0.6, eye)
 	_ab_done(m); await get_tree().process_frame
 
 ## what is struck, and what gets by
