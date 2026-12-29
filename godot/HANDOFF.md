@@ -470,6 +470,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   no_web: "tools/build_godot.sh 가 하던 '모든 파일을 새로 들여오기' 를 tools/anew.sh 로 떼어 build_windows.sh 가 맨 먼저 부름. 웹판의 파일·도구·시험은 지우지 않음. 열려 있는 1.119.0 의 웹판이 같은 계정을 쓰니 서버를 바꾸면 (cd server && WEB_DIR=../godot-web node test/web.test.mjs)"
   tests: "run 의 trust 6 (시험 안에 진짜 TLS 서버를 세움), release 1"
   known_weak: ["주인의 PC 를 들여다보지는 못함: 여기서 그 기관이 없는 컴퓨터로 꾸며 재현하고 고침", "회사 보안 프로그램이 제 기관으로 바꿔치는 곳에서는 그 기관이 PC 의 목록에 있어야 함"]
+  released: "ebb9e62 (12월 29일 21시 23분), GitHub 의 실행 52518435978 의 release·windows·tidy 모두 통과: 시험한 두 파일과 바이트까지 같음, 받는 주소 둘 다 열림, 1.119.0 의 두 파일은 저절로 빠짐. Windows 점검의 기록: '113 authorities of the game's own, 347 of the computer's'"
 - id: own_guns_1_119_0
   what: "C-40 (주인의 말 \"응 새 버전만 남기고 최종시험도 돌려. … 이문제는 심각한 문제야. 버그노트에 가장 먼저 고쳐야될것으로 넣고. 팀원들은 총도 자기데이터에서 가져오게된다.\"): 협동의 팀원이 자기 총 (부착물·색·편성·천리안 조준경까지) 으로 싸움, 릴리스에는 가장 새 버전의 설치 파일과 앱만, 최종 시험 다섯"
   how: "Store.BAG 에 owned·loadout·custom·toys 를 넣고 GUESTS 에서 뺌. 조준경은 Law.scope_gun·has_part 가 Store.own() 을 봄. 보물상자의 총은 방장의 것이고 팀원은 Game.bonus_guns 로 그 스테이지 동안만. 친구의 총의 모습은 Custom.told·heard (편지 PURSE, Coop.PROTO 3) 와 GunModels.twin (총마다 제 재질, 내 손 없이); 장난감과 레이저 라이플은 새로 지음. 방에서는 저장 코드가 자기 게임의 것이고 불러오기·초기화를 막음 (CoopUi.shuts)"
