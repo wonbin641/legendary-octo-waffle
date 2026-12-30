@@ -31,6 +31,11 @@ def stood(v, G, pos):
         if n0 @ np.cross(u0, K0 - T) < 0: n0 = -n0
         G[t] = frame(K1 - T, n) @ frame(K0 - T, n0).T @ G[t]; G[k] = frame(A1 - K1, n) @ frame(A0 - K0, n0).T @ G[k]; tw = G[a].T @ G[a + 1]; G[a] = R[a]; G[a + 1] = R[a] @ tw; say.append((round(float(np.linalg.norm(A1 - at[a])) * 1e3), round(float(np.linalg.norm(A1 - A0)) * 1e3)))
     print(v, 'her ankles: mm from where the shoes want them, moved', say)
+def leaned(v, G, pos, L, at):
+    """her neck leant to the side until her head stands where the picture has it (its turn stays): the shoulders and the head of a picture were found one by one"""
+    n3, n4, h = (B.JI[k] for k in ('neck', 'neck2', 'head')); want = at[0] / at[2] * pos[h][2] - pos[h][0]; H = G[n4] @ Ro.from_quat(L[h]).as_matrix(); lo, up = Q[n4] - Q[n3], Q[h] - Q[n4]; u = pos[h] - pos[n3]; ax = np.cross(u, [1., 0, 0]); ax /= np.linalg.norm(ax); put = lambda t: pos[n3] + Ro.from_rotvec(ax * t * .8).as_matrix() @ G[n3] @ lo + Ro.from_rotvec(ax * t).as_matrix() @ G[n4] @ up; t = 0.
+    for _ in range(12): e = want - (put(t)[0] - pos[h][0]); t = float(np.clip(t + e / ((put(t + .01)[0] - put(t)[0]) / .01), -.24, .24))
+    G3, G4 = Ro.from_rotvec(ax * t * .8).as_matrix() @ G[n3], Ro.from_rotvec(ax * t).as_matrix() @ G[n4]; q = lambda M: [round(float(x), 6) for x in Ro.from_matrix(M).as_quat()]; L[n3], L[n4], L[h] = q(G[B.PAR[n3]].T @ G3), q(G3.T @ G4), q(G4.T @ H); d = put(t) - pos[h]; print(v, 'her neck leant %+.1f degrees: her head comes %+.1f mm to the side (wanted %+.1f), %+.1f up' % (np.degrees(t), d[0] * 1e3, want * 1e3, d[1] * 1e3)); return d
 for v in 'gahfdecb':
     try: G, S, f = PO.bones(v, Q, HP if v in 'gafde' else None)
     except Exception as e: print(v, 'no pose:', repr(e)[:90]); continue
@@ -38,6 +43,7 @@ for v in 'gahfdecb':
     for b in range(1, 54): a = B.PAR[b]; pos[b] = pos[a] + G[a] @ (Q[b] - Q[a])
     G = [np.array(g) for g in G]; turns = lambda: [[round(float(x), 6) for x in Ro.from_matrix(G[b] if B.PAR[b] < 0 else G[B.PAR[b]].T @ G[b]).as_quat()] for b in range(54)]; was = turns(); stood(v, G, pos); L = turns()
     Hh, Sh = (G[h], S[h]) if v not in HD else HD[v]; L[h] = [round(float(x), 6) for x in Ro.from_matrix(G[B.PAR[h]].T @ Hh).as_quat()]; off = (Hh @ Q[h] + Sh - pos[h]) * K   # (the pictures do not agree with one body everywhere: how far the head they show is from where the neck puts it)
+    off = off - leaned(v, G, pos, L, Hh @ Q[h] + Sh) * K
     for b, ax, dg in FIX.get(v, ()): i = B.JI[b]; L[i] = [round(float(x), 6) for x in (Ro.from_rotvec(np.radians(dg) * np.array(ax, float)) * Ro.from_quat(L[i])).as_quat()]
     for b, q in HF.get(v, {}).items(): L[int(b)] = q
     root = (G[0] @ Q[0] + S[0]) * K; o[v] = dict(f=float(f), root=root.round(4).tolist(), L=L, head=off.round(4).tolist(), tail=TAIL.get(v, (0, 0))); raw[v] = dict(o[v], L=[was[b] if b in (26, 27, 28, 29, 50, 51, 52, 53) else L[b] for b in range(54)]); print(v, round(float(f), 1), root.round(2), 'det', round(float(np.linalg.det(G[0])), 4))

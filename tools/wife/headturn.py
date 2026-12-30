@@ -1,13 +1,13 @@
 """How her head is turned in those frames of a film that show no face: from the side and from behind the finder finds none, and what was guessed there came up to thirty degrees late.
    Her head as the game has it (skin, and every lock of her hair) is laid on the film's own skin, hair and wall and turned till the two agree best; then once more, each frame held a little to its neighbours.
-   headturn.py v1 v3 (after takes.py, with her takes in the game: it asks the game how she stands) -> w/headturn_<film>.npz: i, R (as hp_<film>.npz has them), on (how much each counts), off (what still disagrees, before and after); takes.py turns her head so"""
+   headturn.py v1 v3 (after takes.py, with her takes in the game: it asks the game how she stands) -> w/headturn_<film>.npz: i, R (as hp_<film>.npz has them), on (how much each counts), mid (where the middle of her face stands, dots of the film), off (what still disagrees, before and after); takes.py turns her head so and leans her neck to it"""
 import sys, os, json, struct, time, numpy as np, cv2, posed as PD, ras, skinny
 from multiprocessing import Pool
 from scipy.ndimage import median_filter, gaussian_filter1d
 from scipy.optimize import minimize
 from scipy.spatial.transform import Rotation as Ro
 from place import *
-cv2.setNumThreads(1); K = 25.5; PIV = np.array([0, 1.1, .3]); BIG = 1.05; S = {}   # (the middle of her head, from its joint; her head is a little smaller than the films')
+cv2.setNumThreads(1); K = 25.5; PIV = np.array([0, 1.1, .3]); BIG = 1.05; MID = np.array([0, -.482, 2.192]); S = {}   # (the middle of her head, from its joint; her head is a little smaller than the films'; halfway from between her eyes to the point of her chin)
 def ready(v):
     """what does not change from frame to frame: the film's lens, her head, her hair (every lock two bands: its breadth and its depth), what else of her stands before the wall"""
     c = json.load(open(W + 'cams.json'))[v]; p = c['pitch']; M = PD.Model(1, (0, 1, 4)); own = (np.where(M.b == 5, M.w, 0).sum(1)[M.F] > .5).all(1); b = open(W + 'wife_locks.bin', 'rb').read(); n, w = struct.unpack('<2I', b[4:12]); A = np.frombuffer(b[20:20 + n * w * 16], np.float32).reshape(n, w, 4); A = A[np.round(A[:, 32, 1]) != 4]; q, N, wd = A[:, :16, :3].astype(float), A[:, 16:32, :3].astype(float), A[:, 16:32, 3:].astype(float); dp = np.clip(A[:, 32, 0], .1, 1)[:, None, None] * wd
@@ -32,7 +32,7 @@ def first(a):
 def again(a):
     s = frame(*a[:2]); w = np.array([4e-5, 8e-5, 8e-5, 4e-5, 4e-5]); r = fall(lambda x: off(x, s) + (w * (x - a[2]) ** 2).sum(), a[2], (4, 4, 4, 3, 3), 90); return np.r_[r.x, off(r.x, s)]
 def find(v):
-    t = time.time(); ready(v); h = np.load(W + 'hp_%s.npz' % v); ok = h['ok'] & (np.nan_to_num(h['err'], nan=99.) < 4.); no = np.flatnonzero(~ok); runs = [np.arange(max(r[0] - 3, 0), min(r[-1] + 4, len(ok))) for r in np.split(no, np.flatnonzero(np.diff(no) > 3) + 1)]; I = np.concatenate(runs); D = PD.dump(','.join('%s:%d' % (v, i) for i in I), out=W + 'headturn_dump.json'); D = [D['%s:%d' % (v, i)] for i in I]
+    t = time.time(); ready(v); h = np.load(W + 'hp_%s.npz' % v); ok = h['ok'] & (np.nan_to_num(h['err'], nan=99.) < 4.); no = np.flatnonzero(~ok); EDGE = 5; runs = [np.arange(max(r[0] - EDGE, 0), min(r[-1] + EDGE + 1, len(ok))) for r in np.split(no, np.flatnonzero(np.diff(no) > 3) + 1)]; I = np.concatenate(runs); D = PD.dump(','.join('%s:%d' % (v, i) for i in I), out=W + 'headturn_dump_%s.json' % v); D = [D['%s:%d' % (v, i)] for i in I]
     with Pool(int(os.environ.get('HANDS', 3))) as p:
         o = np.array(p.map(first, list(zip(I, D)), 1)); X = o[:, :5].copy()
         for k in range(2):
@@ -41,8 +41,8 @@ def find(v):
             q = np.array(p.map(again, [(i, d, x) for i, d, x in zip(I, D, Q)], 1)); X = q[:, :5]
     n = 0
     for r in runs: e = slice(n, n + len(r)); n += len(r); X[e] = gaussian_filter1d(X[e], .8, axis=0, mode='nearest')
-    C = S['C']; R = np.stack([Ro.from_euler('YXZ', x[:3], degrees=True).as_matrix() @ C.T @ d['G'][5] for x, d in zip(X, D)]); on = np.array([min(1., (min(abs(i - j) for j in np.flatnonzero(ok) if ok[j]) if not ok[i] else 0) / 1. + max(0., 1 - min(abs(i - j) for j in no) / 3.) * (1 if ok[i] else 0)) for i in I]); np.savez(W + 'headturn_%s.npz' % v, i=I, R=R, on=on, off=np.c_[o[:, 5], q[:, 5]], x=X)
-    print(v, 'without a face', ' '.join('%d-%d' % (r[0] + 3, r[-1] - 3) for r in runs), '; turned by up to %.0f, nodded %.0f, tilted %.0f degrees; what disagrees %.2f before, %.2f after; %.0f s' % (*np.abs(X[:, :3]).max(0), o[:, 5].mean(), q[:, 5].mean(), time.time() - t))
+    C = S['C']; R = np.stack([Ro.from_euler('YXZ', x[:3], degrees=True).as_matrix() @ C.T @ d['G'][5] for x, d in zip(X, D)]); on = np.array([min(1., (min(abs(i - j) for j in np.flatnonzero(ok) if ok[j]) if not ok[i] else 0) / 1. + max(0., 1 - min(abs(i - j) for j in no) / 3.) * (1 if ok[i] else 0)) for i in I]); mid = np.array([view((d['P'][5] + d['G'][5] @ PIV + (C @ r) @ (MID - PIV) * BIG)[None] - S['at'][i])[0, :2] + x[3:] for i, d, r, x in zip(I, D, R, X)]); np.savez(W + 'headturn_%s.npz' % v, i=I, R=R, on=on, mid=mid, off=np.c_[o[:, 5], q[:, 5]], x=X)
+    print(v, 'without a face', ' '.join('%d-%d' % (r[0] + EDGE, r[-1] - EDGE) for r in runs), '; turned by up to %.0f, nodded %.0f, tilted %.0f degrees; what disagrees %.2f before, %.2f after; %.0f s' % (*np.abs(X[:, :3]).max(0), o[:, 5].mean(), q[:, 5].mean(), time.time() - t))
     for i, x, a in zip(I, X, np.c_[o[:, 5], q[:, 5], on]): print('  %d: %+.0f %+.0f %+.0f, dots %+.0f %+.0f; %.3f to %.3f; counts %.2f' % (i, *x, *a))
 if __name__ == '__main__':
     for v in sys.argv[1:] or ('v1', 'v3'): find(v)
