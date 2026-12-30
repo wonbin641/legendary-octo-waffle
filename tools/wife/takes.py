@@ -156,7 +156,7 @@ def runs(on, least=5):
             i = j + 1
         else: i += 1
     return o
-SOLE = {'h': (M.HEEL, .010), 'b': (M.BALL, .020)}   # (her heel and the ball of her foot are round: they roll on the ground about a place so far above it (WifeBones.HEEL, BALL))
+SOLE = {'h': (M.HEEL, .010), 'b': (RR[M.TOE[0]] * [1, 0, 1], float(RR[M.TOE[0]][1]))}   # (her heel is round and rolls on the ground about a place so far above it; her heel up, her toes lie on the ground and she bends over where they begin (WifeBones.HEEL, BALL))
 def sole(k, s, R):
     """from her ankle to the lowest place of her heel or the ball of her foot, her foot turned so"""
     r, up = SOLE[k]; return np.einsum('fab,b->fa', R, M.mir(r + np.array([0, up, 0]), s) - RR[FT[s]]) - np.array([0, up, 0])
@@ -196,7 +196,7 @@ def feet(G, P, say=''):
             W_[k] = w_; Lk[k] = L_ / wl[:, None]
         flat = np.minimum(W_['h'], W_['b'])
         # flat on the ground: turned as the two places say; else as the film has it
-        yaw = np.unwrap(np.arctan2(R_[s][:, 0, 2], R_[s][:, 2, 2])); dv = Lk['b'] - Lk['h']; r0 = M.mir(M.BALL - M.HEEL, s); y0 = np.arctan2(r0[0], r0[2]); yl = np.arctan2(dv[:, 0], dv[:, 2]) - y0; yl = yaw + (yl - yaw + np.pi) % (2 * np.pi) - np.pi; tilt = Ro.from_matrix(np.einsum('fba,fbc->fac', Ro.from_rotvec(np.c_[0 * yaw, yaw, 0 * yaw]).as_matrix(), R_[s])).as_rotvec(); yn = yaw + (yl - yaw) * flat; tilt = tilt * (1 - flat)[:, None]; tilt[:, 2] *= 1 - .7 * W_['b']; R2 = Ro.from_rotvec(np.c_[0 * yn, yn, 0 * yn]).as_matrix() @ Ro.from_rotvec(tilt).as_matrix()
+        yaw = np.unwrap(np.arctan2(R_[s][:, 0, 2], R_[s][:, 2, 2])); dv = Lk['b'] - Lk['h']; r0 = M.mir(SOLE['b'][0] - SOLE['h'][0], s); y0 = np.arctan2(r0[0], r0[2]); yl = np.arctan2(dv[:, 0], dv[:, 2]) - y0; yl = yaw + (yl - yaw + np.pi) % (2 * np.pi) - np.pi; tilt = Ro.from_matrix(np.einsum('fba,fbc->fac', Ro.from_rotvec(np.c_[0 * yaw, yaw, 0 * yaw]).as_matrix(), R_[s])).as_rotvec(); yn = yaw + (yl - yaw) * flat; tilt = tilt * (1 - flat)[:, None]; tilt[:, 2] *= 1 - .7 * W_['b']; R2 = Ro.from_rotvec(np.c_[0 * yn, yn, 0 * yn]).as_matrix() @ Ro.from_rotvec(tilt).as_matrix()
         off = {k: sole(k, s, R2) for k in 'hb'}; now = {k: A[s] + off[k] for k in 'hb'}; wb, wh = W_['b'], W_['h'] * (1 - W_['b']); tot = np.maximum(wb + wh, 1e-9); d = (wb[:, None] * (Lk['b'] - now['b']) + wh[:, None] * (Lk['h'] - now['h'])) / tot[:, None] * np.minimum(wb + wh, 1)[:, None]; A2 = A[s] + d
         go = np.minimum(*[np.linalg.norm(np.gradient(gf(A2 + off[k], .8, axis=0), axis=0)[:, [0, 2]], axis=1) * 24 for k in 'hb']); up = .011 * SM(.06, .50, go)
         for _ in range(4): lowest = np.minimum((A2 + off['h'])[:, 1], (A2 + off['b'])[:, 1]); A2[:, 1] += gf(np.maximum(up - lowest, 0), .8)   # (a foot that goes from one place to another clears the ground: the finder's are a finger's breadth out, and it brushed along it)
@@ -238,21 +238,25 @@ def swayed(m, n):
     for _ in range(5):
         J = np.stack([(see(at(neck + np.eye(2)[j] * .02)[0])[0][:, 0] - a[:, 0]) / .02 for j in (0, 1)], 1); neck = np.clip(neck - J * ((a - q)[:, 0] / ((J ** 2).sum(1) + 100.))[:, None], -.42, .42); a, z = see(at(neck)[0])
     m['p']['neck'] = neck.astype(np.float32); up = np.clip((a - q)[:, 1] * z / fo / c, -.030, .030); print(n, 'her head off the film, dots (half, nine tenths, most) %s, by leaning her neck %s; leant most %.0f degrees forward or back, %.0f to a side (before %.0f, %.0f); all of her higher by mm (least, middle, most) %s' % (np.percentile(np.hypot(*was.T), [50, 90, 100]).round(1).tolist(), np.percentile(np.abs((a - q)[:, 0]), [50, 90, 100]).round(1).tolist(), *np.degrees(np.abs(neck).max(0)), *np.degrees(np.abs(first).max(0)), np.round(np.percentile(up, [0, 50, 100]) * 1e3).tolist()), *([say] if say else [])); return up
-LIFT = .012   # (so far a heel comes up where a leg does not reach the ground, before her hips go lower)
-def heeled(A, R_, st, hip):
+def standing(G, P, n, m):
+    """where her feet stand: by the table read off the film (steps.py), if her legs were laid by it"""
+    if 'O' not in m: return feet(G, P, n)
+    import steps; A, R_, st = steps.stand(G, P, n, m['O']); return A, R_, m['O'], st
+LIFT = .012, .003   # (so far a heel comes up where a leg does not reach the ground, before her hips go lower; the second where it was read off the film that it stands)
+def heeled(A, R_, st, hip, lift=LIFT[0]):
     """where a leg is too short for how high her hips stand, she comes up on the ball of her foot a little, as anybody does (A, R_: the ankles' places and turns, changed here); returns how much too short the legs still are"""
     from scipy.ndimage import maximum_filter1d; F = len(hip[0]); low = np.zeros(F); o = []
     for s in (0, 1):
         L = (np.linalg.norm(RR[M.SH[s]] - RR[M.TH[s]]) + np.linalg.norm(RR[FT[s]] - RR[M.SH[s]])) * .9975; short = lambda a: (lambda d: np.maximum(-d[:, 1] - np.sqrt(np.maximum(L ** 2 - d[:, 0] ** 2 - d[:, 2] ** 2, 1e-6)), 0))(a - hip[s]); on = np.zeros(F)
         for k, a, b, _ in st[s]: on[a:b + 1] = np.maximum(on[a:b + 1], k == 'b')
-        u = gf(maximum_filter1d(np.minimum(short(A[s]) * 1.1, LIFT), 5), 1.5) * gf(on, 1.3); r = np.einsum('fab,b->fa', R_[s], RR[FT[s]] - M.mir(M.BALL + [0, SOLE['b'][1], 0], s)); ax = R_[s][:, :, 0]; t = np.zeros(F); turn = lambda t: Ro.from_rotvec(ax * t[:, None]).as_matrix()
+        u = gf(maximum_filter1d(np.minimum(short(A[s]) * 1.1, lift), 5), 1.5) * gf(on, 1.3); r = np.einsum('fab,b->fa', R_[s], RR[FT[s]] - M.mir(SOLE['b'][0] + [0, SOLE['b'][1], 0], s)); ax = R_[s][:, :, 0]; t = np.zeros(F); turn = lambda t: Ro.from_rotvec(ax * t[:, None]).as_matrix()
         for _ in range(4): e = u - (np.einsum('fab,fb->fa', turn(t), r) - r)[:, 1]; g = ((np.einsum('fab,fb->fa', turn(t + .01), r) - np.einsum('fab,fb->fa', turn(t), r))[:, 1]) / .01; t = np.clip(t + e / np.where(np.abs(g) < .02, .02 * np.sign(g + 1e-9), g), -.3, .3)
         A[s] = A[s] + np.einsum('fab,fb->fa', turn(t), r) - r; R_[s] = turn(t) @ R_[s]; low = np.maximum(low, short(A[s])); o.append('%.1f mm (%.1f degrees) in %d frames' % (u.max() * 1e3, np.degrees(np.abs(t)).max(), (u > .001).sum()))
     return low, o
 def make(n, least=None):
     m = pickle.load(open(W + 'mo_%s.pkl' % n, 'rb')); f = m['f']; F = len(f)
     for k, s_ in (('yaw', 1.0), ('pos', .7), ('hip', .9), ('back', .9), ('rib', .9), ('neck', .9), ('head', 1.0), ('clav', 1.0), ('ua', .7), ('el', .7), ('hand', 1.0), ('th', .7), ('kn', .7), ('ft', .8)):
-        if k in m['p']: m['p'][k] = gf(m['p'][k], s_, axis=0, mode='nearest').astype(np.float32)
+        if k in m['p'] and not ('O' in m and k in ('th', 'kn', 'ft')): m['p'][k] = gf(m['p'][k], s_, axis=0, mode='nearest').astype(np.float32)
     with torch.no_grad(): G, P, _ = M.chain({k: T_(v) for k, v in m['p'].items()}); m['G'] = {b: v.numpy() for b, v in G.items()}; m['P'] = {b: v.numpy() for b, v in P.items()}; headed(m, n); up = swayed(m, n)
     ang, spr, hr, _ = FF.fit(m, n); calm = np.stack([-FF.fan(s) * [.10, .62, 0, .62, .62] for s in (0, 1)]); spr = (calm[None] + (spr - calm[None]) * .40).astype(np.float32);   # (the finder opens every hand wider than the film does)
     m['p']['hand'] = np.stack([Ro.from_matrix(FF.turned(Ro.from_rotvec(m['p']['hand'][:, s]).as_matrix(), hr[:, s])).as_rotvec() for s in (0, 1)], 1).astype(np.float32)
@@ -260,9 +264,9 @@ def make(n, least=None):
     p, hold = clear(m, (ang, spr), say=n); first = (ang, spr); fing, spr = settle(p, first, hold, n)
     if n in LAID: pickle.dump((m, p, (fing, spr), first), open(W + 'lay_%s.pkl' % n, 'wb')); p, (fing, spr) = lay(m, p, (fing, spr), first, n)
     with torch.no_grad(): G, P, L = M.chain({k: T_(v) for k, v in p.items()})
-    G = {b: v.numpy() for b, v in G.items()}; P = {b: v.numpy() for b, v in P.items()}; L = {b: v.numpy() for b, v in L.items()}; A, R_, O, st = feet(G, P, n); looks, gaze, seen = face(f); O_ = O + np.c_[0 * up, up, 0 * up]; root = P[0] + O_
+    G = {b: v.numpy() for b, v in G.items()}; P = {b: v.numpy() for b, v in P.items()}; L = {b: v.numpy() for b, v in L.items()}; A, R_, O, st = standing(G, P, n, m); looks, gaze, seen = face(f); O_ = O + np.c_[0 * up, up, 0 * up]; root = P[0] + O_
     # her hips no higher than her legs reach
-    low, hl = heeled(A, R_, st, {s: P[M.TH[s]] + O_ for s in (0, 1)}); from scipy.ndimage import maximum_filter1d; lo_ = gf(maximum_filter1d(low, 5), 1.5); root = root - np.c_[0 * lo_, lo_, 0 * lo_]; print(n, 'heels lifted for the legs, left', hl[0], 'right', hl[1]); print(n, 'hips lowered for the legs mm (median, most)', np.round(np.percentile(lo_ * 1e3, [50, 100]), 1).tolist()); lo = np.min([(A[s] + sole(k, s, R_[s]))[:, 1] for s in (0, 1) for k in 'hb'], 0) * 1e3; print(n, 'the lower of her soles over the ground: mm (least, most)', np.round([lo.min(), lo.max()], 1).tolist(), 'at', int(lo.argmax()))
+    low, hl = heeled(A, R_, st, {s: P[M.TH[s]] + O_ for s in (0, 1)}, LIFT['O' in m]); from scipy.ndimage import maximum_filter1d; lo_ = gf(maximum_filter1d(low, 5), 1.5); root = root - np.c_[0 * lo_, lo_, 0 * lo_]; print(n, 'heels lifted for the legs, left', hl[0], 'right', hl[1]); print(n, 'hips lowered for the legs mm (median, most)', np.round(np.percentile(lo_ * 1e3, [50, 100]), 1).tolist()); lo = np.min([(A[s] + sole(k, s, R_[s]))[:, 1] for s in (0, 1) for k in 'hb'], 0) * 1e3; print(n, 'the lower of her soles over the ground: mm (least, most)', np.round([lo.min(), lo.max()], 1).tolist(), 'at', int(lo.argmax()))
     knee = {}
     for s in (0, 1):   # (which way a knee points: as GiantPose.Body has it for a leg at rest, turned with her thigh)
         a_, m_, w_ = (RR[k[s]] for k in (M.TH, M.SH, FT)); u = M.u_(w_ - a_); po = M.u_(m_ - (a_ + u * ((m_ - a_) @ u))); po = M.u_(po + [0, 0, .6]); knee[s] = np.einsum('fab,b->fa', G[M.TH[s]], po)

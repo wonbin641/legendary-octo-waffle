@@ -21,8 +21,8 @@ const HAND_L := [Vector3(0.43075, -0.57982, 0.69156), Vector3(-0.76642, -0.63964
 const CURL_L := [Vector3(0.73028, 0.04900, 0.68139), Vector3(0.54616, -0.60063, -0.58392), Vector3(0.43297, -0.44668, -0.78295), Vector3(0.33133, -0.31509, -0.88935), Vector3(0.23820, -0.19784, -0.95085)]
 const HAND_R := [Vector3(-0.43075, -0.57982, 0.69156), Vector3(0.76642, -0.63964, -0.05891)]
 const CURL_R := [Vector3(0.73028, -0.04900, -0.68139), Vector3(0.54616, 0.60063, 0.58392), Vector3(0.43297, 0.44668, 0.78295), Vector3(0.33133, 0.31509, 0.88935), Vector3(0.23820, 0.19784, 0.95085)]
-## a left foot in its shoe: the ball it rolls over, the back edge of the heel; hip to ankle with a leg nearly straight
-const BALL := Vector3(4.04175, 0.51000, 3.51900)
+## a left foot in its shoe: where its toes bend, over the ball that stays on the ground with its heel up; the back edge of the heel; hip to ankle with a leg nearly straight
+const BALL := Vector3(4.42730, 1.25810, 3.81580)
 const HEEL := Vector3(4.36050, 0.25500, -0.12750)
 const REACH := 18.995
 ## a left hand hanging at ease, as the owner's pictures have it (handfit.py): the fingers' fifteen bends, then how far each leans over

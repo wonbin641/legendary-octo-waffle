@@ -1,5 +1,5 @@
 #!/bin/bash
-# the giant's wife, step by step: ./build.sh see|fit|head|suit|flesh|films|pack|ear|hands|grips|laugh|guide (README.md says what each needs; everything it makes lies outside the repository but the last two steps' files)
+# the giant's wife, step by step: ./build.sh see|fit|head|suit|flesh|films|pack|steps|ear|hands|grips|laugh|guide (README.md says what each needs; everything it makes lies outside the repository but the last two steps' files)
 set -e; cd "$(dirname "$0")"; HERE=$PWD; ROOT=$(cd ../.. && pwd); export WIFE_WORK=${WIFE_WORK:-$ROOT/build/wife}; GODOT=${GODOT:-godot}; GAME=${WIFE_GAME:-$ROOT/godot}
 PY=${PY:-$ROOT/build/wife/venv/bin/python}; FIND=${FIND:-$ROOT/build/wife/finders/bin/python}; W=$WIFE_WORK/w; mkdir -p "$W" "$WIFE_WORK/out"
 case "$1" in
@@ -16,6 +16,12 @@ films) $FIND mpvid.py v1; $FIND mpvid.py v3; $PY smiles.py; $PY calib.py; $PY he
        (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null); [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_takes.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_takes.res" ;;
 pack)  $PY pack.py; $PY pics.py "$W/pics"; cp "$W"/pics/*.webp "$ROOT/godot/art/wife/"; for p in "$W"/pics/*.webp; do $PY "$ROOT/tools/half_pictures.py" "$ROOT/godot/art/wife/$(basename "$p")"; done; cp "$W/wifebones.gd" "$ROOT/godot/scripts/giant/wife_bones.gd"; (cd "$GAME" && $GODOT --headless --path . -s "$HERE/pack.gd" -- "$W" < /dev/null)
        for n in 0 1 2 s shifts shifts_s locks locks_s; do [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_$n.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_$n.res"; done ;;
+steps) # (after films and pack: her feet by the table read off the films. The takes drawn through the films' lens, read with the same eyes, then both legs laid anew and her hair swung over them)
+       $PY steps.py drawn v3 v1
+       for v in v3 v1; do xvfb-run -a -s "-screen 0 720x1280x24" $GODOT --rendering-driver vulkan --resolution 720x1280 --path "$GAME" res://tests/wife_show.tscn -- "--out=$WIFE_WORK/out/f_B$v" --take=$v "--cams=$W/cams.json" --quick --lod=1 < /dev/null; done
+       $FIND still.py v3 v1; $FIND still.py game v3 v1; $PY soles.py v3 v1; $PY steps.py habit v3 v1; $PY takes.py v1 v3; $PY takes.py pack
+       (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null); $PY swing.py v1 v3; $PY takes.py pack
+       (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null); [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_takes.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_takes.res" ;;
 ear)   # (after pack: her head drawn from the side, what the hollows of her ears lack put into her face's picture, and once more for a part of it; the same for her lips, drawn from the front; then pack again)
        $PY posejson.py; for t in ear lip; do mv -f "$W/${t}_tone.npz" "$W/${t}_tone_old.npz" 2>/dev/null || true; done; face() { $PY paint.py; $PY pics.py "$W/pics"; cp "$W/pics/wife_face.webp" "$W/pics/wife_face_aux.webp" "$GAME/art/wife/"; (cd "$GAME" && $GODOT --headless --path . --import < /dev/null); }; side() { xvfb-run -a -s "-screen 0 1200x1240x24" $GODOT --rendering-driver vulkan --resolution 1200x1240 --path "$GAME" res://tests/wife_show.tscn -- "--out=$WIFE_WORK/out/s_ear" "--poses=$W/poses.json" --shots=f --head=1 --box=610,120,910,430 < /dev/null; }
        face; side; $PY earpaint.py "$WIFE_WORK/out/s_ear_00.png" 610,120,4; face; side; $PY earpaint.py "$WIFE_WORK/out/s_ear_00.png" 610,120,4 --on=.45
@@ -32,5 +38,5 @@ laugh) for r in 1 2 3 4; do   # (after pack: her face drawn through the films' l
        HEADS="$WIFE_WORK/out/f_B%s_%04d.jpg" $PY brows.py v1 v3; $PY takes.py v1 v3; $PY takes.py pack; (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null)
        [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_takes.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_takes.res" ;;
 guide) xvfb-run -a -s "-screen 0 1024x1024x24" $GODOT --rendering-driver vulkan --resolution 1024x1024 --path "$GAME" res://tests/wife_face.tscn -- "out=$WIFE_WORK/out/face" < /dev/null; $PY guideface.py "$WIFE_WORK/out/face" ;;
-*)     echo "see|fit|head|suit|flesh|films|pack|ear|hands|grips|laugh|guide (README.md)"; exit 1 ;;
+*)     echo "see|fit|head|suit|flesh|films|pack|steps|ear|hands|grips|laugh|guide (README.md)"; exit 1 ;;
 esac

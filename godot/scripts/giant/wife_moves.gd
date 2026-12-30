@@ -32,6 +32,9 @@ static func _v(r: PackedFloat32Array, i: int) -> Vector3: return Vector3(r[i], r
 ## where a take stands at a time (between its feet, on the ground) and which way she faces then
 static func stance(nm: String, at: float) -> Transform3D:
 	var r := row(nm, at); var m := (_v(r, 59) + _v(r, 62)) * 0.5; var f := _q(r, 3) * Vector3.BACK; return Transform3D(Basis(Vector3.UP, atan2(f.x, f.z)), Vector3(m.x, 0, m.z))
+## how far the toes of a foot in a take bend up, its heel up by `pitch`, the place they bend at so high: straight as long as it is in the air, on the ground as much as the ground asks for
+const TIP := Vector2(1.501, 1.156)                       # (the front end of a shoe's sole from there: how far on, how much lower)
+static func bent(high: float, pitch: float) -> float: return maxf(pitch - maxf(asin(clampf(high / TIP.length(), 0.01, 0.999)) - atan2(TIP.y, TIP.x), 0.0), 0.0)
 func _play(p: GiantPose, at: float) -> void:
 	var c: Dictionary = clip.take; var nm: String = c.of; var from: float = c.get("from", 0.0); var r := row(nm, from + at * float(c.get("speed", 1.0)))
 	if not c.has("_x"): c._x = Transform3D(Basis(Vector3.UP, c.get("yaw", 0.0)), c.get("at", Vector3.ZERO)) * stance(nm, c.get("zero", from)).affine_inverse() if not c.get("whole", false) else Transform3D()
@@ -42,7 +45,7 @@ func _play(p: GiantPose, at: float) -> void:
 	p.L[0] = q * p.L[0]
 	for s in 2:
 		var ft: int = GiantPose.LIMB[2 + s][2]; p.foot[s] = Transform3D(Basis(q * _q(r, 65 + s * 4)), X * _v(r, 59 + s * 3)); p.knee[s] = (q * _v(r, 73 + s * 3)).normalized()
-		var pitch := asin(clampf(-(p.foot[s].basis.z).y, -1.0, 1.0)); p.L[ft + 1] = Quaternion(Vector3.RIGHT, -maxf(pitch, 0.0) * smoothstep(3.2, 0.9, (p.foot[s] * (Vector3(who.ball.x * (1.0 if s == 0 else -1.0), who.ball.y, who.ball.z) - (who.rest[ft] as Vector3))).y))
+		var pitch := asin(clampf(-(p.foot[s].basis.z).y, -1.0, 1.0)); p.L[ft + 1] = Quaternion(Vector3.RIGHT, -bent((p.foot[s] * ((who.rest[ft + 1] as Vector3) - (who.rest[ft] as Vector3))).y, pitch))
 		var h: int = GiantPose.LIMB[s][2]; var ax := ((who.rest[h] as Vector3) - (who.rest[h - 2] as Vector3)).normalized(); p.L[h - 1] = Quaternion.IDENTITY.slerp(GiantPose.twist(p.L[h], ax), 0.55)   # (half of the hand's turn about itself is the forearm's)
 		for i in 5:
 			for j in 3: p.L[GiantPose.FINGER[s][i * 3 + j]] = Quaternion(who.curls[s][i], r[79 + s * 15 + i * 3 + j]) if j > 0 else Quaternion(who.hands[s][1], -r[127 + s * 5 + i]) * Quaternion(who.curls[s][i], r[79 + s * 15 + i * 3])
