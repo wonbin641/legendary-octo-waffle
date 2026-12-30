@@ -101,7 +101,7 @@ func _kong(e: Enemies.Foe, w: String, d: Vector2) -> void:
 	k.mode = w; k.t = 0.0; k.hit = false
 	match w:
 		"charge": k.cx = d.x; k.cz = d.y; e.yaw = e.to_yaw
-		"windup": Snd.play("roar_grunt", 1.0, e.pos)
+		"windup": Animals.kong_say(e, "bark")
 		"punch", "spunch": k.combo = 3
 		"stagger": k.rec = 0.45 if e.boss else 2.2
 		"recover": k.rec = K.recover

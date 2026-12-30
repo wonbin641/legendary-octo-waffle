@@ -9,7 +9,8 @@
 
 최종장의 것(1.110.0): python3 tools/half_pictures.py godot/art/vulcan/vulcan_{mask,label}.webp godot/art/an2/an2_{mask,camo,mark}.webp godot/art/saetbyol/{s4_mask,s9_mask,mark}.webp \
   godot/art/singung/{singung_mask,singung_label,gunner_mask,gunner_skin,helper_mask,helper_skin}.webp godot/art/troops/{airman_mask,airman_skin,para_mask,para_skin}.webp godot/art/airbase/sky.webp
-이 그림들은 큰 그림이 손실이면 손실로, 무손실이면 무손실로 두고, 넷째 칸(alpha)도 함께 줄입니다. 글씨와 표식(label, mark)의 넷째 칸은 '얼마나 덮는지'라
+스테이지 3의 고릴라((다음 버전); 털빛 coat도 손실): python3 tools/half_pictures.py godot/art/gorilla/gorilla_{coat,bump}.webp
+최종장의 그림들은 큰 그림이 손실이면 손실로, 무손실이면 무손실로 두고, 넷째 칸(alpha)도 함께 줄입니다. 글씨와 표식(label, mark)의 넷째 칸은 '얼마나 덮는지'라
 색을 그만큼씩 무겁게 쳐서 섞고(빈 곳의 색이 글씨 가장자리에 번지지 않게), 나머지의 넷째 칸은 그냥 숫자라 그대로 평균을 냅니다."""
 import os, re, sys
 import numpy as np
@@ -24,7 +25,7 @@ for path in sys.argv[1:]:
     if kind == 'nrm': h = np.dstack([steps(h[..., 0], 3, 128), steps(h[..., 1], 3, 128), steps(h[..., 2], 8, 255)])
     if kind == 'mat': h = np.dstack([steps(h[..., 0], 6, 0), steps(h[..., 1], 8, 255), h[..., 2]])
     im = Image.fromarray(np.clip(np.round(h), 0, 255).astype(np.uint8))
-    if kind in ('col', 'bump') or own and b'VP8L' not in open(path, 'rb').read(64): im.save(to, quality=93, method=6)
+    if kind in ('col', 'bump', 'coat') or own and b'VP8L' not in open(path, 'rb').read(64): im.save(to, quality=93, method=6)
     elif own: im.save(to, lossless=True, quality=100, method=6, exact=True)
     else: im.save(to, lossless=True, quality=100, method=6)
     t = open(path + '.import', encoding='utf-8').read(); name = os.path.basename(stem); own = to + '.import'
