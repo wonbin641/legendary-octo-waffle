@@ -42,7 +42,8 @@ func stand(s: String) -> void:
 		var q: Dictionary = P[s]; f = q.f; p.root = v3(q.root) + (v3(q.head) if opt.has("head") else Vector3.ZERO)   # (--head: moved so that her head lies on the picture's, which do not all agree with one body)
 		for b in (q.L as Array).size(): p.L[b] = turn(q.L[b])
 		for h in 2: p.grip(h, 0.24, -0.12); p.L[GiantBones.B_EYEL + h] = Quaternion(p.who.gaze[h], Vector3.BACK) * p.L[GiantBones.B_EYEL + h]   # (her hands hang at ease; she looks at the lens as she looks at anything)
-		cam.transform = Transform3D(); p.solve(false)
+		cam.transform = Transform3D(); p.solve(false); var up := (p.G[GiantBones.B_FTL].y + p.G[GiantBones.B_FTR].y).normalized()
+		if up.angle_to(Vector3.UP) > 0.05: var r := Quaternion(up, Vector3.UP); p.root = r * p.root; p.L[0] = r * p.L[0]; cam.transform = Transform3D(Basis(r)); p.solve(false)   # (the pictures from above and from below: the lens is tilted, by what her feet stand flat on, and not she and the studio with her: her hair hangs and the lamps stand as they do)
 		if q.has("tail"):   # (her tail of hair hangs in every picture elsewhere: pushed there by so much of its weight, to her left and forward; the rest of her hair as it was made)
 			rig.flung = Vector2(q.tail[0], q.tail[1]); rig.hang(); rig.sway(0.0)
 			for j in range(rig.chains[1], rig.nodes.size()): rig.turns[j] = Vector4(0, 0, 0, 1); rig.moves[j] = Vector4.ZERO
@@ -50,6 +51,7 @@ func stand(s: String) -> void:
 		p.root = p.who.rest[0]; p.solve(false); var e := s.split("/"); var a := deg_to_rad(float(e[0])); var b := deg_to_rad(float(e[1]) if e.size() > 1 else 2.3); var o := Vector3(0, float(e[2]) if e.size() > 2 else 20.0, 0); f *= float(e[3]) if e.size() > 3 else 1.0
 		cam.look_at_from_position(o + Vector3(sin(a) * cos(b), sin(b), cos(a) * cos(b)) * 77.0, o)
 	for k in rig.looks.size(): rig.looks[k] = 0.0
+	if P.has(s): for k: String in (P[s] as Dictionary).get("look", {}): rig.looks[WifeBones.FACE.find(k)] = float(P[s].look[k])   # (her eyes are cast down in the two from above)
 	if opt.has("look"): for t: String in str(opt.look).split(","): var kv := t.split(":"); rig.looks[WifeBones.FACE.find(kv[0])] = float(kv[1])
 	rig.show_lod(int(opt.get("lod", "0"))); rig.clock = 1.0; rig.upload(); var mid := Vector2(box[0] + box[2], box[1] + box[3]) * 0.5 - Vector2(750, 1000); cam.set_frustum((box[3] - box[1]) / f * cam.near, Vector2(mid.x, -mid.y) / f * cam.near, cam.near, cam.far)   # (the part of the picture asked for: a lens off its middle)
 

@@ -3,7 +3,9 @@ import json, os, sys, numpy as np, pose as PO, base as B
 from scipy.spatial.transform import Rotation as Ro
 from place import *
 K = 25.5; GR = .8712
-TAIL = dict(g=(.03, .06), a=(.10, -.04), h=(-.12, 0), f=(0, -.065))   # (her tail of hair hangs a little elsewhere in every picture: pushed there by so much of its weight, to her left and forward)
+TAIL = dict(g=(.03, .06), a=(.10, -.04), h=(-.12, 0), f=(0, -.065), c=(-.12, -.15))   # (her tail of hair hangs a little elsewhere in every picture: pushed there by so much of its weight, to her left and forward)
+RAISED = dict(c=11.)   # (seen from above her neck is bent so many degrees less than her body's fit has it, her head facing as before: only so does her head lie where that picture has it)
+LOOK = dict(c=dict(lids=1., blink=.45), d=dict(lids=.5))   # (her eyes are cast down in the two from above)
 Q = PO.joints(np.load(W + 'head2_c.npz')['V']); HP = np.load(W + 'head_pose.npz'); Qg = PO.joints(np.load(W + 'head4.npz')['V'].astype(float)); o = {}; raw = {}
 import locks as LK
 from scipy.optimize import least_squares as LS
@@ -46,5 +48,6 @@ for v in 'gahfdecb':
     off = off - leaned(v, G, pos, L, Hh @ Q[h] + Sh) * K
     for b, ax, dg in FIX.get(v, ()): i = B.JI[b]; L[i] = [round(float(x), 6) for x in (Ro.from_rotvec(np.radians(dg) * np.array(ax, float)) * Ro.from_quat(L[i])).as_quat()]
     for b, q in HF.get(v, {}).items(): L[int(b)] = q
-    root = (G[0] @ Q[0] + S[0]) * K; o[v] = dict(f=float(f), root=root.round(4).tolist(), L=L, head=off.round(4).tolist(), tail=TAIL.get(v, (0, 0))); raw[v] = dict(o[v], L=[was[b] if b in (26, 27, 28, 29, 50, 51, 52, 53) else L[b] for b in range(54)]); print(v, round(float(f), 1), root.round(2), 'det', round(float(np.linalg.det(G[0])), 4))
+    if v in RAISED: n3, n4, x, p = B.JI['neck'], B.JI['neck2'], Ro.from_rotvec([np.radians(RAISED[v]), 0, 0]), lambda M: [round(float(t), 6) for t in M.as_quat()]; q4 = Ro.from_quat(L[n4]); L[n3], L[h] = p(Ro.from_quat(L[n3]) * x.inv()), p(q4.inv() * x * q4 * Ro.from_quat(L[h]))
+    root = (G[0] @ Q[0] + S[0]) * K; o[v] = dict(f=float(f), root=root.round(4).tolist(), L=L, head=off.round(4).tolist(), tail=TAIL.get(v, (0, 0)), **({'look': LOOK[v]} if v in LOOK else {})); raw[v] = dict(o[v], L=[was[b] if b in (26, 27, 28, 29, 50, 51, 52, 53) else L[b] for b in range(54)]); print(v, round(float(f), 1), root.round(2), 'det', round(float(np.linalg.det(G[0])), 4))
 json.dump(o, open(W + 'poses.json', 'w')); json.dump(raw, open(W + 'poses_raw.json', 'w'))   # (the second: with her shoes as the legs alone have them, for feet.py)
