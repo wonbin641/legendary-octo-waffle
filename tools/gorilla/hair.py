@@ -71,8 +71,8 @@ class Coat:
     def look(o,P,jit=1.0):
         S,rng=o.S,o.r; N,D,L,ba,z=S.at(P); n=len(P); q=dict(N=N,L=L,z=z); arm=q['arm']=np.clip(z['up']+z['fore'],0,1); hd=z['head']; cr=q['cr']=hd*ss(P[:,1],1.44,1.57); belly=ss(-N[:,1],.35,.75)*(1-arm)*(1-hd); leg=np.clip(z['thigh']+z['shank'],0,1); fo=np.clip(z['fore'],0,1)
         hang=np.exp(-(P[:,0]/.085)**2)*ss(-N[:,1],.10,.55)*ss(P[:,2],.02,.14)*(1-ss(P[:,2],.50,.60))*(1-arm); Ln=np.maximum(L,.022)*np.clip(1+.13*o.wav(P,0,.05,.12)+.13*jit*rng.randn(n),.62,1.36)
-        lift=np.radians(15+9*ss(L,.018,.030)+10*arm+7*fo+11*hd+13*cr+7*z['neck']+13*belly+34*hang+6*leg+(4+4*arm)*o.wav(P,1,.05,.11)+(3.2+2*fo)*jit*rng.randn(n)); lift=np.clip(lift,np.radians(6),np.radians(70)); lift=np.where(L<.02,np.minimum(lift,np.arcsin(np.clip(L/Ln*.75,0,1))),lift)
-        yaw=np.radians((9+8*arm)*o.wav(P,2,.07,.16)+(5+3*arm)*jit*rng.randn(n)); Bn=np.cross(N,D); D=D*np.cos(yaw)[:,None]+Bn*np.sin(yaw)[:,None]; q.update(Ln=Ln,t0=nz(D*np.cos(lift)[:,None]+N*np.sin(lift)[:,None]),sag=(.18+.42*arm+.25*belly+.9*hang-.10*cr)*np.clip(1+.25*o.wav(P,3,.05,.12)+.15*jit*rng.randn(n),.4,1.6),turn=(.0+.55*arm+.2*z['neck'])*o.wav(P,4,.05,.12)); return q
+        lift=np.radians(15+9*ss(L,.018,.030)+10*arm+7*fo+11*hd+13*cr+7*z['neck']+11*belly+17*hang+6*leg+(4+4*arm)*o.wav(P,1,.05,.11)+(3.2+2*fo)*jit*rng.randn(n)); lift=np.clip(lift,np.radians(6),np.radians(70)); lift=np.where(L<.02,np.minimum(lift,np.arcsin(np.clip(L/Ln*.75,0,1))),lift)
+        yaw=np.radians((9+8*arm)*o.wav(P,2,.07,.16)+(5+3*arm)*jit*rng.randn(n)); Bn=np.cross(N,D); D=D*np.cos(yaw)[:,None]+Bn*np.sin(yaw)[:,None]; q.update(Ln=Ln,t0=nz(D*np.cos(lift)[:,None]+N*np.sin(lift)[:,None]),sag=(.18+.42*arm+.20*belly+.50*hang-.10*cr)*np.clip(1+.25*o.wav(P,3,.05,.12)+.15*jit*rng.randn(n),.4,1.6),turn=(.70*arm+.2*z['neck']+.25*belly)*o.wav(P,4,.05,.12)); return q
     def curve(o,P,q,m):
         """뿌리에서 끝까지의 점: 처음 결대로 일어섰다가 제 무게로 처진다. turn: 끝으로 가며 옆으로 휘는 정도"""
         N,Ln=q['N'],q['Ln']; seg=m-1; t=np.array([0,.36,.72,1.0] if m==4 else ([0,.62,1.0] if m==3 else [0,1.0])); X=[P-N*.0022]; g=np.array([0,-1.0,0]); Bn=np.cross(N,q['t0'])
