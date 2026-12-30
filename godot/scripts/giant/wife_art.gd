@@ -264,6 +264,7 @@ render_mode cull_disabled, fog_disabled, skip_vertex_transform;
 uniform sampler2D locks_tex : filter_nearest, repeat_disable;   // sixteen places and the joint each hangs from; sixteen ways out and half breadths; four numbers of its own, twice; four half depths; how long it is, how much askew the parting lies to it, whether its start is seen on her skin, so that its strands rise one by one (1), or all of it lies there (2), or it hangs free from there (3); then how much light gets to each of its places: at its left, its middle, its right, and widely about it (locks.py)
 uniform vec4 turn_[56]; uniform vec4 move_[56];   // how each joint is turned and moved from where it lies at rest
 uniform vec4 neck_[3];   // where her neck brings what lies on it, told from her head (three rows)
+uniform sampler3D over_tex : filter_linear, repeat_disable; uniform vec3 over_lo; uniform vec3 over_k; uniform vec3 over_n;   // how far each place about her head is from her skin (pack.py): where that box begins, how many of its places to a length, how many it has
 uniform float many = 48.0;       // how many strands the mesh has
 uniform float thick = 0.0026;    // half a strand's breadth
 uniform float least = 1.0;       // no thinner than so many dots of the screen
@@ -274,6 +275,7 @@ varying float high_; varying float soft_; varying vec3 way_; varying vec4 look_;
 vec4 row(int l, int x) { return texelFetch(locks_tex, ivec2(x, l), 0); }
 float rnd(int a, int b) { uint h = uint(a) * 1973u + uint(b) * 9277u + 26699u; h = (h << 13u) ^ h; h = h * (h * h * 15731u + 789221u) + 1376312589u; return float(h & 0xffffffu) / 16777215.0; }
 vec3 rot(vec4 q, vec3 p) { return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
+float over(vec3 p) { vec3 q = (p - over_lo) * over_k; return any(lessThan(q, vec3(0.0))) || any(greaterThan(q, over_n - 1.0)) ? 9.0 : textureLod(over_tex, (q + 0.5) / over_n, 0.0).r; }
 void vertex() {
 	int l = int(INSTANCE_CUSTOM.x + 0.5); int s = int(VERTEX.x + 0.5); float side = VERTEX.y; float t = VERTEX.z; vec4 a = row(l, 32); vec4 b = row(l, 33); vec4 g = row(l, 35); float q1 = rnd(l, s * 4 + 1); float q2 = rnd(l, s * 4 + 2); float q3 = rnd(l, s * 4 + 3); float q4 = rnd(l, s * 4 + 4);
 	float rad = sqrt(q1); float u = rad * cos(q2 * 6.28318); float v = rad * sin(q2 * 6.28318); if (broad > 0.0) { u = many > 1.5 ? (float(s) / (many - 1.0) * 2.0 - 1.0) * (1.0 - broad) : 0.0; v = 0.0; }
@@ -282,7 +284,8 @@ void vertex() {
 	vec3 p = p1.xyz + 0.5 * (k1 + (k2 + k3 * f) * f) * f; vec3 T = normalize(k1 + (2.0 * k2 + 3.0 * k3 * f) * f); vec4 n1 = row(l, 16 + i); vec4 n2 = row(l, 17 + i); vec3 n = normalize(mix(n1.xyz, n2.xyz, f)); float w = mix(n1.w, n2.w, f); vec4 hs = row(l, 34); float hx = x / 5.0; float h = hx < 1.0 ? mix(hs.x, hs.y, hx) : hx < 2.0 ? mix(hs.y, hs.z, hx - 1.0) : mix(hs.z, hs.w, hx - 2.0);
 	vec3 ac = normalize(cross(T, n)); float wv = b.y * 0.01275; float s1 = sin(t * 7.0 + q3 * 6.283) * wv * sin(3.14159 * min(t * 1.3, 1.0)); float s2 = sin(t * 5.0 + q4 * 6.283) * wv; if (broad > 0.0) { s1 = 0.0; s2 = 0.0; }
 	float pt = a.y > 0.5 && broad == 0.0 ? (a.y < 2.5 ? 1.0 - 0.97 * smoothstep(0.68, 1.0, t) : 1.0 - 0.94 * smoothstep(0.62, 1.0, t)) : 1.0; p += ac * (u * w + s1) * pt + n * (v * h + s2 * 0.5) * pt + T * (g.y * u * w * (1.0 - smoothstep(0.02, 0.12, t))); float root_ = a.y < 0.5 ? smoothstep(-0.08, 0.20, t) : a.y < 2.5 ? smoothstep(0.08, 0.90, t * g.x) : 1.0; bool long_ = a.y > 2.5 && a.y < 3.5; vec3 N = normalize(n * (0.75 + 0.35 * v) + ac * u * (a.y < 0.5 ? 0.50 : long_ ? 0.42 : 0.75));   // (its roots stand along the parting; near it, and where the combed-back hair rises from her skin, her hair is dark and smooth)
-	if (p1.w > -0.5) { float nd = clamp(mix(p1.w, p2.w, f), 0.0, 55.0); int j = int(nd); int j2 = min(j + 1, 55); float k = nd - float(j); p = mix(rot(turn_[j], p) + move_[j].xyz, rot(turn_[j2], p) + move_[j2].xyz, k); ac = rot(turn_[j], ac); T = normalize(mix(rot(turn_[j], T), rot(turn_[j2], T), k)); N = normalize(mix(rot(turn_[j], N), rot(turn_[j2], N), k)); }
+	if (p1.w > -0.5) { float nd = clamp(mix(p1.w, p2.w, f), 0.0, 55.0); int j = int(nd); int j2 = min(j + 1, 55); float k = nd - float(j); float free = a.y < 2.5 || a.y > 3.5 ? over(p) : 9.0; p = mix(rot(turn_[j], p) + move_[j].xyz, rot(turn_[j2], p) + move_[j2].xyz, k); ac = rot(turn_[j], ac); T = normalize(mix(rot(turn_[j], T), rot(turn_[j2], T), k)); N = normalize(mix(rot(turn_[j], N), rot(turn_[j2], N), k));
+		float in_ = free > 8.0 ? 0.0 : min(free, 0.075 + 0.030 * v) - over(p); if (in_ > 0.0) { const vec2 h_ = vec2(0.12, 0.0); vec3 up = normalize(vec3(over(p + h_.xyy) - over(p - h_.xyy), over(p + h_.yxy) - over(p - h_.yxy), over(p + h_.yyx) - over(p - h_.yyx)) + vec3(0.0, 0.0, 0.0001)); p += up * in_; float fl = smoothstep(0.0, 0.10, in_); T = normalize(T - up * dot(T, up) * fl); N = normalize(mix(N, up, 0.6 * fl)); ac = normalize(ac - up * dot(ac, up) * fl + vec3(0.00001, 0.0, 0.0)); } }   // (a lock that swings against her face slides over it: none of it nearer to her skin than three millimetres, or than it lies at rest)
 	else if (p1.w < -1.5) { vec4 h4 = vec4(p, 1.0); p = mix(p, vec3(dot(neck_[0], h4), dot(neck_[1], h4), dot(neck_[2], h4)), -2.0 - mix(p1.w, p2.w, f)); }   // (a fine hair on her neck stays on its skin as her head turns: else it lay half in it, in dashes)
 	else if (gust.w > 0.0 && a.y > 0.5) p += gust.xyz * gust.w * t * t * (0.6 + 0.5 * sin(clock_ * (11.0 + q3 * 5.0) + float(l)));
 	vec3 pv = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz; vec3 tv = normalize((MODELVIEW_MATRIX * vec4(T, 0.0)).xyz); float size = length(MODELVIEW_MATRIX[1].xyz); bool level = abs(PROJECTION_MATRIX[3][3]) > 0.5; vec3 to = level ? vec3(0.0, 0.0, 1.0) : normalize(-pv); vec3 cv = cross(tv, to); vec3 av = (MODELVIEW_MATRIX * vec4(ac, 0.0)).xyz; av = normalize(av - to * dot(av, to) + vec3(0.00001, 0.0, 0.0)); float cl = length(cv); vec3 side_v = normalize(mix(av, cv / max(cl, 0.0001) * (dot(cv, av) < 0.0 ? -1.0 : 1.0), smoothstep(0.03, 0.22, cl)));   // (a strand that runs along one's line of sight has no side of its own: there the lock's; and never does a ribbon cross itself)
@@ -348,7 +351,17 @@ static func make(parent: Node3D, tall := TALL_M) -> Rig:
 		var m := ShaderMaterial.new(); m.shader = shader("hair"); m.set_shader_parameter("locks_tex", lt); m.set_shader_parameter("many", float(q[0])); m.set_shader_parameter("thick", q[2]); m.set_shader_parameter("least", q[3]); m.set_shader_parameter("broad", 0.0 if i < 3 else 0.30); r.locks.push_back(m)
 		var mi := MultiMeshInstance3D.new(); mi.name = ["Hair", "HairMiddle", "HairFar", "HairShade"][i]; mi.multimesh = mm; mi.material_override = m; mi.visible = i == 3; mi.custom_aabb = AABB(Vector3(-25, -25, -25), Vector3(50, 50, 50))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.head.add_child(mi); r.hairs.push_back(mi)
-	r.nodes = lt.get_meta("nodes"); r.chains = lt.get_meta("chains"); r.setup(); return r
+	var many: Vector3i = lt.get_meta("skin_n"); var box: AABB = lt.get_meta("skin_at"); var per := Vector3(many - Vector3i.ONE) / box.size
+	for m in r.locks: m.set_shader_parameter("over_tex", over(lt)); m.set_shader_parameter("over_lo", box.position); m.set_shader_parameter("over_k", per); m.set_shader_parameter("over_n", Vector3(many))
+	r.over_n = many; r.over_lo = box.position; r.over_k = per; r.over_ = _over_in; r.nodes = lt.get_meta("nodes"); r.chains = lt.get_meta("chains"); r.setup(); return r
+static var _over: ImageTexture3D; static var _over_in := PackedFloat32Array()
+## how far each place about her head is from her skin, as a picture in depth (pack.py's `about`)
+static func over(lt: Texture2D) -> ImageTexture3D:
+	if _over == null:
+		var n: Vector3i = lt.get_meta("skin_n"); var b: PackedByteArray = lt.get_meta("skin"); var a: Array[Image] = []; var k := n.x * n.y * 2
+		for z in n.z: a.push_back(Image.create_from_data(n.x, n.y, false, Image.FORMAT_RH, b.slice(z * k, (z + 1) * k)))
+		_over = ImageTexture3D.new(); _over.create(Image.FORMAT_RH, n.x, n.y, n.z, false, a); var im := Image.create_from_data(n.x, n.y * n.z, false, Image.FORMAT_RH, b); im.convert(Image.FORMAT_RF); _over_in = im.get_data().to_float32_array()
+	return _over
 
 class Rig extends GiantArt.Rig:
 	var head: Node3D; var hairs: Array[MultiMeshInstance3D] = []; var locks: Array[ShaderMaterial] = []; var tall := TALL_M
@@ -356,6 +369,7 @@ class Rig extends GiantArt.Rig:
 	var _tail := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 	var flung := Vector2.ZERO   # (in a take: what flings her tail of hair besides, as the film has it (tools/wife/swing.py): to her left and forward as her head faces, shares of what pulls it down)
 	var nodes := PackedVector3Array(); var chains := PackedInt32Array()   # (her hair's joints as they lie at rest, from the head's own joint; where each chain begins, how many it has)
+	var over_ := PackedFloat32Array(); var over_n := Vector3i.ZERO; var over_lo := Vector3.ZERO; var over_k := Vector3.ONE; var _least := PackedFloat32Array()   # (how far each place about her head is from her skin; how near each joint of a short lock may come to it)
 	var hp := PackedVector3Array(); var hv := PackedVector3Array(); var turns := PackedVector4Array(); var moves := PackedVector4Array(); var _was := Transform3D(); var _size := 0.0; var _hung := false; var _hq := Quaternion.IDENTITY; var _ho := Vector3.ZERO   # (where they are now, how fast; what the shader gets; where her root was, how big; how her head stood)
 	func _init() -> void: pose = GiantPose.new(WifeArt.body()); looks.resize(16)
 	func setup() -> void: rows.resize(NB * 3); turns.resize(56); moves.resize(56); turns.fill(Vector4(0, 0, 0, 1)); moves.fill(Vector4.ZERO); _rope(); pose.solve(); show_lod(0); upload()
@@ -383,15 +397,20 @@ class Rig extends GiantArt.Rig:
 	# ---- her hair swings. Each chain is a rope that hangs from her head (rig units, in her root's space): a hanging rope's own forces pull every joint toward
 	# where it lies at rest, that way turned with her only as she faces (the first joints, stiff, go with her whole head); the rest is weight, air and what is behind it
 	const STEP := 1.0 / 120.0; const G_ := 250.0; const HEAVE := 0.5; const MOST := 0.25   # (how fine the swing is worked out, a second's share; what pulls it down; how much further than its own weight would the tail is thrown as her head moves: so it is in the owner's films; and no more than so much of its weight, for when she is pushed. The same numbers stand in tools/wife/swing.py)
+	const STIFF := 3.2; const WITH := 10.0; const NEAREST := 0.13   # (her bangs and the locks before her ears: how much stiffer than a hanging rope, how fast they take on the way her head goes, a second's share; no joint of theirs nearer to her skin than five millimetres, or than it lies at rest)
 	const SHUT := [[GiantBones.B_NECK, Vector3(0, 0.471, 0.0), Vector3(0, 0.560, 0.030), 0.052], [GiantBones.B_CHEST, Vector3(-0.137, 0.393, 0.022), Vector3(0.137, 0.393, 0.022), 0.062], [GiantBones.B_CHEST, Vector3(-0.055, 0.40, 0.020), Vector3(-0.055, 0.22, 0.040), 0.070], [GiantBones.B_CHEST, Vector3(0.055, 0.40, 0.020), Vector3(0.055, 0.22, 0.040), 0.070], [GiantBones.B_UAL, Vector3(0.137, 0.393, 0.022), Vector3(0.270, 0.248, 0.025), 0.044], [GiantBones.B_UAR, Vector3(-0.137, 0.393, 0.022), Vector3(-0.270, 0.248, 0.025), 0.044], [GiantBones.B_HEAD, Vector3(0, 0.612, 0.022), Vector3(0, 0.618, 0.030), 0.088]]   # (what it cannot go through: which bone, from where to where (metres, as she was made, the ground at -0.8712), how thick)
 	var _seg := PackedVector3Array(); var _long := PackedFloat32Array(); var _off := PackedFloat32Array(); var _fix := PackedFloat32Array(); var _of := PackedInt32Array()   # (each joint from the one before it, at rest; how long that is; how near it may come to each thing; how much it goes with the head; its chain)
 	func _rope() -> void:
-		var n := nodes.size(); hp.resize(n); hv.resize(n); _seg.resize(n); _long.resize(n); _fix.resize(n); _of.resize(n); _off.resize(n * SHUT.size()); var hd: Vector3 = WifeBones.REST[GiantBones.B_HEAD]
+		var n := nodes.size(); hp.resize(n); hv.resize(n); _seg.resize(n); _long.resize(n); _fix.resize(n); _of.resize(n); _least.resize(n); _off.resize(n * SHUT.size()); var hd: Vector3 = WifeBones.REST[GiantBones.B_HEAD]
 		for c in chains.size() / 2:
 			var b := chains[c * 2]; var k := chains[c * 2 + 1]
 			for i in k:
-				var j := b + i; _of[j] = c; _seg[j] = nodes[j] - nodes[j - 1] if i > 0 else Vector3.ZERO; _long[j] = _seg[j].length(); _fix[j] = 1.0 - smoothstep(0.5, 6.0, i) * 0.97 if c == 0 else 1.0 - 0.55 * smoothstep(0.0, 1.0, float(i) / (k - 1))
+				var j := b + i; _of[j] = c; _seg[j] = nodes[j] - nodes[j - 1] if i > 0 else Vector3.ZERO; _long[j] = _seg[j].length(); _fix[j] = 1.0 - smoothstep(0.5, 6.0, i) * 0.97 if c == 0 else 1.0 - 0.55 * smoothstep(0.0, 1.0, float(i) / (k - 1)); _least[j] = minf(_above(nodes[j]), NEAREST) if c > 0 else -9.0
 				for q in SHUT.size(): var s: Array = SHUT[q]; var a := _place(s[1]); var e := _place(s[2]); var at_ := nodes[j] + hd; var t := clampf((at_ - a).dot(e - a) / maxf((e - a).length_squared(), 1e-6), 0.0, 1.0); _off[j * SHUT.size() + q] = minf(float(s[3]) * WifeBones.K + (0.75 if c == 0 else 0.12), at_.distance_to(a.lerp(e, t)) - 0.02)
+	## how far a place about her head (told from its joint) is from her skin
+	func _above(p: Vector3) -> float:
+		var q := (p - over_lo) * over_k; var w := over_n.x; var u := w * over_n.y; if q.x < 0.0 or q.y < 0.0 or q.z < 0.0 or q.x >= w - 1.001 or q.y >= over_n.y - 1.001 or q.z >= over_n.z - 1.001: return 9.0
+		var i := int(q.x); var j := int(q.y); var k := int(q.z); var a := i + w * j + u * k; var x := q.x - i; var y := q.y - j; return lerpf(lerpf(lerpf(over_[a], over_[a + 1], x), lerpf(over_[a + w], over_[a + w + 1], x), y), lerpf(lerpf(over_[a + u], over_[a + u + 1], x), lerpf(over_[a + u + w], over_[a + u + w + 1], x), y), q.z - k)
 	static func _place(m: Vector3) -> Vector3: return (m + Vector3(0, 0.8712, 0)) * WifeBones.K   # (in this class a bare K is the giant's)
 	## hung anew as it lies at rest (after a cut of the film: what was swinging was another moment's)
 	func hang() -> void: _hung = false
@@ -413,14 +432,15 @@ class Rig extends GiantArt.Rig:
 			for j in n: hv[j] = Vector3.ZERO; hp[j] = ho + hq * nodes[j] if _long[j] == 0.0 else _out(j, hp[j - 1] + _way(j, hq, y0), A, E)
 			ho0 = ho; hq0 = hq; _went = Vector3.ZERO
 		var anew := not _hung or jump; var even := anew or _fresh; _fresh = anew; if anew: _flung = flung
-		_was = now; _size = sc; _hq = hq; _ho = ho; var steps := clampi(ceili(dt / STEP - 0.01), 1, 12); var dh := dt / steps if not anew else STEP; var calm := 1.0
+		_was = now; _size = sc; _hq = hq; _ho = ho; var steps := clampi(ceili(dt / STEP - 0.01), 1, 12); var dh := dt / steps if not anew else STEP; var calm := 1.0; var to_ := Vector3.ZERO; var spin := Vector3.ZERO
+		if not anew: var dq := (hq * hq0.inverse()).normalized(); to_ = (ho - ho0) / dt; spin = (dq if dq.w >= 0.0 else -dq).get_axis() * (dq if dq.w >= 0.0 else -dq).get_angle() / dt if absf(dq.w) < 0.9999999 else Vector3.ZERO   # (how her head goes and turns)
 		if anew: steps = 90; calm = 1.0 if storm > 0.05 else 0.93   # (in a storm it is already streaming; else it has come to rest on what it lies against)
 		_hung = true
 		var blow := wind.normalized() * storm * G_ * 2.1; var across := wind.cross(Vector3.UP).normalized() * storm * G_ * 0.8; var gl := PackedFloat32Array(); gl.resize(n); var eq := PackedVector3Array(); eq.resize(n)
 		for s in steps:
 			var k := float(s + 1) / steps; var q := hq0.slerp(hq, k); var o := ho0.lerp(ho, k); var y := _yaw(q); var tm := clock - dt + dh * (s + 1)
 			for c in nc:
-				var b := chains[c * 2]; var m := chains[c * 2 + 1]; var stiff := 1.0 if c == 0 else 1.7; var drag := exp(-(2.0 if c == 0 else 5.0) * dh) * calm; var rub := 14.0 if c == 0 else 9.0; var thrown := Vector3.ZERO; var by := Vector3.ZERO; eq[b] = o + q * nodes[b]
+				var b := chains[c * 2]; var m := chains[c * 2 + 1]; var stiff := 1.0 if c == 0 else STIFF; var drag := exp(-(2.0 if c == 0 else WITH if storm < 0.05 else 5.0) * dh) * calm; var hard := 1.0 if c == 0 else STIFF / 1.7; var rub := 14.0 if c == 0 else 9.0; var thrown := Vector3.ZERO; var by := Vector3.ZERO; eq[b] = o + q * nodes[b]
 				if c == 0: var go := (eq[b] - hp[b]) / dh; thrown = ((go - _went) * (0.0 if even else HEAVE)).limit_length(G_ * MOST * dt); _went = go; var fl := _flung.lerp(flung, k); by = y * Vector3(fl.x, 0.0, fl.y) * G_
 				hp[b] = eq[b]
 				for i in range(1, m): var j := b + i; eq[j] = eq[j - 1] + _way(j, q, y)
@@ -431,20 +451,30 @@ class Rig extends GiantArt.Rig:
 					if i < m - 1: a -= (u - (hp[j + 1] - eq[j + 1])) * (g * (m - i - 1))
 					a += ((hv[j - 1] if i > 1 else Vector3.ZERO) + (hv[j + 1] if i < m - 1 else hv[j]) - hv[j] * 2.0) * rub
 					if c == 0: var f := minf(i * 0.25, 1.0); a += by * f; hv[j] -= thrown * f
-					if storm > 0.0: var f := float(i) / m; a += blow * (0.74 + 0.26 * sin(tm * 5.3 + c * 2.1 - f * 3.0) + 0.16 * sin(tm * 11.7 + c * 1.3 - f * 5.0)) + across * (sin(tm * 6.9 + c * 1.7 - f * 4.0) * 0.6 + sin(tm * 13.1 - f * 6.0) * 0.3) * f
-					hv[j] = (hv[j] + a * dh) * drag; u0 = u
+					if storm > 0.0: var f := float(i) / m; a += hard * blow * (0.74 + 0.26 * sin(tm * 5.3 + c * 2.1 - f * 3.0) + 0.16 * sin(tm * 11.7 + c * 1.3 - f * 5.0)) + hard * across * (sin(tm * 6.9 + c * 1.7 - f * 4.0) * 0.6 + sin(tm * 13.1 - f * 6.0) * 0.3) * f
+					var with_ := Vector3.ZERO if c == 0 else to_ + spin.cross(hp[j] - o)   # (the air about a short lock goes with her head)
+					hv[j] = with_ + (hv[j] + a * dh - with_) * drag; u0 = u
 				# moved; no joint further from the one before than it is; out of what it runs into
 				for i in range(1, m):
 					var j := b + i; var was := hp[j]; var p := was + hv[j] * dh; var d := (p - hp[j - 1]).normalized()
 					if c == 0 and i > 1: var way := (hp[j - 1] - hp[j - 2]) / _long[j - 1]; var co := d.dot(way); d = (d + way * ((0.64 - co) * 1.5)).normalized() if co < 0.64 else d   # (no joint of the tail bends by more than some fifty degrees)
-					elif c > 0 and storm < 0.05: var way := (eq[j] - eq[j - 1]) / _long[j]; var co := d.dot(way); d = (d + way * ((0.6 - co) * 1.5)).normalized() if co < 0.6 else d   # (nor does a short lock fly further than that from how it hangs)
+					elif c > 0 and storm < 0.05: var way := (eq[j] - eq[j - 1]) / _long[j]; var co := d.dot(way); d = (d + way * ((0.88 - co) * 2.5)).normalized() if co < 0.88 else d   # (nor does a short lock fly further than some thirty from how it hangs)
 					var free := hp[j - 1] + d * _long[j]; p = _out(j, free, A, E)
 					var v := (free - was) / dh; var out := p - free   # (what it runs into stops it, and does not throw it back)
 					if out.length_squared() > 1e-10: out = out.normalized(); v -= out * minf(v.dot(out), 0.0); v *= 0.96
 					hv[j] = v.limit_length(220.0 if not anew else 40.0); hp[j] = p   # (newly hung it settles slowly: out of a shoulder it lay in it would leap up like a spring)
 		_flung = flung; if going != Vector3.INF: _went = going
-		# what the shader needs of it: how each joint is turned and moved from where it lies on her head at rest
 		var inv := hq.inverse()
+		for c in range(1, nc if not over_.is_empty() else 0):   # (a short lock slides over her face, and grows no longer for it)
+			var b := chains[c * 2]; var put := false
+			for j in range(b + 1, b + chains[c * 2 + 1]):
+				if put: hp[j] = hp[j - 1] + (hp[j] - hp[j - 1]).normalized() * _long[j]
+				for t in 4:
+					var p := inv * (hp[j] - ho); var in_ := _least[j] - _above(p); var e := 0.12
+					if in_ < 0.004: break
+					var up := hq * Vector3(_above(p + Vector3(e, 0, 0)) - _above(p - Vector3(e, 0, 0)), _above(p + Vector3(0, e, 0)) - _above(p - Vector3(0, e, 0)), _above(p + Vector3(0, 0, e)) - _above(p - Vector3(0, 0, e))).normalized(); put = true
+					hp[j] += up * in_ * 1.1; hp[j] = hp[j - 1] + (hp[j] - hp[j - 1]).normalized() * _long[j]; hv[j] -= up * minf((hv[j] - to_ - spin.cross(hp[j] - ho)).dot(up), 0.0)
+		# what the shader needs of it: how each joint is turned and moved from where it lies on her head at rest
 		for c in nc:
 			var b := chains[c * 2]; var m := chains[c * 2 + 1]; var t := Quaternion.IDENTITY; turns[b] = Vector4(0, 0, 0, 1); moves[b] = Vector4.ZERO
 			for i in range(1, m):

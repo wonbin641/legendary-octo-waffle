@@ -2,9 +2,10 @@
    The game works the swing out as a hanging rope's (WifeArt.Rig.sway; _run here is the same, number for number: what is changed in one is changed in the other). A film's tail is flung wider than any rope: so where the
    tail is seen in a frame is read (dark, and off her head and her suit), and a push is sought, frame by frame, small and smooth, sideways and back as her head faces,
    with which the rope comes to lie there. Where the film shows no tail the rope is left to itself."""
-import sys, re, json, struct, numpy as np, cv2
-from numba import njit
+import os, sys, re, json, struct, numpy as np, cv2
+from numba import njit, prange, set_num_threads
 from scipy.spatial.transform import Rotation
+from scipy.ndimage import gaussian_filter1d
 from place import *
 cv2.setNumThreads(0); K = 25.5; HEAD = 5
 REST = np.array([[float(x) for x in v.split(',')] for v in re.findall(r'Vector3\(([^)]*)\)', re.search(r'const REST[^\n]*', open(W + 'wifebones.gd').read()).group(0))])   # (WifeBones.REST)
@@ -81,6 +82,10 @@ def _cost(HP, half, R, at, f, S, nS, share, D, know, zb, hd, i0, i1, out):
                 x, y = int(round(X[k, 0] - dy / dl * X[k, 2] * .9 * a)), int(round(X[k, 1] + dx / dl * X[k, 2] * .9 * a))
                 if 0 <= x < 720 and 0 <= y < 640 and know[i, y, x] and X[k, 3] < zb[i, y, x] + 1.: e2 += min(D[i, y, x], 60.) * (1. if a == 0. else .7)
         out[i] = e1 + e2 / (n - 6)
+@njit(cache=True, parallel=True)
+def _all(Q, O, A, E, nodes, seg, long, fix, off, push, shake, dt, drag_, rub, heave, i0, i1, HP, HV, VR, half, R, at, f, S, nS, share, D, know, zb, hd, out):
+    """the same, and again with it shaken a little: a swing that only just misses her shoulder would in the game, whose steps are not these to the last digit, be caught on it"""
+    for k in prange(len(shake)): _run(Q, O, A, E, nodes, seg, long, fix, off, push + shake[k], dt, drag_, rub, heave, i0, i1, HP[k], HV[k], VR[k]); _cost(HP[k], half, R, at, f, S, nS, share, D, know, zb, hd, i0, i1, out[k])
 class Film:
     def __init__(s, film):
         import posed as PD, ras
@@ -97,9 +102,9 @@ class Film:
             if lb > 30: near &= (d @ (b / lb)) < .5 * r
             no |= near | ((r < 190) & (d[..., 0] * np.sign(fw[0]) > 10) & (abs(fw[0]) > .5)); k = cv2.morphologyEx((dk & ~no).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); sh = s.lens(s.P[i, [7, 31]][:, None], [i, i])[:, 0, 1].min(); n, l, st, c = cv2.connectedComponentsWithStats(k); T = np.isin(l, [q for q in range(1, n) if st[q, 4] > 45 and st[q, 1] < sh - 4 and not (st[q, 4] < 500 and st[q, 1] > sh - 26 and abs(c[q, 0] - s.hd[i, 0]) > 46) and not (st[q, 4] < 260 and np.linalg.norm(c[q] - s.hd[i]) < 160 and not back and c[q, 0] < s.hd[i, 0]) and c[q, 1] > s.hd[i, 1] - 50]); y, x = np.nonzero(T); w = np.linspace(0, len(x) - 1, min(len(x), 300)).astype(int); s.S[i, :len(w)] = np.c_[x, y][w]; s.nS[i] = len(w); s.share[i] = min(1., len(x) / 1500); s.T[i] = T; s.know[i] = ~no; s.zb[i] = zb
             if len(x): s.D[i] = np.minimum(cv2.distanceTransform((~T).astype(np.uint8), cv2.DIST_L2, 5), 60.)
-        s.HP = np.zeros((F, s.t.m, 3)); s.HV = np.zeros_like(s.HP); s.VR = np.zeros((F, 3)); s.c = np.zeros(F)
+        a = gaussian_filter1d(np.random.default_rng(7).normal(size=(F, 2)), 3., axis=0); a *= .05 / a.std(); s.shake = np.stack([a * 0, a, -a]); n = len(s.shake); s.HP = np.zeros((n, F, s.t.m, 3)); s.HV = np.zeros_like(s.HP); s.VR = np.zeros((n, F, 3)); s.c = np.zeros((n, F))
     def lens(s, X, i): q = (X - (s.at[i][:, None] if X.ndim == 3 else s.at[i])) @ s.R; return np.stack([360 + s.f * q[..., 0] / -q[..., 2], 640 - s.f * q[..., 1] / -q[..., 2]], -1)
-    def run(s, push, i0=0, i1=None, par=None): t = s.t; p = par or (DRAG, RUB, HEAVE); i1 = i1 or s.F; _run(s.Q, s.O, s.A, s.E, t.n, t.seg, t.long, t.fix, t.off, push, 1 / 24., *p, i0, i1, s.HP, s.HV, s.VR); _cost(s.HP, t.half, s.R, s.at, s.f, s.S, s.nS, s.share, s.D, s.know, s.zb, s.hd, i0, i1, s.c); return s.c
+    def run(s, push, i0=0, i1=None, par=None): t = s.t; p = par or (DRAG, RUB, HEAVE); i1 = i1 or s.F; _all(s.Q, s.O, s.A, s.E, t.n, t.seg, t.long, t.fix, t.off, push, s.shake, 1 / 24., *p, i0, i1, s.HP, s.HV, s.VR, t.half, s.R, s.at, s.f, s.S, s.nS, s.share, s.D, s.know, s.zb, s.hd, s.c); return s.c.mean(0)
     def solve(s, small=1.2, smooth=9., most=1.6, sweeps=5, log=print):
         """bumps of a push, broad ones first, each kept only if the whole comes nearer for it"""
         F = s.F; p = np.zeros((F, 2)); c = s.run(p).copy(); log(s.film, 'left to itself: %.2f dots off, worst frames %.0f' % (c.mean(), np.percentile(c, 97))); price = lambda q, a, b: small * (q[a:b] ** 2).sum() + smooth * (np.diff(q[max(a - 1, 0):b + 1], axis=0) ** 2).sum(); t = np.arange(F)
@@ -111,10 +116,11 @@ class Film:
                         for h in (.5, -.5, .2, -.2, .07, -.07):
                             q = p.copy(); q[:, ax] += b * h
                             if np.abs(q).max() > most: continue
-                            old = c[a0:a1].sum() + price(p, a0, a1); keep = s.HP[a0:a1].copy(), s.HV[a0:a1].copy(), s.VR[a0:a1].copy(); n = s.run(q, a0, a1)
+                            old = c[a0:a1].sum() + price(p, a0, a1); keep = s.HP[:, a0:a1].copy(), s.HV[:, a0:a1].copy(), s.VR[:, a0:a1].copy(), s.c.copy(); n = s.run(q, a0, a1)
                             if n[a0:a1].sum() + price(q, a0, a1) < old - .05: p = q; c = s.run(p, a0, F).copy()   # (what comes after goes on from there)
-                            else: s.HP[a0:a1], s.HV[a0:a1], s.VR[a0:a1] = keep; s.c[:] = c
-            log(s.film, 'sweep %d: %.2f dots off, worst frames %.0f; push most %.2f, half of the time under %.2f' % (sweep, c.mean(), np.percentile(c, 97), np.abs(p).max(), np.median(np.abs(p).max(1))))
+                            else: s.HP[:, a0:a1], s.HV[:, a0:a1], s.VR[:, a0:a1], s.c[:] = keep
+            log(s.film, 'sweep %d: %.2f dots off, worst frames %.0f (shaken a little %.2f); push most %.2f, half of the time under %.2f' % (sweep, s.c[0].mean(), np.percentile(s.c[0], 97), s.c[1:].mean(), np.abs(p).max(), np.median(np.abs(p).max(1))), flush=True)
         return p
 if __name__ == '__main__':
+    set_num_threads(int(os.environ.get('NUMBA_NUM_THREADS', 2)))
     for n in sys.argv[1:] or ('v1', 'v3'): s = Film(n); np.savez(W + 'swing_%s.npz' % n, push=s.solve())

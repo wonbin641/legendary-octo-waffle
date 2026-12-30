@@ -216,10 +216,16 @@ def face(f):
     op = opened(f); bl, br = B['eyeBlinkLeft'], B['eyeBlinkRight']; base = np.percentile(np.r_[bl, br], 25); k = lambda b: np.clip((b - base) / max(.80 - base, .2), 0, 1); a, c = k(bl), k(br); o[:, 4] = np.maximum(SM(.08, .95, np.minimum(a, c)), np.clip(1 - op / (OPEN * (1 - .17 * o[:, 7])), 0, .6));   # (.. and a lid that only hangs lower than ours as she looks down or smiles)
     o[:, 15] = SM(.15, .9, a - np.minimum(a, c)); o[:, 13] = np.clip(B['mouthPucker'] - .25, 0, 1) * .8; o[:, 11] = np.clip(two('mouthPress') - .15, 0, 1) * .7
     o *= (.35 + .65 * seen)[:, None]; o[:, 3] = np.maximum(o[:, 3], .35 * (1 - seen)); yaw_ = (B['eyeLookOutLeft'] - B['eyeLookInLeft'] + B['eyeLookInRight'] - B['eyeLookOutRight']) / 2; pit = (two('eyeLookUp') - two('eyeLookDown')); g = np.c_[yaw_ * .55, (pit - np.median(pit)) * .5] * seen[:, None]; return o, gf(g, .8, axis=0), seen
+def headed(m, n):
+    """her head turned as the film shows it where no face was found (headturn.py), all of the turn from her chest up shared by her neck as ever"""
+    p = W + 'headturn_%s.npz' % n
+    if not os.path.exists(p): return
+    z = np.load(p); H = m['G'][5]; F = len(H); c = -float(m['cam'][1]); C = np.array([[1, 0, 0], [0, np.cos(c), -np.sin(c)], [0, np.sin(c), np.cos(c)]]); d = np.zeros((F, 3)); on = np.zeros(F); d[z['i']] = Ro.from_matrix(np.einsum('ab,fbc,fdc->fad', C, z['R'], H[z['i']])).as_rotvec(); on[z['i']] = z['on']; d = gf(d * on[:, None], .8, axis=0); was = m['p']['head'].copy(); m['p']['head'] = Ro.from_matrix(np.einsum('fba,fbc->fac', m['G'][2], Ro.from_rotvec(d).as_matrix() @ H)).as_rotvec().astype(np.float32); m['p']['head'] = np.where((on > 0)[:, None], m['p']['head'], was)
+    print(n, 'her head turned where the film shows no face: by up to %.0f degrees (frame %d); from her chest it is then turned most %.0f (before %.0f)' % (np.degrees(np.linalg.norm(d, axis=1)).max(), np.linalg.norm(d, axis=1).argmax(), np.degrees(np.linalg.norm(m['p']['head'], axis=1)).max(), np.degrees(np.linalg.norm(was, axis=1)).max()))
 def make(n, least=None):
     m = pickle.load(open(W + 'mo_%s.pkl' % n, 'rb')); f = m['f']; F = len(f)
     for k, s_ in (('yaw', 1.0), ('pos', 1.2), ('hip', 1.2), ('back', 1.2), ('head', 1.0), ('clav', 1.0), ('ua', .7), ('el', .7), ('hand', 1.0), ('th', 1.0), ('kn', 1.0), ('ft', 1.0)): m['p'][k] = gf(m['p'][k], s_, axis=0, mode='nearest').astype(np.float32)
-    with torch.no_grad(): G, P, _ = M.chain({k: T_(v) for k, v in m['p'].items()}); m['G'] = {b: v.numpy() for b, v in G.items()}; m['P'] = {b: v.numpy() for b, v in P.items()}
+    with torch.no_grad(): G, P, _ = M.chain({k: T_(v) for k, v in m['p'].items()}); m['G'] = {b: v.numpy() for b, v in G.items()}; m['P'] = {b: v.numpy() for b, v in P.items()}; headed(m, n)
     ang, spr, hr, _ = FF.fit(m, n); calm = np.stack([-FF.fan(s) * [.10, .62, 0, .62, .62] for s in (0, 1)]); spr = (calm[None] + (spr - calm[None]) * .40).astype(np.float32);   # (the finder opens every hand wider than the film does)
     m['p']['hand'] = np.stack([Ro.from_matrix(FF.turned(Ro.from_rotvec(m['p']['hand'][:, s]).as_matrix(), hr[:, s])).as_rotvec() for s in (0, 1)], 1).astype(np.float32)
     with torch.no_grad(): G, P, _ = M.chain({k: T_(v) for k, v in m['p'].items()}); m['G'] = {b: v.numpy() for b, v in G.items()}; m['P'] = {b: v.numpy() for b, v in P.items()}
@@ -243,6 +249,11 @@ def cams(names=('v1', 'v3')):
     import json; o = {}
     for n in names: z = np.load(W + 'take_%s.npz' % n); c = z['cam']; o[n] = dict(f=float(np.exp(c[0])), pitch=float(-c[1]), at=(np.c_[z['O'][:, 0], np.full(len(z['O']), c[2]), c[3] + z['O'][:, 2]] * K).round(3).tolist(), face=heads(n))
     json.dump(o, open(W + 'cams.json', 'w'))
+LID = {'v1': [{84: (.95, -17), 88: (.90, -17), 90: (.84, -16), 92: (.71, -15), 94: (.62, -14), 96: (.55, -14), 99: (.51, -14), 102: (.55, -14), 105: (.57, -15), 108: (.68, -16), 110: (.80, -17), 112: (.92, -17), 114: (.92, -12), 115: (.66, -8), 116: (.38, -3), 117: (.27, 0), 118: (.20, 2)}, {141: (.62, -6), 142: (.92, -12), 145: (.95, -15), 148: (.86, -15), 152: (.80, -15), 156: (.84, -15), 160: (.93, -14), 161: (.85, -10), 162: (.58, -6)}],
+       'v3': [{56: (1., -17), 60: (.94, -16), 64: (.85, -14), 78: (.55, -10), 81: (.55, -10), 83: (.75, -12), 85: (.92, -14), 88: (.96, -14), 89: (.90, -12), 90: (.75, -9), 91: (.50, -5), 92: (.28, -2)}]}   # (her lids and how far down she looks, degrees, as seen by eye frame by frame in the films, where she is seen from the side: the finder finds no eyes there)
+def lidded(n, lk, gaze):
+    for h in LID.get(n, []): k = sorted(h); t = np.arange(len(lk)); on = np.interp(t, [k[0] - 1, k[0], k[-1], k[-1] + 1], [0, 1, 1, 0]); v = np.stack([np.interp(t, k, [h[j][c] for j in k]) for c in (0, 1)], 1); lk[:, 4] = lk[:, 4] * (1 - on) + v[:, 0] * on; lk[:, 5] *= 1 - on; lk[:, 15] *= 1 - on; gaze[:, 1] = gaze[:, 1] * (1 - on) + np.radians(v[:, 1]) * on
+    return lk, gaze
 def mouthed(n, lk):
     """the looks as they were read the second time (smiled.py), if they were; kept for whoever draws her with them and reads her again"""
     lk = lk.copy(); p = W + 'smiled_%s.npz' % n
@@ -250,13 +261,14 @@ def mouthed(n, lk):
         import smiled as SD; q = np.load(p)
         for k in q.files: lk[:, SD.FACE.index(k)] = q[k]
         lk[:, [11, 13]] *= 1 - np.clip((lk[:, 6:7] + lk[:, 1:2]) * 2, 0, 1)   # (lips drawn back over her teeth are neither pressed nor pursed)
-    np.save(W + 'looks_%s.npy' % n, lk); return lk
+    return lk
 def pack(names=('v1', 'v3')):
     """whole numbers of 16 bits, a row a frame: her middle, fourteen bones' turns, the feet (places, turns), the knees' ways, thirty finger bends, sixteen looks, the eyes, how the fingers are spread, how her tail of hair is flung (swing.py) (139 a row)"""
     import struct; f = open(W + 'wife_takes.bin', 'wb'); f.write(b'TAKE' + struct.pack('<I', len(names)))
     for n in names:
         z = np.load(W + 'take_%s.npz' % n); F = len(z['root']); p = W + 'swing_%s.npz' % n; fl = np.load(p)['push'] if os.path.exists(p) else np.zeros((F, 2)); q = lambda a: np.where(np.r_[1., np.cumprod(np.sign((a[1:] * a[:-1]).sum(-1)))][:, None] < 0, -a, a); L = np.stack([q(z['L'][:, j]) for j in range(14)], 1); fq = np.stack([q(z['footq'][:, j]) for j in (0, 1)], 1)
-        R = np.concatenate([z['root'] * K / 32, L.reshape(F, -1), z['foot'].reshape(F, -1) * K / 32, fq.reshape(F, -1), z['knee'].reshape(F, -1) / np.linalg.norm(z['knee'], axis=2, keepdims=True).repeat(3, 2).reshape(F, -1), z['fing'].reshape(F, -1) / 4, mouthed(n, z['looks']) / 2, z['gaze'] / 4, z['spr'].reshape(F, -1) / 4, fl / 4], 1); assert R.shape[1] == 139 and np.abs(R).max() <= 1, (R.shape, np.abs(R).max()); f.write(n.encode().ljust(8, b' ') + struct.pack('<2I', F, 139)); f.write(np.round(R * 32767).astype('<i2').tobytes())
+        lk, gaze = lidded(n, mouthed(n, z['looks']), z['gaze'].copy()); np.save(W + 'looks_%s.npy' % n, lk)
+        R = np.concatenate([z['root'] * K / 32, L.reshape(F, -1), z['foot'].reshape(F, -1) * K / 32, fq.reshape(F, -1), z['knee'].reshape(F, -1) / np.linalg.norm(z['knee'], axis=2, keepdims=True).repeat(3, 2).reshape(F, -1), z['fing'].reshape(F, -1) / 4, lk / 2, gaze / 4, z['spr'].reshape(F, -1) / 4, fl / 4], 1); assert R.shape[1] == 139 and np.abs(R).max() <= 1, (R.shape, np.abs(R).max()); f.write(n.encode().ljust(8, b' ') + struct.pack('<2I', F, 139)); f.write(np.round(R * 32767).astype('<i2').tobytes())
     f.close(); print('takes packed', names, os.path.getsize(W + 'wife_takes.bin') // 1024, 'KiB')
 if __name__ == '__main__':
     for n in [a for a in sys.argv[1:] if a != 'pack'] or ([] if 'pack' in sys.argv else ('v1', 'v3')): make(n)

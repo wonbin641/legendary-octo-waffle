@@ -16,13 +16,13 @@ func _init() -> void:
 		var h := f.get_32(); var of := PackedInt32Array(); for i in f.get_32(): of.push_back(f.get_32())
 		var im := Image.create_from_data(1024, h, false, Image.FORMAT_RGBH, f.get_buffer(1024 * h * 6)); var t := ImageTexture.create_from_image(im); t.set_meta("of", of); save(t, "wife_shifts" + ("_s" if some else "")); print("  shifts ", im.get_size(), " ", of)   # (where each group's begin, how many a point has, which is the first of `looks`: WifeArt)
 	f = FileAccess.open(dir + "/wife_locks.bin", FileAccess.READ); assert(f.get_buffer(4).get_string_from_ascii() == "LOCK"); var n := f.get_32(); var w := f.get_32(); var nn := f.get_32(); var nc := f.get_32()
-	var q := f.get_buffer(n * w * 16).to_float32_array(); var nodes := f.get_buffer(nn * 12).to_vector3_array(); var chains := f.get_buffer(nc * 8).to_int32_array(); var b := f.get_buffer(36).to_vector3_array()
+	var q := f.get_buffer(n * w * 16).to_float32_array(); var nodes := f.get_buffer(nn * 12).to_vector3_array(); var chains := f.get_buffer(nc * 8).to_int32_array(); var b := f.get_buffer(36).to_vector3_array(); var many := Vector3i(f.get_32(), f.get_32(), f.get_32()); var lo := Vector3(f.get_float(), f.get_float(), f.get_float()); var step := f.get_float(); var off := f.get_buffer(many.x * many.y * many.z * 2)
 	for light: bool in [false, true]:
 		if light:   # (told as finely as half a number can: a hundredth of a millimetre by the head, and it packs a third as big)
 			for i in q.size(): var c := i % (w * 4); var k: float = (32.0 if c % 4 == 3 else 128.0) if c < 64 else (256.0 if c % 4 == 3 else 64.0) if c < 128 else 32.0 if c >= 144 else 0.0; q[i] = roundf(q[i] * k) / k if k > 0.0 else q[i]
 		var im := Image.create_from_data(w, n, false, Image.FORMAT_RGBAF, q.to_byte_array())
 		if light: im.convert(Image.FORMAT_RGBAH)
-		var lt := ImageTexture.create_from_image(im); lt.set_meta("nodes", nodes); lt.set_meta("chains", chains); lt.set_meta("band", b); save(lt, "wife_locks" + ("_s" if light else ""))
+		var lt := ImageTexture.create_from_image(im); lt.set_meta("nodes", nodes); lt.set_meta("chains", chains); lt.set_meta("band", b); lt.set_meta("skin", off); lt.set_meta("skin_n", many); lt.set_meta("skin_at", AABB(lo, Vector3(many - Vector3i.ONE) * step)); save(lt, "wife_locks" + ("_s" if light else ""))
 	print("  locks ", n, " joints ", nn, " chains ", nc)
 	quit()
 func save(m: Resource, name_: String) -> void: var p := "res://art/wife/%s.res" % name_; print(p, " ", error_string(ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS)))

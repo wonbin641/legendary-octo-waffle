@@ -2,7 +2,7 @@ extends Node3D
 ## The giant's wife looked at by herself ((다음 버전); no test): in a plain studio from any side, a take before its film's own lens, or her poses told in
 ## numbers for the tools (tools/wife/posed.py). A real window for pictures (xvfb-run, --rendering-driver vulkan), --headless for the numbers:
 ##   res://tests/wife_show.tscn -- --out=/tmp/w --shots=0,90/5,180/2/33/3   (degrees round / degrees up / the height looked at / how much closer; or, with --poses=FILE, the
-##       lens and the pose of one of the pictures: --shots=g,a) [--box=x0,y0,x1,y1 of a picture 1500 x 2000] [--look=smile:.6,blink:1] [--lod=0] [--soft=0.6] [--light: her light form]
+##       lens and the pose of one of the pictures: --shots=g,a) [--box=x0,y0,x1,y1 of a picture 1500 x 2000] [--look=smile:.6,blink:1] [--lod=0] [--soft=0.6] [--light: her light form] [--bg=0.70,0.69,0.685: what is behind her]
 ##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55] [--box=x0,y0,x1,y1 of the film, 720 x 1280; or --box=face: her head, wherever it is] [--quick: no shadows, not smoothed: for the tools] [--back=FILE: the film's own bare studio behind her] [--amb=0.45 --key=1.05 --lamp=0.28,0.50,0.82: the light all round, the lamp and where it stands] [--soft=2: how soft its shadows are on her (degrees), --floor=5: and on the floor, --fall=0.6,0.7,0.3: where the lamp stands for that one]
 ##   res://tests/wife_show.tscn -- --out=FILE --at=v1:0,clip:bars:5.2[,st:g]
 ##   res://tests/wife_show.tscn -- --out=FILE --held=sip:1.2,locked:3.6   (shots of GiantSecret and the second in them: her arms, her hands and the things they hold, in her own space: tools/wife/grips.py)
@@ -29,7 +29,8 @@ func room(back: Color, amb: float, lamps: Array, lamp_at: Vector3) -> void:
 
 # ---------------- the studio ----------------
 func studio() -> void:
-	room(Color(0.70, 0.69, 0.685), 0.50, [[Vector3(-0.28, -0.50, -0.82), 1.15, Color(1.0, 1.0, 0.985), true], [Vector3(-0.74, -0.30, 0.75), 0.42, Color.WHITE, true], [Vector3(0.74, -0.30, 0.75), 0.30, Color.WHITE, true]], Vector3(0.28, 0.50, 0.82))
+	var bg := Array(str(opt.get("bg", "0.70,0.69,0.685")).split(",")).map(func(t: String) -> float: return float(t))
+	room(Color(bg[0], bg[1], bg[2]), 0.50, [[Vector3(-0.28, -0.50, -0.82), 1.15, Color(1.0, 1.0, 0.985), true], [Vector3(-0.74, -0.30, 0.75), 0.42, Color.WHITE, true], [Vector3(0.74, -0.30, 0.75), 0.30, Color.WHITE, true]], Vector3(0.28, 0.50, 0.82))
 	var i := 0
 	for s: String in str(opt.get("shots", "0")).split(","):
 		stand(s); await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [opt.out, i]); print("shot ", s); i += 1

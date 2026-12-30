@@ -28175,6 +28175,18 @@ func _wife() -> void:
 		sunk.push_back(snappedf(off / K * 1000.0, 0.1)); stiff.push_back(snappedf(off0 / K * 1000.0, 0.1))
 	r.pose.nod(Vector3.ZERO)
 	check("the fine hairs at her nape and behind her ears stay on the skin of her neck however she turns, nods or tilts her head (their tips to within five millimetres with her head turned by 46 degrees; carried by her head alone they would be off by two centimetres and more)", fine.size() > 40 and sunk.all(func(q: float) -> bool: return q < 5.0) and stiff.max() > 20.0, [fine.size(), sunk, stiff])
+	# ---- flung about as she turns her head, her bangs and the locks before her ears slide over her face and never go into it
+	var over := []
+	for nm: String in ["v1", "v3"]:
+		m.play({"take": {"of": nm, "whole": true, "eyes": 0.0}}); r.frame(0.0001); var near := INF; var swung := 0.0
+		for i in int(WifeMoves.lasts(nm) * 30.0):
+			m.step(1.0 / 30.0); r.frame(1.0 / 30.0); var P: Vector3 = r.pose.P[GiantBones.B_HEAD]; var q: Quaternion = r.pose.G[GiantBones.B_HEAD].get_rotation_quaternion().inverse()
+			for c in range(1, r.chains.size() / 2):
+				var b: int = r.chains[c * 2]; var e: int = b + r.chains[c * 2 + 1] - 1; swung = maxf(swung, rad_to_deg((q * (r.hp[e] - r.hp[b])).angle_to(r.nodes[e] - r.nodes[b])))
+				for j in range(b + 1, e + 1): near = minf(near, r._above(q * (r.hp[j] - P)) - r._least[j])
+		over.push_back([snappedf(near / K * 1000.0, 0.01), snappedf(swung, 0.1)])
+	check("flung about as she turns her head, her bangs and the locks before her ears slide over her face and never go into it: through the whole of both films no joint of theirs is nearer to her skin than it lies there at rest, or than five millimetres; and they do swing",
+		r.over_n.x > 20 and r.chains.size() / 2 == 8 and over.all(func(q: Array) -> bool: return q[0] > -0.6 and q[1] > 6.0 and q[1] < 25.0), over)
 	# ---- her weight from leg to leg, her lids, a word with her head: the same twice (the film is the same film every time)
 	var twice := []
 	for i in 2:
