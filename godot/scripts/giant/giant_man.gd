@@ -19,7 +19,7 @@ void vertex() {
 	if (w.y > 0.0) { r0 += bones[b.y] * w.y; r1 += bones[b.y + 1] * w.y; r2 += bones[b.y + 2] * w.y; }
 	if (w.z > 0.0) { r0 += bones[b.z] * w.z; r1 += bones[b.z + 1] * w.z; r2 += bones[b.z + 2] * w.z; }
 	if (w.w > 0.0) { r0 += bones[b.w] * w.w; r1 += bones[b.w + 1] * w.w; r2 += bones[b.w + 2] * w.w; }
-	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); NORMAL = normalize(vec3(dot(r0.xyz, NORMAL), dot(r1.xyz, NORMAL), dot(r2.xyz, NORMAL))); TANGENT = normalize(vec3(dot(r0.xyz, TANGENT), dot(r1.xyz, TANGENT), dot(r2.xyz, TANGENT))); BINORMAL = cross(NORMAL, TANGENT) * bw;
+	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); NORMAL = normalize(vec3(dot(r0.xyz, NORMAL), dot(r1.xyz, NORMAL), dot(r2.xyz, NORMAL))); TANGENT = normalize(vec3(dot(r0.xyz, TANGENT), dot(r1.xyz, TANGENT), dot(r2.xyz, TANGENT))); BINORMAL = cross(NORMAL, TANGENT) * bw; kind_ = int(COLOR.g * 32.0 + 0.5);
 }
 """
 ## his shirt (off-white linen), his trousers (dark brown wool), his braces, his buttons of horn; belt and brass are as hers
@@ -62,9 +62,8 @@ varying vec4 fuzz_; varying vec3 shine_;
 %s
 vec3 woven(sampler2D t, vec2 q, vec2 dx, vec2 dy, out float near) { near = clamp(1.30 - length(abs(dx) + abs(dy)) * 9.0, 0.0, 1.0); return textureGrad(t, q, dx, dy).rgb; }
 void fragment() {
-	if (lost(NORMAL) || lost(VIEW)) discard;
-	int kind = int(COLOR.g * 32.0 + 0.5); float ao = clamp(COLOR.r, 0.0, 1.0); float hem = clamp(COLOR.b, 0.0, 1.0) * 0.06; vec3 base = vec3(0.4); vec2 s = vec2(0.0); float rough = 0.85; float near = 0.0; vec3 em = vec3(0.0); fuzz_ = vec4(0.0); shine_ = vec3(0.02);
-	vec3 face = abs(normalize(cross(dFdx(still), dFdy(still)))); vec2 own = face.y > max(face.x, face.z) ? still.xz : face.x > face.z ? still.zy : still.xy; vec2 at = COLOR.a > 0.5 ? UV : own / 25.5; vec2 dx = dFdx(at); vec2 dy = dFdy(at); float side = FRONT_FACING ? 1.0 : -1.0; vec3 N = NORMAL;   // (turned to the eye already)
+	int kind = kind_; float ao = clamp(COLOR.r, 0.0, 1.0); float hem = clamp(COLOR.b, 0.0, 1.0) * 0.06; vec3 base = vec3(0.4); vec2 s = vec2(0.0); float rough = 0.85; float near = 0.0; vec3 em = vec3(0.0); fuzz_ = vec4(0.0); shine_ = vec3(0.02);
+	vec3 face = abs(normalize(cross(dFdx(still), dFdy(still)))); vec2 own = face.y > max(face.x, face.z) ? still.xz : face.x > face.z ? still.zy : still.xy; vec2 at = COLOR.a > 0.5 ? UV : own / 25.5; vec2 dx = dFdx(at); vec2 dy = dFdy(at); float side = FRONT_FACING ? 1.0 : -1.0; vec3 plain = sane(NORMAL, VERTEX, VIEW); vec3 N = plain;   // (turned to the eye already)
 	
 	float big = texture(grain_tex, at * 1.7).b * 0.5 + texture(grain_tex, at * 0.53 + 0.3).b * 0.5;   // (no cloth is dyed quite even)
 	if (kind == 3 || kind == 5) {   // belt, boots, their soles
@@ -75,9 +74,9 @@ void fragment() {
 	if (side < 0.0) { base *= kind == 2 ? 0.85 : 0.62; ao *= kind == 2 ? 0.85 : 0.62; }   // (the wrong side of a cloth, away from the light)
 	s *= mix(0.25, 1.0, near); vec3 T = TANGENT; vec3 B = BINORMAL;
 	if (COLOR.a < 0.5) { T = normalize(cross(N, vec3(0.31, 0.2, 0.93))); B = cross(N, T); }
-	vec3 n = normalize(N + T * s.x + B * s.y); NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	vec3 n = normalize(N + T * s.x + B * s.y); if (lost(n)) n = plain; NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 f = shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * (kind == 4 ? 1.0 : 0.55) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9; if (kind == 2) em += base * (side < 0.0 ? about(-out_, 1.0) + about(out_, 1.0) * 0.5 : about(out_, 1.0) * 0.55) * vec3(0.62, 0.50, 0.42);   // (what light comes through a knitted thing: behind her neck it stood open like a black hole, and the hollows of its folds were as if drawn in ink)
-	base *= mix(vec3(0.55, 0.56, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO) || wild(EMISSION) || lost(n)) discard;
+	base *= mix(vec3(0.55, 0.56, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO)) ALBEDO = albedo_of(vec3(0.10)); if (wild(EMISSION)) EMISSION = vec3(0.0);
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); float l = clamp(nl, 0.0, 1.0); float at = ATTENUATION; float d = mix(l * smoothstep(0.0, soft_, l), pow(clamp((nl + 0.22) / 1.22, 0.0, 1.0), 1.6), clamp(fuzz_.a, 0.0, 1.0));
@@ -147,7 +146,7 @@ static func shader(which: String) -> Shader:
 		var s := Shader.new(); var r := Gfx.ALBEDO_GLSL + WifeArt.ROOM
 		match which:
 			"skin": s.code = (GiantArt.SKIN % [GiantArt.VERTEX.replace("	ivec4 b = ivec4(CUSTOM0 + 0.5);", TUCKED), Gfx.ALBEDO_GLSL]).replace("//ASH\n", SHOWN).replace("vec3 base = lin(texture(skin_tex, UV).rgb);", CALM).replace("	vec3 ember = vec3(0.0);\n", BEARD.replace("MOUTH", "1.6365").replace("CROWN", "1.802").replace("BROW", "1.7365") + "	vec3 ember = vec3(0.0);\n")
-			"cloth": var c := CLOTH; var k := c.find("	else { vec3 g = texture(grain_tex, at * 40.0)"); s.code = (c.substr(0, k) + KINDS + c.substr(k)) % ["cull_disabled", VERTEX, r]
+			"cloth": var c := CLOTH; var k := c.find("	else { vec3 g = texture(grain_tex, at * 40.0)"); s.code = (c.substr(0, k) + KINDS + c.substr(k)) % ["cull_disabled", WifeArt.KIND + VERTEX, r]
 			_: s.code = _strands(which, r).replace(" * mix(0.42, 1.0, smoothstep(0.0, 0.16, UV.y))", "").replace("vec3(0.036, 0.0145, 0.0070), vec3(0.128, 0.056, 0.0245)", "vec3(0.0135, 0.0066, 0.0038), vec3(0.066, 0.0315, 0.0165)").replace("(0.55 + 0.70 * s.r)", "(0.30 + 1.15 * s.r)").replace("s1 * vec3(0.10) + s2 * col_.rgb * 0.24", "s1 * vec3(0.022) + s2 * col_.rgb * 0.11").replace("about(r, 0.45) * gl * 0.045", "about(r, 0.45) * gl * 0.016")
 		s.code = s.code.replace("SPECULAR_AMOUNT", "1.6"); _sh[which] = s
 	return _sh[which]

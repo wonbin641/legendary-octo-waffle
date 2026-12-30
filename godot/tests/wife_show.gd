@@ -3,7 +3,7 @@ extends Node3D
 ## numbers for the tools (tools/wife/posed.py). A real window for pictures (xvfb-run, --rendering-driver vulkan), --headless for the numbers:
 ##   res://tests/wife_show.tscn -- --out=/tmp/w --shots=0,90/5,180/2/33/3   (degrees round / degrees up / the height looked at / how much closer; or, with --poses=FILE, the
 ##       lens and the pose of one of the pictures: --shots=g,a) [--box=x0,y0,x1,y1 of a picture 1500 x 2000] [--look=smile:.6,blink:1] [--lod=0] [--soft=0.6] [--light: her light form]
-##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55] [--box=x0,y0,x1,y1 of the film, 720 x 1280; or --box=face: her head, wherever it is] [--quick: no shadows, not smoothed: for the tools] [--back=FILE: the film's own bare studio behind her] [--amb=0.45 --key=1.05 --lamp=0.28,0.50,0.82: the light all round, the lamp and where it stands]
+##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55] [--box=x0,y0,x1,y1 of the film, 720 x 1280; or --box=face: her head, wherever it is] [--quick: no shadows, not smoothed: for the tools] [--back=FILE: the film's own bare studio behind her] [--amb=0.45 --key=1.05 --lamp=0.28,0.50,0.82: the light all round, the lamp and where it stands] [--soft=2: how soft its shadows are on her (degrees), --floor=5: and on the floor, --fall=0.6,0.7,0.3: where the lamp stands for that one]
 ##   res://tests/wife_show.tscn -- --out=FILE --at=v1:0,clip:bars:5.2[,st:g]
 ##   res://tests/wife_show.tscn -- --out=FILE --held=sip:1.2,locked:3.6   (shots of GiantSecret and the second in them: her arms, her hands and the things they hold, in her own space: tools/wife/grips.py)
 ## The two files are made by tools/wife (posejson.py: w/poses.json; takes.py cams: w/cams.json)
@@ -23,13 +23,13 @@ func room(back: Color, amb: float, lamps: Array, lamp_at: Vector3) -> void:
 	if opt.has("take"): env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = back; env.fog_depth_begin = 95.0; env.fog_depth_end = 190.0; env.fog_density = 1.0   # (the floor goes over into the wall)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if opt.has("quick") else Viewport.MSAA_4X; cam = Camera3D.new(); cam.near = 1.0; cam.far = 500.0; add_child(cam); cam.current = true; cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	for d: Array in lamps:
-		var l := DirectionalLight3D.new(); add_child(l); l.look_at_from_position(Vector3.ZERO, d[0], Vector3.UP); l.light_energy = d[1]; l.light_color = d[2]; l.shadow_enabled = d[3] and not opt.has("quick"); l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 140.0; l.shadow_bias = 0.03; l.shadow_normal_bias = 0.8; l.light_angular_distance = float(opt.get("soft", "0.6")); if d.size() > 4: l.light_cull_mask = d[4]
+		var l := DirectionalLight3D.new(); add_child(l); l.look_at_from_position(Vector3.ZERO, d[0], Vector3.UP); l.light_energy = d[1]; l.light_color = d[2]; l.shadow_enabled = d[3] and not opt.has("quick"); l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 140.0; l.shadow_bias = 0.03; l.shadow_normal_bias = 0.8; l.light_angular_distance = float(d[5]) if d.size() > 5 else float(opt.get("soft", "0.6")); if d.size() > 4: l.light_cull_mask = d[4]
 	RenderingServer.directional_shadow_atlas_set_size(8192, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)   # (as at 최고: finest.gd)
 	rig.room(Vector3(0.80, 0.80, 0.80), Vector3(0.55, 0.55, 0.56), Vector3(0.30, 0.29, 0.28), lamp_at, Vector3(1.6, 1.55, 1.5))
 
 # ---------------- the studio ----------------
 func studio() -> void:
-	room(Color(0.70, 0.69, 0.685), 0.50, [[Vector3(-0.28, -0.50, -0.82), 1.15, Color(1.0, 1.0, 0.985), true], [Vector3(0.75, -0.35, -0.55), 0.18, Color(0.98, 0.99, 1.0), false], [Vector3(-0.80, -0.32, 0.50), 0.42, Color.WHITE, true], [Vector3(0.80, -0.32, 0.50), 0.30, Color.WHITE, true]], Vector3(0.28, 0.50, 0.82))
+	room(Color(0.70, 0.69, 0.685), 0.50, [[Vector3(-0.28, -0.50, -0.82), 1.15, Color(1.0, 1.0, 0.985), true], [Vector3(-0.74, -0.30, 0.75), 0.42, Color.WHITE, true], [Vector3(0.74, -0.30, 0.75), 0.30, Color.WHITE, true]], Vector3(0.28, 0.50, 0.82))
 	var i := 0
 	for s: String in str(opt.get("shots", "0")).split(","):
 		stand(s); await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [opt.out, i]); print("shot ", s); i += 1
@@ -42,6 +42,9 @@ func stand(s: String) -> void:
 		for b in (q.L as Array).size(): p.L[b] = turn(q.L[b])
 		for h in 2: p.grip(h, 0.24, -0.12); p.L[GiantBones.B_EYEL + h] = Quaternion(p.who.gaze[h], Vector3.BACK) * p.L[GiantBones.B_EYEL + h]   # (her hands hang at ease; she looks at the lens as she looks at anything)
 		cam.transform = Transform3D(); p.solve(false)
+		if q.has("tail"):   # (her tail of hair hangs in every picture elsewhere: pushed there by so much of its weight, to her left and forward; the rest of her hair as it was made)
+			rig.flung = Vector2(q.tail[0], q.tail[1]); rig.hang(); rig.sway(0.0)
+			for j in range(rig.chains[1], rig.nodes.size()): rig.turns[j] = Vector4(0, 0, 0, 1); rig.moves[j] = Vector4.ZERO
 	else:
 		p.root = p.who.rest[0]; p.solve(false); var e := s.split("/"); var a := deg_to_rad(float(e[0])); var b := deg_to_rad(float(e[1]) if e.size() > 1 else 2.3); var o := Vector3(0, float(e[2]) if e.size() > 2 else 20.0, 0); f *= float(e[3]) if e.size() > 3 else 1.0
 		cam.look_at_from_position(o + Vector3(sin(a) * cos(b), sin(b), cos(a) * cos(b)) * 77.0, o)
@@ -51,10 +54,10 @@ func stand(s: String) -> void:
 
 # ---------------- a take before its film's lens ----------------
 func film() -> void:
-	var q: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(opt.cams)) as Dictionary)[opt.take]; var wall := Color(0.824, 0.826, 0.820); var at := Array(str(opt.get("lamp", "0.28,0.50,0.82")).split(",")).map(func(t: String) -> float: return float(t)); var lamp := Vector3(at[0], at[1], at[2])
-	room(wall, float(opt.get("amb", "0.45")), [[-lamp, float(opt.get("key", "1.05")), Color(1.0, 1.0, 0.985), true], [Vector3(0.75, -0.35, -0.55), 0.18, Color(0.98, 0.99, 1.0), false], [Vector3(-0.80, -0.32, 0.50), 0.42, Color.WHITE, true, 1], [Vector3(0.80, -0.32, 0.50), 0.30, Color.WHITE, true, 1]], lamp); cam.fov = rad_to_deg(2.0 * atan(640.0 / float(q.f)))
+	var q: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(opt.cams)) as Dictionary)[opt.take]; var wall := Color(0.824, 0.826, 0.820); var at := Array(str(opt.get("lamp", "0.28,0.50,0.82")).split(",")).map(func(t: String) -> float: return float(t)); var lamp := Vector3(at[0], at[1], at[2]); var fa := Array(str(opt.get("fall", opt.get("lamp", "0.28,0.50,0.82"))).split(",")).map(func(t: String) -> float: return float(t)); var fall := Vector3(fa[0], fa[1], fa[2])
+	room(wall, float(opt.get("amb", "0.45")), [[-lamp, float(opt.get("key", "1.05")), Color(1.0, 1.0, 0.985), true, 1], [-fall, float(opt.get("key", "1.05")), Color(1.0, 1.0, 0.985), true, 2, opt.get("floor", opt.get("soft", "0.6"))], [Vector3(0.75, -0.35, -0.55), 0.18, Color(0.98, 0.99, 1.0), false], [Vector3(-0.80, -0.32, 0.50), 0.42, Color.WHITE, true, 1], [Vector3(0.80, -0.32, 0.50), 0.30, Color.WHITE, true, 1]], lamp); cam.fov = rad_to_deg(2.0 * atan(640.0 / float(q.f)))
 	var g := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = Vector2(600, 600); g.mesh = pl; var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.885, 0.888, 0.875); gm.roughness = 0.9; gm.metallic_specular = 0.2; g.material_override = gm; g.layers = 2; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)   # (the studio the pictures were made in; the lamps behind her leave the floor alone)
-	if opt.has("back"): bare(g, lamp)
+	if opt.has("back"): bare(g, fall)
 	var from := int(opt.get("from", "0")); var to := int(opt.get("to", "239")); var step := int(opt.get("step", "1")); var still := Array(str(opt.still).split(",")).map(func(t: String) -> int: return int(t)) if opt.has("still") else []; var look := []; var i := maxi(from - 12, 0); var n := 0
 	for k in (q.at as Array).size(): look.push_back([k / 24.0, v3(q.at[k]), 0])
 	moves.play({"take": {"of": opt.take, "whole": true, "eyes": 0.8}, "look": look}, i / 24.0); rig.frame(0.0)
@@ -63,6 +66,7 @@ func film() -> void:
 		if i >= from and ((still.is_empty() and (i - from) % step == 0) or i in still):
 			cam.transform = Transform3D(Basis(Vector3.RIGHT, float(q.pitch)), v3(q.at[i]))
 			if opt.has("box"): var b: Array = q.face[i] if str(opt.box) == "face" else Array(str(opt.box).split(",")).map(func(t: String) -> float: return float(t)); cam.set_frustum((b[3] - b[1]) / float(q.f) * cam.near, Vector2((b[0] + b[2]) * 0.5 - 360.0, 640.0 - (b[1] + b[3]) * 0.5) / float(q.f) * cam.near, cam.near, cam.far)
+			if opt.has("back"): (g.material_override as ShaderMaterial).set_shader_parameter("foot", soles())
 			rig.show_lod(int(opt.get("lod", "0"))); await get_tree().process_frame; await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); n += 1
 			if im.get_width() > 1000: im.shrink_x2()   # (drawn twice as fine, as the game's top level is)
 			im.save_jpg("%s_%04d.jpg" % [opt.out, i], 0.95)
@@ -77,11 +81,27 @@ func bare(floor_: MeshInstance3D, lamp: Vector3) -> void:
 		var s := Shader.new(); var m := ShaderMaterial.new(); s.code = BARE % ["unshaded, depth_draw_never, cull_disabled" if k == 0 else "ambient_light_disabled", "POSITION = vec4(VERTEX.xy, 0.000001, 1.0);" if k == 0 else ""]; m.shader = s; m.set_shader_parameter("back", t); m.set_shader_parameter("lamp", lamp); m.set_shader_parameter("part", Vector4(b.x / 720.0, b.y / 1280.0, b.z / 720.0, b.w / 1280.0))
 		if k == 1: floor_.material_override = m
 		else: var w := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2, 2); w.mesh = q; m.render_priority = -100; w.material_override = m; w.custom_aabb = AABB(Vector3.ONE * -900.0, Vector3.ONE * 1800.0); w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w.layers = 2; add_child(w)
+## where the soles of her shoes are: heel, ball and tip of each, and half how broad it is there
+func soles() -> Array:
+	var o := []; var p := rig.pose
+	for h in 2:
+		for q: Array in [[0.1710, 0.0087, 0.0346, 0], [0.1572, 0.1527, 0.0456, 0], [0.1490, 0.1710, 0.0375, 1]]:
+			var b := (GiantBones.B_FTL if q[3] == 0 else GiantBones.B_TOEL) + h * 24; var v := Vector3(q[0] * (1.0 if h == 0 else -1.0), 0.0, q[1]) * WifeBones.K; var rest: Vector3 = p.who.rest[b]; var at: Vector3 = p.P[b] + p.G[b] * (v - rest); o.push_back(Vector4(at.x, at.y, at.z, float(q[2]) * WifeBones.K))
+	return o
 const BARE := """shader_type spatial; render_mode fog_disabled, specular_disabled, %s;
-uniform sampler2D back : source_color, filter_linear, repeat_disable; uniform vec4 part; uniform vec3 lamp;
+uniform sampler2D back : source_color, filter_linear, repeat_disable; uniform vec4 part; uniform vec3 lamp; uniform vec4 foot[6];
 void vertex() { %s }
-void fragment() { ALBEDO = texture(back, part.xy + SCREEN_UV * part.zw).rgb; }
-void light() { if (dot(normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz), normalize(lamp)) > 0.999) DIFFUSE_LIGHT += vec3(mix(0.47, 1.0, ATTENUATION)); }
+float under(vec3 w) {   // (hardly any light gets between a sole and the floor: a dark line close round each shoe, gone when it is lifted)
+	float o = 1.0;
+	for (int f = 0; f < 6; f += 3) {
+		float q = 0.0;
+		for (int s = f; s < f + 2; s++) { vec4 a = foot[s]; vec4 e = foot[s + 1] - a; float t = clamp(dot(w.xz - a.xz, e.xz) / max(dot(e.xz, e.xz), 0.0001), 0.0, 1.0); vec4 c = a + e * t; float d = max(length(w.xz - c.xz) - c.w, 0.0); float h = max(c.y, 0.0); float r = d / (0.13 + h * 0.6); q = max(q, 0.66 * exp(-r * r - h * 3.2) + 0.24 * exp(-d / (0.42 + h) - h * 1.2)); }
+		o *= 1.0 - q;
+	}
+	return o;
+}
+void fragment() { ALBEDO = texture(back, part.xy + SCREEN_UV * part.zw).rgb; vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; if (foot[0].w > 0.0 && w.y < 1.0) ALBEDO *= under(w); }
+void light() { if (dot(normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz), normalize(lamp)) > 0.999) DIFFUSE_LIGHT += vec3(mix(0.72, 1.0, ATTENUATION)); }
 """
 
 # ---------------- her pose in numbers ----------------

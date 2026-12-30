@@ -25,6 +25,9 @@ grips) (cd "$GAME" && $GODOT --headless --path . res://tests/wife_show.tscn -- -
 laugh) for r in 1 2 3 4; do   # (after pack: her face drawn through the films' lens and read with the same eyes, what it lacks put into the takes, and once more)
          for v in v1 v3; do xvfb-run -a -s "-screen 0 640x640x24" $GODOT --rendering-driver vulkan --resolution 640x640 --path "$GAME" res://tests/wife_show.tscn -- "--out=$WIFE_WORK/out/f_H$v" --take=$v "--cams=$W/cams.json" --box=face --quick --lod=1 < /dev/null; $FIND mpgame.py $v "out/f_H${v}_%04d.jpg"; done
          $PY smiled.py v1 v3; $PY takes.py v1 v3; $PY takes.py pack; (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null); done
+       # her brows last: every sixth frame drawn once more, and measured in the picture itself
+       for v in v1 v3; do xvfb-run -a -s "-screen 0 640x640x24" $GODOT --rendering-driver vulkan --resolution 640x640 --path "$GAME" res://tests/wife_show.tscn -- "--out=$WIFE_WORK/out/f_B$v" --take=$v "--cams=$W/cams.json" --box=face --quick --step=6 < /dev/null; $FIND mpgame.py $v "out/f_B${v}_%04d.jpg"; done
+       HEADS="$WIFE_WORK/out/f_B%s_%04d.jpg" $PY brows.py v1 v3; $PY takes.py v1 v3; $PY takes.py pack; (cd "$GAME" && $GODOT --headless --path . -s "$HERE/takes.gd" -- "$W" < /dev/null)
        [ "$GAME" -ef "$ROOT/godot" ] || cp "$GAME/art/wife/wife_takes.res" "$ROOT/godot/art/wife/"; GODOT=$GODOT "$ROOT/tools/pack_res.sh" "$ROOT/godot/art/wife/wife_takes.res" ;;
 guide) xvfb-run -a -s "-screen 0 1024x1024x24" $GODOT --rendering-driver vulkan --resolution 1024x1024 --path "$GAME" res://tests/wife_face.tscn -- "out=$WIFE_WORK/out/face" < /dev/null; $PY guideface.py "$WIFE_WORK/out/face" ;;
 *)     echo "see|fit|head|suit|flesh|films|pack|ear|hands|grips|laugh|guide (README.md)"; exit 1 ;;

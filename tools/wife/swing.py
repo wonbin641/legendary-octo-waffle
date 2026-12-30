@@ -27,13 +27,19 @@ def _yaw(M):
 @njit(cache=True)
 def _way(j, M, Y, seg, fix, long): d = M @ seg[j] * fix[j] + Y @ seg[j] * (1 - fix[j]); return d * (long[j] / max(np.sqrt((d * d).sum()), 1e-5))
 @njit(cache=True)
+def _out(p, A, E, off):
+    for z in range(len(A)):
+        ea = E[z] - A[z]; w = p - (A[z] + ea * min(max(((p - A[z]) * ea).sum() / max((ea * ea).sum(), 1e-6), 0.), 1.)); r = off[z]; wl = np.sqrt((w * w).sum())
+        if wl < r and wl > 1e-4: p = p + w * ((r - wl) / wl)
+    return p
+@njit(cache=True)
 def _run(Q, O, A, E, nodes, seg, long, fix, off, push, dt, drag_, rub, heave, i0, i1, HP, HV, VR):
     """frames i0 to i1 of the swing, going on from what HP, HV, VR hold of the frame before; push: sideways and back, shares of what pulls it down"""
-    m = len(nodes); eq = np.zeros((m, 3)); ns = A.shape[1]
+    m = len(nodes); eq = np.zeros((m, 3))
     for i in range(i0, i1):
         if i == 0:
             M = _rm(Q[0]); Y = _yaw(M); hp = np.zeros((m, 3)); hv = np.zeros((m, 3)); hp[0] = O[0] + M @ nodes[0]; vr = np.zeros(3)
-            for j in range(1, m): hp[j] = hp[j - 1] + _way(j, M, Y, seg, fix, long)
+            for j in range(1, m): hp[j] = _out(hp[j - 1] + _way(j, M, Y, seg, fix, long), A[0], E[0], off[j])
         else: hp = HP[i - 1].copy(); hv = HV[i - 1].copy(); vr = VR[i - 1].copy()
         k0 = max(i - 1, 0); o0 = O[k0]; go = np.zeros(3)
         if i == 1: go = (O[1] - O[0]) / dt; hp = hp + (O[1] - O[0]); hv[:] = go; o0 = O[1]   # (just hung, and she is on her way: it goes with her)
@@ -51,13 +57,10 @@ def _run(Q, O, A, E, nodes, seg, long, fix, off, push, dt, drag_, rub, heave, i0
                 if j > 1:   # (no joint bends by more than some fifty degrees)
                     b = (hp[j - 1] - hp[j - 2]) / long[j - 1]; co = (d * b).sum()
                     if co < .64: d = d + b * ((.64 - co) * 1.5); d = d / max(np.sqrt((d * d).sum()), 1e-5)
-                p = hp[j - 1] + d * long[j]; free = p.copy()
-                for z in range(ns):
-                    ea = E[i, z] - A[i, z]; w = p - (A[i, z] + ea * min(max(((p - A[i, z]) * ea).sum() / max((ea * ea).sum(), 1e-6), 0.), 1.)); r = off[j, z]; wl = np.sqrt((w * w).sum())
-                    if wl < r and wl > 1e-4: p = p + w * ((r - wl) / wl)
+                free = hp[j - 1] + d * long[j]; p = _out(free, A[i], E[i], off[j])
                 v = (free - was) / dh; ot = p - free; ol = np.sqrt((ot * ot).sum())
                 if ol > 1e-5: ot = ot / ol; v = v - ot * min((v * ot).sum(), 0.); v = v * .96
-                sp = np.sqrt((v * v).sum()); hv[j] = v * min(1., 220. / max(sp, 1e-9)); hp[j] = p
+                sp = np.sqrt((v * v).sum()); hv[j] = v * min(1., (220. if i > 0 else 40.) / max(sp, 1e-9)); hp[j] = p
         HP[i] = hp; HV[i] = hv; VR[i] = go if i == 1 else vr
 @njit(cache=True)
 def _cost(HP, half, R, at, f, S, nS, share, D, know, zb, hd, i0, i1, out):

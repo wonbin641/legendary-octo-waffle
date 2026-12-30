@@ -3,6 +3,7 @@ import json, os, sys, numpy as np, pose as PO, base as B
 from scipy.spatial.transform import Rotation as Ro
 from place import *
 K = 25.5; GR = .8712
+TAIL = dict(g=(.03, .06), a=(.10, -.04), h=(-.12, 0), f=(0, -.065))   # (her tail of hair hangs a little elsewhere in every picture: pushed there by so much of its weight, to her left and forward)
 Q = PO.joints(np.load(W + 'head2_c.npz')['V']); HP = np.load(W + 'head_pose.npz'); Qg = PO.joints(np.load(W + 'head4.npz')['V'].astype(float)); o = {}; raw = {}
 import locks as LK
 from scipy.optimize import least_squares as LS
@@ -39,5 +40,5 @@ for v in 'gahfdecb':
     Hh, Sh = (G[h], S[h]) if v not in HD else HD[v]; L[h] = [round(float(x), 6) for x in Ro.from_matrix(G[B.PAR[h]].T @ Hh).as_quat()]; off = (Hh @ Q[h] + Sh - pos[h]) * K   # (the pictures do not agree with one body everywhere: how far the head they show is from where the neck puts it)
     for b, ax, dg in FIX.get(v, ()): i = B.JI[b]; L[i] = [round(float(x), 6) for x in (Ro.from_rotvec(np.radians(dg) * np.array(ax, float)) * Ro.from_quat(L[i])).as_quat()]
     for b, q in HF.get(v, {}).items(): L[int(b)] = q
-    root = (G[0] @ Q[0] + S[0]) * K; o[v] = dict(f=float(f), root=root.round(4).tolist(), L=L, head=off.round(4).tolist()); raw[v] = dict(o[v], L=[was[b] if b in (26, 27, 28, 29, 50, 51, 52, 53) else L[b] for b in range(54)]); print(v, round(float(f), 1), root.round(2), 'det', round(float(np.linalg.det(G[0])), 4))
+    root = (G[0] @ Q[0] + S[0]) * K; o[v] = dict(f=float(f), root=root.round(4).tolist(), L=L, head=off.round(4).tolist(), tail=TAIL.get(v, (0, 0))); raw[v] = dict(o[v], L=[was[b] if b in (26, 27, 28, 29, 50, 51, 52, 53) else L[b] for b in range(54)]); print(v, round(float(f), 1), root.round(2), 'det', round(float(np.linalg.det(G[0])), 4))
 json.dump(o, open(W + 'poses.json', 'w')); json.dump(raw, open(W + 'poses_raw.json', 'w'))   # (the second: with her shoes as the legs alone have them, for feet.py)
