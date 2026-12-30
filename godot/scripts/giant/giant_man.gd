@@ -124,7 +124,7 @@ void fragment() {
 	thin_ = line_ ? mix(0.15, 1.0, root_) : 1.0; float hoar = col.g; float ao = col.r * mix(0.40, 1.0, s.g) * mix(line_ ? 0.62 : 0.42, 1.0, root_);
 	 vec3 base = mix(vec3(0.036, 0.0145, 0.0070), vec3(0.128, 0.056, 0.0245), clamp(col.b * 0.55 + s.b * 0.55 - 0.05, 0.0, 1.0)) * (0.55 + 0.70 * s.r); if (line_) base *= 1.0 + 0.25 * (1.0 - root_); float grey = smoothstep(0.20, 0.62, hoar * 0.95 + (s.b - 0.5) * 0.9) * step(0.02, hoar); base = mix(base, vec3(0.43, 0.42, 0.405) * (0.36 + 0.88 * s.r), grey); hoar = grey;
 #endif
-	vec3 n = NORMAL; vec3 T = TANGENT - n * dot(n, TANGENT); float tl_ = dot(T, T); T = tl_ > 0.0001 ? T / sqrt(tl_) : normalize(cross(n, vec3(0.31, 0.2, 0.93))); way_ = normalize(T + n * (s.b - 0.5) * 0.22); col_ = vec4(mix(base * 3.2 + 0.02, vec3(0.75), hoar), (ao < 0.2 ? 0.10 : mix(0.25, 1.0, ao)) * thin_);
+	vec3 n = normalize(NORMAL); vec3 T = TANGENT - n * dot(n, TANGENT); float tl_ = dot(T, T); T = tl_ > 0.0001 ? T / sqrt(tl_) : normalize(cross(n, vec3(0.31, 0.2, 0.93))); way_ = normalize(T + n * (s.b - 0.5) * 0.22); col_ = vec4(mix(base * 3.2 + 0.02, vec3(0.75), hoar), (ao < 0.2 ? 0.10 : mix(0.25, 1.0, ao)) * thin_);
 	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz; float tv = dot(way_, VIEW); float gl = pow(max(1.0 - tv * tv, 0.0), 6.0);
 	ALBEDO = albedo_of(base); EMISSION = albedo_of(about(r, 0.45) * gl * 0.045 * col_.a + col_.rgb * about(out_, 1.0) * 0.05 * col_.a); AO = mix(0.10, 1.0, ao); AO_LIGHT_AFFECT = 0.55; ROUGHNESS = 0.5; SPECULAR = 0.3;
 #ifdef FRINGE
