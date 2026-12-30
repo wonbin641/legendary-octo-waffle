@@ -5,20 +5,22 @@ import numpy as np, cv2, sys, time, rast, bones as BN, body as B, weights as WT,
 from scipy.spatial import cKDTree; from unfold import MO,EO,EI,HAP,FOB
 from final import SWAP
 IX=BN.IX; NB=BN.NB; ss=B.ss; nz=PT.nz
-# ---- 털 무늬: 여덟 묶음(앞 넷은 빽빽하고 뒤 넷은 성기다). 빨강 = 덮은 정도, 초록 = 밝기
-NS=8
-def strands(w=128,h=512,seed=11,up=3):
-    """젖은 붓처럼 가닥가닥 뭉친 거친 털: 뿌리는 꽉 차고 끝으로 갈수록 갈라져 뾰족해진다. 가닥 안에는 가는 털의 밝고 어두운 줄"""
+# ---- 털 무늬: 열여섯 묶음(앞 여덟은 빽빽하고 뒤 여덟은 성기다). 빨강 = 덮은 정도, 초록 = 밝기
+NS=16
+def strands(w=64,h=512,seed=11,up=4):
+    """묶음 하나에 가닥 두셋, 가닥 하나에 털 열몇 올: 뿌리에서 퍼져 있다가 끝으로 가며 바늘처럼 모이고, 사이는 비어 있다. 잎 모양의 덩어리가 되지 않게 성긴 끝과 삐져나온 털을 섞는다"""
     rs=np.random.RandomState(seed); A=np.zeros((h,w*NS),np.float32); L=np.zeros((h,w*NS),np.float32); W_,H_=w*up,h*up; Y=(np.arange(H_)+.5)/H_; Xg=(np.arange(W_)+.5)/W_
-    from scipy.ndimage import gaussian_filter1d as g1, distance_transform_edt as edt
     for k in range(NS):
-        a=np.zeros((H_,W_),np.float32); l=np.full((H_,W_),.5,np.float32); dense=k<4; n=14 if dense else 8; cs=(np.arange(n)+.5)/n*(.82 if dense else .70)+(.09 if dense else .15); lk=[]
-        for i in rs.permutation(n): c=cs[i]+rs.randn()*.016; lk.append((c,rs.uniform(.62,1.0) if dense else rs.uniform(.50,.99),rs.uniform(.044,.080) if dense else rs.uniform(.024,.050),rs.randn()*.055+(c-.5)*rs.uniform(-.25,.40),rs.uniform(1.2,2.4),rs.uniform(0,6.28),rs.uniform(3,8),rs.uniform(1.0,1.7) if dense else rs.uniform(.75,1.2),float(np.clip(.5+.06*rs.randn(),.34,.68))))
-        for i in range(26 if dense else 26): c=rs.uniform(.05,.95); lk.append((c,rs.uniform(.60,1.0),rs.uniform(.0045,.0105),rs.randn()*.12+(c-.5)*rs.uniform(-.2,.6),rs.uniform(1.2,2.6),rs.uniform(0,6.28),rs.uniform(3,9),3.0,float(np.clip(.58+.10*rs.randn(),.3,.9))))      # 삐져나온 털
-        for c,tip,w0,bend,pw,ph,fr,p,g in lk:
-            t=Y/tip; x=c+bend*Y**pw+.013*np.sin(ph+fr*Y)*Y; hw=w0*np.maximum(1-np.clip(t,0,1)**p,0); d=(Xg[None]-x[:,None])/np.maximum(hw[:,None],1e-5); q=np.clip((1-np.abs(d))*hw[:,None]*W_/1.6,0,1)*(t<1)[:,None]; m=max(int(w0*W_/1.6),3); st=g1(rs.randn(m),.5); st=st/(np.abs(st).max()+1e-6); s_=np.interp((d*.5+.5).clip(0,1),np.linspace(0,1,m),st); v=np.clip(g+.44*s_-.12*np.clip(np.abs(d),0,1)**3,0,1); l=l*(1-q)+v*q; a=np.maximum(a,q)
+        dense=k<NS//2; a=np.zeros((H_,W_),np.float32); l=np.full((H_,W_),.5,np.float32); hairs=[]; n=3 if dense else 2; cs=(np.arange(n)+.5)/n*.84+.08
+        for c in cs+rs.randn(n)*.03:
+            tip=rs.uniform(.82,1.0); w0=rs.uniform(.120,.170) if dense else rs.uniform(.100,.150); wv=(rs.randn()*.07+(c-.5)*rs.uniform(-.3,.2),rs.uniform(1.3,2.2),rs.uniform(0,6.28),rs.uniform(3,7)); tone=rs.randn()*.05; m=rs.randint(13,18) if dense else rs.randint(8,12)
+            for o in (np.arange(m)+.5)/m*2-1+rs.randn(m)*.06: hairs.append((0,c,o*w0,tip*(1-abs(o)**1.4*rs.uniform(.05,.30))*rs.uniform(.78,1.0),tip,wv,rs.uniform(.011,.017),float(np.clip(.52+tone+.16*rs.randn(),.10,1)),rs.uniform(.45,.90) if rs.rand()<.8 else rs.uniform(-.1,.4),rs.uniform(0,6.28)))
+        for _ in range(5 if dense else 7): c=rs.uniform(.08,.92); hairs.append((1,c,0,rs.uniform(.6,1.0),1.0,(rs.randn()*.16+(c-.5)*rs.uniform(-.3,.5),rs.uniform(1.2,2.4),rs.uniform(0,6.28),rs.uniform(3,8)),rs.uniform(.009,.013),float(np.clip(.60+.13*rs.randn(),.2,1)),.5,rs.uniform(0,6.28)))      # 삐져나온 털
+        for z in np.argsort([q[0]+rs.rand()*.9 for q in hairs]):
+            _,c,o,tj,tip,(be,pw,ph,fr),hw0,g,cv,p2=hairs[z]; t=Y/tj; x=c+o*(1-cv*np.clip(Y/tip,0,1)**.95)+be*Y**pw+.02*np.sin(ph+fr*Y)*Y+.008*np.sin(p2+11*Y)*Y; hw=hw0*np.sqrt(np.clip(1-t**2.2,0,1)); d=np.abs(Xg[None]-x[:,None]); q=np.clip((hw[:,None]-d)*W_+.5,0,1)*np.clip(hw[:,None]*W_*1.3,0,1)*(t<1)[:,None]
+            a=np.maximum(a,q); l=l*(1-q)+q*np.clip(g*(.82+.22*np.sin(p2+Y*5))[:,None]*(1.10-.35*np.clip(d/np.maximum(hw[:,None],1e-5),0,1)**2),0,1)
         A[:,k*w:(k+1)*w]=cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA); L[:,k*w:(k+1)*w]=cv2.resize(l*a,(w,h),interpolation=cv2.INTER_AREA)
-    M=A>.10; L=np.where(M,L/np.maximum(A,.05),0); i=edt(~M,return_distances=False,return_indices=True); L=np.clip(L[i[0],i[1]],0,1); return np.stack([np.zeros_like(A),L,A],-1)      # (OpenCV는 BGR: 빨강이 A)
+    M=A>.10; L=np.where(M,L/np.maximum(A,.05),0).astype(np.float32); G=lambda a: cv2.GaussianBlur(a.astype(np.float32),(0,0),6); f=G(L*M); c=G(M); L=np.where(M,L,np.where(c>.01,f/np.maximum(c,.01),.5)); return np.stack([np.zeros_like(A),np.clip(L,0,1),A],-1)      # (빈 곳의 밝기는 둘레의 털에서: 작은 사본에서 얼룩지지 않는다. OpenCV는 BGR: 빨강이 A)
 # ---- 결
 def rough(P,N,Wt):
     """부위마다의 큰 흐름(살갗에 붙이기 전)"""
@@ -49,23 +51,52 @@ def scatter(S,rng,dens,even=.60):
             for j in t.query_ball_point(P[i],rad[i]):
                 if j>i: keep[j]=False
     return f[keep],b[keep],P[keep]
+def wave(P,rng,lo,hi,n=30):
+    """겉면 위의 매끄러운 무늬(흩어짐 1, 물결의 길이 lo~hi m): 이웃한 털은 결도 밝기도 비슷해야 털로 보이고, 제각각이면 잎처럼 보인다"""
+    k=nz(rng.randn(n,3))*(2*np.pi/rng.uniform(lo,hi,n))[:,None]; return np.sin(P@k.T+rng.rand(n)*2*np.pi).sum(1)*np.sqrt(2/n)
 class Cards:
     def __init__(o): o.V=[];o.N=[];o.U=[];o.S=[];o.W=[];o.M=[];o.F=[];o.n=0
-    def add(o,X,NN,Sd,w,Uv,kd,Wt,tone,t,stiff):
-        c,m=X.shape[:2]; V=np.stack([X-Sd*w[...,None],X+Sd*w[...,None]],2); o.V.append(V.reshape(-1,3)); o.N.append(np.repeat(NN[:,:,None],2,2).reshape(-1,3)); o.U.append(Uv.reshape(-1,2)); e=np.array([.03,.97]); o.S.append(np.stack([np.broadcast_to((kd[:,None,None]+e[None,None,:])/NS,(c,m,2)),np.broadcast_to(1-t[...,None],(c,m,2))],-1).reshape(-1,2)); o.W.append(np.repeat(Wt[:,None],m*2,1).reshape(-1,NB)); q=np.zeros((c,m,2,4)); q[...,0]=tone[:,None,None]; q[...,1]=np.clip(t,0,1)[...,None]; q[...,2]=stiff[:,None,None]*t[...,None]; q[...,3]=1; o.M.append(q.reshape(-1,4))
-        i=np.arange(c*m*2).reshape(c,m,2)+o.n; a,b,d,e_=i[:,:-1,0],i[:,:-1,1],i[:,1:,1],i[:,1:,0]; o.F.append(np.r_[np.stack([a,b,d],-1).reshape(-1,3),np.stack([a,d,e_],-1).reshape(-1,3)]); o.n+=c*m*2
+    def add(o,X,NN,Sd,w,uv,kd,Wt,tone,t,stiff):
+        """묶음마다 띠 하나: 줄마다 두 점, 끝은 한 점(뾰족하다)"""
+        c,m=X.shape[:2]; k=2*m-1; e=np.array([-1.0,1.0]); two=lambda a,z: np.concatenate([a[:,:-1].reshape((c,k-1)+a.shape[3:]),z[:,None]],1); pv=lambda a: np.repeat(a[:,:,None],2,2); V=two(X[:,:,None]+Sd[:,:,None]*(w[...,None]*e)[...,None],X[:,-1]); o.V.append(V.reshape(-1,3)); o.N.append(two(pv(NN),NN[:,-1]).reshape(-1,3)); o.U.append(uv(V).reshape(-1,2))
+        o.S.append(two(np.stack([np.broadcast_to((kd[:,None,None]+.5+.45*e)/NS,(c,m,2)),np.broadcast_to(1-t[...,None],(c,m,2))],-1),np.stack([(kd+.5)/NS,1-t[:,-1]],-1)).reshape(-1,2)); o.W.append(np.repeat(Wt[:,None],k,1).reshape(-1,NB)); tt=two(pv(t[...,None]),t[:,-1:]); q=np.ones((c,k,4)); q[...,0]=tone[:,None]; q[...,1]=np.clip(tt[...,0],0,1); q[...,2]=stiff[:,None]*tt[...,0]; o.M.append(q.reshape(-1,4))
+        i=np.arange(c*k).reshape(c,k)+o.n; f=[i[:,[k-3,k-2,k-1]]]
+        for r in range(m-2): f+=[i[:,[2*r,2*r+1,2*r+3]],i[:,[2*r,2*r+3,2*r+2]]]
+        o.F.append(np.concatenate(f)); o.n+=c*k
     def done(o): return dict(V=np.concatenate(o.V),N=nz(np.concatenate(o.N)),U=np.concatenate(o.U),S=np.concatenate(o.S),W=np.concatenate(o.W),M=np.concatenate(o.M)),np.concatenate(o.F)
+class Coat:
+    """한쪽 몸의 털 하나하나가 어떻게 나는지: 뿌리의 자리만 주면 결, 일어선 각도, 길이, 처짐이 정해진다. 큰 물결은 이웃과 함께, 작은 떨림은 저마다"""
+    def __init__(o,S,rng): o.S=S; o.r=rng; k=np.random.RandomState(rng.randint(1<<30)); o.seeds=k.randint(1<<30,size=8)
+    def wav(o,P,i,lo,hi): return wave(P,np.random.RandomState(o.seeds[i]),lo,hi)
+    def look(o,P,jit=1.0):
+        S,rng=o.S,o.r; N,D,L,ba,z=S.at(P); n=len(P); q=dict(N=N,L=L,z=z); arm=q['arm']=np.clip(z['up']+z['fore'],0,1); hd=z['head']; cr=q['cr']=hd*ss(P[:,1],1.44,1.57); belly=ss(-N[:,1],.35,.75)*(1-arm)*(1-hd); leg=np.clip(z['thigh']+z['shank'],0,1); fo=np.clip(z['fore'],0,1)
+        hang=np.exp(-(P[:,0]/.085)**2)*ss(-N[:,1],.10,.55)*ss(P[:,2],.02,.14)*(1-ss(P[:,2],.50,.60))*(1-arm); Ln=np.maximum(L,.022)*np.clip(1+.13*o.wav(P,0,.05,.12)+.13*jit*rng.randn(n),.62,1.36)
+        lift=np.radians(15+9*ss(L,.018,.030)+10*arm+7*fo+11*hd+13*cr+7*z['neck']+13*belly+34*hang+6*leg+(4+4*arm)*o.wav(P,1,.05,.11)+(3.2+2*fo)*jit*rng.randn(n)); lift=np.clip(lift,np.radians(6),np.radians(70)); lift=np.where(L<.02,np.minimum(lift,np.arcsin(np.clip(L/Ln*.75,0,1))),lift)
+        yaw=np.radians((9+8*arm)*o.wav(P,2,.07,.16)+(5+3*arm)*jit*rng.randn(n)); Bn=np.cross(N,D); D=D*np.cos(yaw)[:,None]+Bn*np.sin(yaw)[:,None]; q.update(Ln=Ln,t0=nz(D*np.cos(lift)[:,None]+N*np.sin(lift)[:,None]),sag=(.18+.42*arm+.25*belly+.9*hang-.10*cr)*np.clip(1+.25*o.wav(P,3,.05,.12)+.15*jit*rng.randn(n),.4,1.6),turn=(.0+.55*arm+.2*z['neck'])*o.wav(P,4,.05,.12)); return q
+    def curve(o,P,q,m):
+        """뿌리에서 끝까지의 점: 처음 결대로 일어섰다가 제 무게로 처진다. turn: 끝으로 가며 옆으로 휘는 정도"""
+        N,Ln=q['N'],q['Ln']; seg=m-1; t=np.array([0,.36,.72,1.0] if m==4 else ([0,.62,1.0] if m==3 else [0,1.0])); X=[P-N*.0022]; g=np.array([0,-1.0,0]); Bn=np.cross(N,q['t0'])
+        for i in range(1,m): u=(t[i]+t[i-1])/2; dl=Ln*(t[i]-t[i-1]); a=nz(q['t0']+g*(q['sag']*u*1.5)[:,None]+Bn*(q['turn']*(u-.25))[:,None]); h=((X[-1]-P)*N).sum(1)+(a*N).sum(1)*dl; a=nz(a+N*np.maximum(.0025-h,0)[:,None]/dl[:,None]*1.2); X.append(X[-1]+a*dl[:,None])
+        return np.stack(X,1),np.broadcast_to(t,(len(P),m))
+# 단계마다: 묶음의 수(가까이의 몇 배), 너비, 짧은 털과 긴 털의 마디
+LEVEL=((1.0,1.0,2,3),(.26,1.9,1,2),(.065,3.4,1,1))
 def grow(C,S,rng,side,lv):
     """한쪽 몸의 털. side: 1 왼쪽, -1 오른쪽(거울)"""
-    c=S.V[S.F].mean(1); n0,d0,L0,b0,z0=S.at(c); k_n,k_w,seg=((.90,1.0,3),(.145,2.3,2),(.045,4.0,1))[lv]; Lc=np.maximum(L0,.024*(1-b0)); arm=np.clip(z0['up']+z0['fore'],0,1); w0=.0100+.0050*arm-.0030*z0['head']; lay=1.35+.95*arm+.95*z0['head']+.5*z0['neck']; dens=lay/(Lc*2*w0+1e-6)*ss(L0,.005,.011)*(~np.isin(S.L,(MO,EO,EI,HAP,FOB)))*k_n; dens=np.minimum(dens,6500*k_n)
-    f,b,P=scatter(S,rng,dens); N,D,L,ba,z=S.at(P); n=len(P); arm=np.clip(z['up']+z['fore'],0,1); hd=z['head']; cr=hd*ss(P[:,1],1.44,1.57); belly=ss(-N[:,1],.35,.75)*(1-arm)*(1-hd); Ln=np.maximum(L,.022)*rng.uniform(.72,1.22,n); hang=np.exp(-(P[:,0]/.085)**2)*ss(-N[:,1],.10,.55)*ss(P[:,2],.02,.14)*(1-ss(P[:,2],.50,.60))*(1-arm); leg=np.clip(z['thigh']+z['shank'],0,1); fo=np.clip(z['fore'],0,1); lift=np.radians(17+10*ss(L,.018,.030)+12*arm+8*fo+14*hd+24*cr+8*z['neck']+14*belly+34*hang+6*leg+(7+4*fo)*rng.randn(n)); lift=np.clip(lift,np.radians(7),np.radians(70)); lift=np.where(L<.02,np.minimum(lift,np.arcsin(np.clip(L/Ln*.75,0,1))),lift)
-    yaw=np.radians(15+5*arm)*rng.randn(n); Bn=np.cross(N,D); D=D*np.cos(yaw)[:,None]+Bn*np.sin(yaw)[:,None]; t0=nz(D*np.cos(lift)[:,None]+N*np.sin(lift)[:,None]); sag=(.18+.42*arm+.25*belly+.9*hang-.10*cr)*rng.uniform(.5,1.4,n); m=seg+1; t=np.broadcast_to(np.linspace(0,1,m),(n,m)); X=[P-N*.0022]; T=[t0]; g=np.array([0,-1.0,0])
-    for i in range(1,m): a=nz(t0+g*(sag*(i-.5)/seg*1.5)[:,None]); h=((X[-1]-P)*N).sum(1)+(a*N).sum(1)*Ln/seg; a=nz(a+N*np.maximum(.0025-h,0)[:,None]/(Ln/seg)[:,None]*1.2); X.append(X[-1]+a*(Ln/seg)[:,None]); T.append(a)
-    X=np.stack(X,1); T=np.stack(T,1); Sd=nz(np.cross(N[:,None],T)); r=(.30+.20*arm)*rng.randn(n); Up=nz(np.cross(T,Sd)); Sd=nz(Sd*np.cos(r)[:,None,None]+Up*np.sin(r)[:,None,None]); w=(.0100+.0050*arm-.0030*hd)*k_w*rng.uniform(.75,1.25,n); w=w[:,None]*(.80+.35*np.sin(np.pi*np.clip(t*1.1,0,1)))*(1-.30*t**3); NN=nz(N[:,None]*1.0+T*.22*t[...,None]+Up*.12)
-    u0=(S.uv[f]*b[...,None]).sum(1); off=np.stack([X-Sd*w[...,None],X+Sd*w[...,None]],2)-P[:,None,None]; off=off-N[:,None,None]*(off*N[:,None,None]).sum(-1,keepdims=True); ln=np.linalg.norm(off,axis=-1,keepdims=True); off=off*np.minimum(1,.030/np.maximum(ln,1e-6)); Uv=u0[:,None,None]+np.einsum('njk,nabk->nabj',S.J[f],off); Wt=(S.W[S.F[f]]*b[...,None]).sum(1)
-    kd=np.where(rng.rand(n)<.30+.35*cr,rng.randint(4,NS,n),rng.randint(0,4,n)); tone=np.clip(.5+.20*rng.randn(n),.05,.95); stiff=np.clip(Ln/.095,.12,1)*(1-.5*cr)
-    if side<0: R=np.array([-1,1,1.0]); X,NN,Sd=X*R,NN*R,Sd*R; Wt=Wt[:,SWAP]
-    C.add(X,NN,Sd,w,Uv,kd,Wt,tone,t,stiff); return n
+    k_n,k_w,s0,s1=LEVEL[lv]; half=lambda z,arm: (.0058-.0007*arm-.0026*z['head'])*k_w; c=S.V[S.F].mean(1); n0,d0,L0,b0,z0=S.at(c); Lc=np.maximum(L0,.024*(1-b0)); arm=np.clip(z0['up']+z0['fore'],0,1); lay=(1.35+1.45*arm+1.55*z0['head']+.7*z0['neck'])*(.62+.38*ss(L0,.012,.024)); off=~np.isin(S.L,(MO,EO,EI,HAP,FOB)); dens=np.minimum(lay*k_w/(Lc*2*half(z0,arm)+1e-6),17000)*ss(L0,.005,.011)*off*k_n
+    f,b,P=scatter(S,rng,dens); coat=Coat(S,rng); q=coat.look(P); long_=q['L']>.034
+    # 가닥: 긴 털은 이웃끼리 끝이 모인다(사진의 팔처럼 굵은 가닥들이 되어 흐른다)
+    gf,gb,G=scatter(S,rng,ss(L0,.026,.040)*off/.026**2); gq=coat.look(G,.4)
+    for m,on in((s0+1,~long_),(s1+1,long_)):
+        if not on.any(): continue
+        p={k:(v[on] if k!='z' else {a:h[on] for a,h in v.items()}) for k,v in q.items()}; Q,N,Ln=P[on],p['N'],p['Ln']; n=len(Q); X,t=coat.curve(Q,p,m); GX,_=coat.curve(G,gq,4); d,i=cKDTree(np.c_[G,gq['N']*.03]).query(np.c_[Q,N*.03],workers=4); u=np.clip(t*(Ln/gq['Ln'][i])[:,None],0,1)
+        ts=np.array([0,.36,.72,1.0]); k=np.clip(np.searchsorted(ts,u,side='right')-1,0,2); fr=((u-ts[k])/(ts[k+1]-ts[k]))[...,None]; to=GX[i[:,None],k]*(1-fr)+GX[i[:,None],k+1]*fr; pull=(.50*ss(p['L'],.030,.050)*ss(-d,-.034,-.022)*rng.uniform(.5,1.2,n))[:,None]*t**1.2; X=X+(to-X)*pull[...,None]
+        h=((X-Q[:,None])*N[:,None]).sum(-1); X=X+N[:,None]*np.where(t>0,np.maximum(.0025-h,0),0)[...,None]; T=nz(np.gradient(X,axis=1)); Sd=nz(np.cross(N[:,None],T)); r=(.22+.16*p['arm'])*rng.randn(n); Up=nz(np.cross(T,Sd)); Sd=nz(Sd*np.cos(r)[:,None,None]+Up*np.sin(r)[:,None,None]); w=(half(p['z'],p['arm'])*rng.uniform(.75,1.25,n))[:,None]*np.interp(t,[0,.36,.72,1],[.92,1.0,.56,0]); NN=nz(N[:,None]+T*.18*t[...,None]+Up*.10)
+        fi,bi=f[on],b[on]; u0=(S.uv[fi]*bi[...,None]).sum(1)
+        def uv(V): o=V-Q[:,None]; o=o-N[:,None]*(o*N[:,None]).sum(-1,keepdims=True); l=np.linalg.norm(o,axis=-1,keepdims=True); return u0[:,None]+np.einsum('njk,nak->naj',S.J[fi],o*np.minimum(1,.030/np.maximum(l,1e-6)))
+        Wt=(S.W[S.F[fi]]*bi[...,None]).sum(1); kd=np.where(rng.rand(n)<.30+.30*p['cr'],rng.randint(NS//2,NS,n),rng.randint(0,NS//2,n)); tone=np.clip(.5+.13*coat.wav(Q,5,.03,.09)+.08*rng.randn(n),.05,.95); stiff=np.clip(Ln/.095,.12,1)*(1-.5*p['cr'])
+        if side<0: R=np.array([-1,1,1.0]); X,NN,Sd=X*R,NN*R,Sd*R; Wt=Wt[:,SWAP]; u1=uv; uv=lambda V: u1(V*R)
+        C.add(X,NN,Sd,w,uv,kd,Wt,tone,t,stiff)
+    return len(P)
 def main():
     t0=time.time(); S=Skin(); print('결 %.1fs'%(time.time()-t0)); cv2.imwrite(W+'strands.png',(strands()*255+.5).clip(0,255).astype(np.uint8)); out={}
     for lv in range(3):

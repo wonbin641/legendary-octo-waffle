@@ -372,7 +372,7 @@ void fragment() {
 	float L = k.g; float cut = mix(0.40, 0.30, clamp(lv * 0.4, 0.0, 1.0));   // (further off the picture's smaller copies thin the strands out: a little more of what is left counts)
 	ALPHA = k.r; ALPHA_SCISSOR_THRESHOLD = cut * 0.5; ALPHA_ANTIALIASING_EDGE = cut * 0.5; ALPHA_TEXTURE_COORDINATE = px;   // (a strand's edge covers part of a pixel: the smoothing of edges shows that part)
 	vec3 base = aged(lin(texture(coat_tex, UV, -0.4).rgb) * tint, rp); float root = COLOR.g;
-	base *= (0.45 + 1.10 * L) * (0.70 + 0.60 * COLOR.r) * (0.62 + 0.50 * root); base += vec3(0.0055, 0.0050, 0.0045) * (0.3 + 1.4 * L);   // (even its blackest hair has a sheen)
+	base *= (0.32 + 1.36 * L) * (0.76 + 0.48 * COLOR.r) * mix(0.72, 1.06, smoothstep(0.0, 0.6, root)); base += vec3(0.0055, 0.0050, 0.0045) * (0.3 + 1.4 * L);   // (even its blackest hair has a sheen)
 	base = mix(base, vec3(0.22, 0.155, 0.095) * (0.3 + L), dust * 0.28 * smoothstep(0.6, 0.05, rp.y) * root);
 	float rough = 0.58; float spec = 0.24;
 	for (int i = 0; i < hurt; i++) {   // (soaked round a wound, and down from it)
@@ -384,7 +384,7 @@ void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;   // (a tuft has the light of the mass it lies on, on both its sides)
 	vec3 way = dFdx(VERTEX) * dFdy(UV2.x) - dFdy(VERTEX) * dFdx(UV2.x); float l = length(way); if (l > 1e-9) NORMAL = normalize(NORMAL + way / l * (L - 0.5) * 0.45);   // (each strand turned a little along its own way: the light breaks up along the hair)
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0); base *= 1.0 + 0.45 * rim * rim;
-	ALBEDO = albedo_of(base); ROUGHNESS = rough; SPECULAR = spec; BACKLIGHT = base * 0.3; AO = 0.5 + 0.5 * clamp(root * 2.0, 0.0, 1.0); AO_LIGHT_AFFECT = 0.2;
+	ALBEDO = albedo_of(base); ROUGHNESS = rough; SPECULAR = spec; BACKLIGHT = base * 0.3; AO = 0.65 + 0.35 * clamp(root * 2.0, 0.0, 1.0); AO_LIGHT_AFFECT = 0.2;
 	EMISSION = albedo_of(vec3(0.319, 0.1, 0.033) * flash);
 }
 """
@@ -468,10 +468,11 @@ class Rig:
 		clock = rng.randf() * 20.0; ph = rng.randf(); next_blink = rng.randf_range(0.5, 4.0)
 		last = e.pos; last_yaw = e.yaw; _shuffle(0.05); _afresh(); _put(); _skin()
 
-	## how far off it is: 0 close, 1, 2 far; and how finely it is drawn there (a phone never its finest mesh, as the lion's)
+	## how far off it is: 0 close, 1, 2 far; and how finely it is drawn there (a phone never its finest mesh, as the lion's; nor the
+	## lowest quality, 낮음: its hair is most of its triangles, and without the smoothing of edges the middle one looks the same)
 	func band() -> int:
 		var s: float = e.scale; var d: float = e.dist * e.lens * Gfx.seem; return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
-	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
+	func want_lod() -> int: return maxi(band(), 1 if phone or Gfx.step == 0 else 0)
 	func _meshed() -> void:
 		var lw := want_lod()
 		if lw != lod: lod = lw; mi.mesh = GorillaArt.meshes()[lod]; stand.mesh = GorillaArt.meshes()[1 if lod == 0 else 2]; hair.mesh = GorillaArt.hairs()[lod]
