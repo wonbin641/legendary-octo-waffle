@@ -18473,17 +18473,19 @@ func _ape_strikes(S: Dictionary) -> void:
 		if low < 0.05 or gape < deg_to_rad(18.0) or absf(r.pace - float(K.charge) / sc) > 0.6: bad.push_back([who, "its charge"])
 		if big:   # the leap, by the fight itself
 			for i in 60: e.k.mode = "chase"; r.sync(1.0 / 60.0, _rhino_eye(e))
-			var L: Dictionary = Animals.LEAP; e.k.mode = "crouch"; e.k.t = 0.0; e.k.tgx = e.pos.x; e.k.tgz = e.pos.z + 16.0; en.animals._leaps(e); var o := {"high": 0.0, "over": -9.0, "low": 9.0, "fists": 9.0, "at": 0.0, "left": 0.0, "modes": []}; S.pl.pos = Vector3(0, 0, 60.0); Snd.played.clear(); var t := 0.0
+			var L: Dictionary = Animals.LEAP; e.k.mode = "crouch"; e.k.t = 0.0; e.k.tgx = e.pos.x; e.k.tgz = e.pos.z + 16.0; en.animals._leaps(e); var o := {"high": 0.0, "over": -9.0, "low": 9.0, "fists": 9.0, "at": 0.0, "left": 0.0, "stands": -9.0, "modes": []}; S.pl.pos = Vector3(0, 0, 60.0); Snd.played.clear(); var t := 0.0
 			while t < 4.0:
 				t += 1.0 / 60.0; var d := Vector2(S.pl.pos.x - e.pos.x, S.pl.pos.z - e.pos.z).length(); en.animals._kong(e, 1.0 / 60.0, t, d, e.yaw); e.g.position = e.pos; r.sync(1.0 / 60.0, _rhino_eye(e)); var md: String = e.k.mode
 				if o.modes.is_empty() or o.modes[-1] != md: o.modes.push_back(md); if md == "land": o.at = snappedf(t, 0.01)
 				var fy: float = minf((r.g[GA.HAND] as Transform3D).origin.y, (r.g[GA.HAND + GA.RIGHT] as Transform3D).origin.y)
 				if md == "air": o.high = maxf(o.high, e.pos.y / sc); o.over = maxf(o.over, fy - (r.g[GA.HEAD] as Transform3D).origin.y); o.left = maxf(o.left, r.aloft)
 				if md == "land": o.fists = minf(o.fists, fy)
+				if md == "land" and e.k.t > 0.1 and roundi(e.k.t * 60.0) % 4 == 0:
+					for h in 2: if r.air[h] <= 0.0: o.stands = maxf(o.stands, _ape_rests(r, far, GA.HAND + GA.RIGHT * h, GA.THUMB + 1 + GA.RIGHT * h))
 				if md in ["air", "land"]: o.low = minf(o.low, _rhino_span(r, far).x + e.pos.y / sc)
 				if md == "chase": break
 			said[who].leap = o; said[who].heard = Snd.played.duplicate()
-			if o.modes != ["crouch", "air", "land", "chase"] or o.high < 1.5 or o.over < 0.2 or o.fists > 0.30 or o.low < -0.06 or o.left < 0.95 or Snd.played.count("gorilla_big_slam") != 1 or Snd.played.count("gorilla_big_bark") != 1: bad.push_back([who, "its leap"])
+			if o.modes != ["crouch", "air", "land", "chase"] or o.high < 1.5 or o.over < 0.2 or o.fists > 0.30 or o.stands > 1.5 or o.low < -0.06 or o.left < 0.95 or Snd.played.count("gorilla_big_slam") != 1 or Snd.played.count("gorilla_big_bark") != 1: bad.push_back([who, "its leap"])
 		else:   # down from the roof
 			var p := _ape_new(en, false, Vector3(-30.0, 0, -60.0), 0.0); p.k = en.animals.dropping(); p.fury = true; p.pos.y = 10.0; p.vy = 0.0; Snd.played.clear(); var o := {"low": 9.0, "legs": 0.0, "t": 0.0, "last": 0.0}
 			while o.t < 3.0 and p.k.mode == "drop":
@@ -18494,7 +18496,7 @@ func _ape_strikes(S: Dictionary) -> void:
 			_rhino_gone(en, p)
 		_rhino_gone(en, e)
 	S.pl.pos = Vector3(0, 0, 60.0); S.pl.vel = Vector3.ZERO
-	check(APE + "the owner's \"스킬동작 만들어.\": its fist is at your head the moment the fight lands it, left and right in turn, the giant's from over you; it sinks low before its charge and comes at a gallop with its teeth bared; the giant leaps with both fists over its head and brings them down on the ground as he lands, once heard; those he calls hang loose from the roof and come down on all fours; and in none of it is any part in the ground",
+	check(APE + "the owner's \"스킬동작 만들어.\": its fist is at your head the moment the fight lands it, left and right in turn, the giant's from over you; it sinks low before its charge and comes at a gallop with its teeth bared; the giant leaps with both fists over its head and brings them down on the ground as he lands, once heard, and stands on them (not a hand's breadth over it); those he calls hang loose from the roof and come down on all fours; and in none of it is any part in the ground",
 		bad.is_empty(), [bad, said])
 
 ## drawn by distance, its shadow, the shade under it, a hit's glow; no two alike
@@ -18562,6 +18564,17 @@ func _ape_heard(S: Dictionary) -> void:
 		n == {"roar": [2, 2], "beat": [2, 2], "chest": [3, 3], "bark": [3, 2], "hurt": [3, 2], "die": [2, 1], "swing": [3, 2], "step": [4, 4], "land": [1, 0], "fall": [1, 1], "others": [4, 2, 2], "giant": [2, 2]} and name_ == ["gorilla_grunt", "gorilla_hoot", "gorilla_bark", "gorilla_bark", "gorilla_big_growl", "gorilla_big_bark", "gorilla_big_bark"]
 		and mouth.bark[0] > 18 and mouth.hoot[1] > 9 and mouth.grunt[0] < 12 and mouth["the giant's growl"][0] > 6 and words == {[false, "hoot"]: 6, [false, "grunt"]: 14, [true, "bark"]: 12, [true, "grunt"]: 8, "giant": "growl"} and once == 1 and left < 6 and crowded == 0, [n, name_, mouth, words, once, left, crowded])
 
+## how high over the ground the lowest of its hide on these bones is, cm of one of its size
+func _ape_rests(r, far: Array, from: int, to: int) -> float:
+	var V: PackedVector3Array = far[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = far[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = far[Mesh.ARRAY_CUSTOM1]; var M: PackedVector4Array = r.rows; var low := 9.0
+	for i in V.size():
+		var y := 0.0; var most := 0.0; var on := -1
+		for k in 4:
+			var w := wt[i * 4 + k]; var c := int(bn[i * 4 + k]); var m := M[c * 3 + 1]; y += w * (m.x * V[i].x + m.y * V[i].y + m.z * V[i].z + m.w)
+			if w > most: most = w; on = c
+		if on >= from and on <= to: low = minf(low, y)
+	return snappedf(low * 100.0, 0.1)
+
 ## shot down: over on its side, away from the shot, and gone; the giant cut short in the middle of his roar
 func _ape_dies(en: Enemies) -> void:
 	var said := []; var bad := []; var GA := GorillaArt; var far: Array = GA.meshes()[2].surface_get_arrays(0); var list: Array = Snd._players
@@ -18575,11 +18588,11 @@ func _ape_dies(en: Enemies) -> void:
 		while en.dying.has(e) and t < 9.0:
 			t += 1.0 / 60.0; en.update_dying(1.0 / 60.0)
 			if t < 2.4 and int(t * 60.0) % 4 == 0: o.lowest = minf(o.lowest, _rhino_span(r, far).x)
-			if absf(t - 2.4) < 0.009: var lay := _rhino_span(r, far); o.low = snappedf(lay.x, 0.01); o.high = snappedf(lay.y, 0.01); o.upright = snappedf(absf((r.g[GA.CHEST] as Transform3D).basis.y.y), 0.01); o.back = snappedf((r.g[GA.CHEST] as Transform3D).basis.y.x, 0.01)
+			if absf(t - 2.4) < 0.009: var lay := _rhino_span(r, far); o.low = snappedf(lay.x, 0.01); o.high = snappedf(lay.y, 0.01); o.upright = snappedf(absf((r.g[GA.CHEST] as Transform3D).basis.y.y), 0.01); o.back = snappedf((r.g[GA.CHEST] as Transform3D).basis.y.x, 0.01); o.rests = [_ape_rests(r, far, GA.HEAD, GA.HEAD), _ape_rests(r, far, GA.HAND, GA.THUMB + 1), _ape_rests(r, far, GA.HAND + GA.RIGHT, GA.THUMB + 1 + GA.RIGHT), _ape_rests(r, far, GA.FOOT, GA.HALL), _ape_rests(r, far, GA.FOOT + GA.RIGHT, GA.HALL + GA.RIGHT)]
 		Snd.volume = vol; o.gone = snappedf(t, 0.01); o.slid = snappedf((e.pos.z - z0) / sc, 0.1); o.lowest = snappedf(o.lowest, 0.001); o.heard = Snd.played.duplicate(); o.cut = [before, on.call()]; said.push_back(o); var n_: String = "gorilla_big_" if q[3] else "gorilla_"
-		if e.alive or absf(t - 4.8) > 0.15 or o.upright > 0.25 or o.low < -0.05 or o.low > 0.05 or o.lowest < -0.05 or o.high < 0.4 or o.high > 1.05 or signf(o.back) != signf((q[2] as Vector3).x) or Snd.played.count(n_ + "fall") != 1 or Snd.played.count(n_ + "die") != 1 or (q[3] and o.cut != [1, 0]): bad.push_back(q[0])
+		if e.alive or absf(t - 4.8) > 0.15 or o.upright > 0.25 or o.low < -0.05 or o.low > 0.05 or o.lowest < -0.05 or o.high < 0.4 or o.high > 1.05 or signf(o.back) != signf((q[2] as Vector3).x) or (o.rests as Array).slice(0, 3).any(func(h: float) -> bool: return h < -2.0 or h > 2.5) or (o.rests as Array).slice(3).any(func(h: float) -> bool: return h < -2.0 or h > 5.5) or Snd.played.count(n_ + "fall") != 1 or Snd.played.count(n_ + "die") != 1 or (q[3] and o.cut != [1, 0]): bad.push_back(q[0])
 		for p: AudioStreamPlayer in list: p.stop()
-	check(APE + "shot down its limbs go from under it and it goes over on its side, away from the shot (at a run it slides on first), its last breath and its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it. Going down no part of it goes through the ground, from a run, reared up or in the middle of a roar; and the giant's roar is cut short",
+	check(APE + "shot down its limbs go from under it and it goes over on its side, away from the shot (at a run it slides on first), its last breath and its fall heard once, and lies on the ground, its head, its hands and its feet too, till it sinks and is gone, 4.8 s on; nothing left of it. Going down no part of it goes through the ground, from a run, reared up or in the middle of a roar; and the giant's roar is cut short",
 		bad.is_empty() and float(said[1].slid) > 0.8 and absf(float(said[0].slid)) < 0.3 and en.dying.is_empty(), [bad, said])
 
 # ---------------- 1.100.0: stage 4's 드론 A, modelled from the owner's pictures and film (DroneArt, DroneBoom) ----------------

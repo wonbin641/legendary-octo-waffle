@@ -178,7 +178,7 @@ const FLESH := [[PELVIS, Vector3(0, 0.93, -0.42), Vector3(0, 0.95, -0.22), 0.27]
 ## the points of it that meet the ground first as it rolls over: a bone and where on its left
 const RIBS := [[CHEST, Vector3(0.345, 1.05, 0.45)], [BACK, Vector3(0.345, 0.95, 0.20)], [PELVIS, Vector3(0.31, 0.85, -0.36)], [HEAD, Vector3(0.165, 1.33, 0.86)], [SCAP, Vector3(0.40, 1.16, 0.60)]]
 const VOICE := {"roar": [1.28, 1.68], "beat": [1.60, 1.70]}   # (s) how long it has breath for each: the others, the giant
-const LIE := [Vector3(0.12, 0.085, 0.78), Vector3(0.24, 0.075, 0.96), Vector3(0.30, 0.13, -0.60), Vector3(0.38, 0.085, -0.44)]   # where its hands and feet come to lie (to the side its belly is on): the upper hand, the lower one; the ankles likewise
+const LIE := [Vector3(0.12, 0.040, 0.78), Vector3(0.24, 0.042, 0.96), Vector3(0.30, 0.10, -0.60), Vector3(0.38, 0.068, -0.44)]   # where its hands and feet come to lie (to the side its belly is on): the upper hand, the lower one; the ankles likewise
 
 static var _meshes: Array = []; static var _hair: Array = []
 static var _shader: Shader = null; static var _fur: Shader = null; static var _ground: Shader = null; static var _patch: PlaneMesh = null
@@ -808,6 +808,7 @@ class Rig:
 	func _arm(i: int) -> void:
 		var o := RIGHT * i; var s := 1.0 - 2.0 * i; var q := ARM + PER * i; var f := clampf(cur[q], 0.0, 1.0); var C := g[CHEST]; var yw := clampf(wrapf(print_yaw[i] - last_yaw, -PI, PI), -0.6, 0.6) if air[i] <= 0.0 else 0.0
 		var gd := Basis.from_euler(Vector3(lean[i], yw, 0.0), EULER_ORDER_YXZ); var W := foot[i] - gd * (KNUCKLES * Vector3(s, 1, 1)); var pole: Vector3 = GorillaArt._way[i]
+		var fi := lerpf(cur[q + 9], 0.35, lax[i] * (1.0 - f)); var folded := 0.033 * pow(clampf((fi - 0.3) / 0.7, 0.0, 1.0), 1.35); W.y -= folded   # (on a fist it stands so much lower than on its knuckles: its fingers are folded away)
 		if air[i] > 0.0: pole = pole.lerp(Vector3(s * 0.75, 0.1, -0.65), lax[i])
 		if f > 0.0:
 			var to := C * (Vector3(cur[q + 1], cur[q + 2], cur[q + 3]) - (REST[CHEST] as Vector3))
@@ -823,12 +824,12 @@ class Rig:
 		if f > 0.0:
 			for turn_ in 3:   # (swung low it goes over the ground, not through it)
 				hd = Basis((gd.get_rotation_quaternion()).slerp((g[FORE + o].basis * Basis.from_euler(Vector3(cur[q + 7], cur[q + 8], 0.0), EULER_ORDER_YXZ)).get_rotation_quaternion(), f))
-				var dip := at.y + high + minf(minf(0.0, (hd * KNUCKLES).y), (hd * Vector3(0.0, -0.16, -0.06)).y)
+				var dip := at.y + high + minf(minf(0.0, (hd * KNUCKLES).y + folded), (hd * Vector3(0.0, -0.16, -0.06)).y)
 				if dip >= 0.0: break
 				W.y = maxf(W.y, at.y) - dip; at = _reach(i, HUM + o, S, W, pole)
 		g[HAND + o] = Transform3D(hd, at); _half(HUM + o, SCAP + o); _half(FORE + o, HUM + o); _half(HAND + o, FORE + o)
 		# its fingers: folded under it as it stands, the fist, the open hand; loose in the air
-		var fi := lerpf(cur[q + 9], 0.35, lax[i] * (1.0 - f)); var st := -lean[i] * (1.0 - f) * (1.0 - lax[i]); var fa: float; var fb: float
+		var st := -lean[i] * (1.0 - f) * (1.0 - lax[i]); var fa: float; var fb: float
 		if fi >= 0.0: fa = 1.38 * fi; fb = 0.10 * fi
 		else: fa = -0.10 * fi; fb = 1.22 * fi
 		for j in 4: _b(FING + 2 * j + o, Vector3(fa * (0.97 + 0.01 * j) + st * 0.42, 0.0, s * 0.05 * maxf(-fi, 0.0) * (1.5 - j))); _b(FING + 2 * j + 1 + o, Vector3(fb + st * 0.5, 0.0, 0.0))
@@ -956,7 +957,7 @@ class Rig:
 		for i in 4:
 			var fore := i < 2; var j := i % 2; var o := RIGHT * j; var s := 1.0 - 2.0 * j; var upper := s * side > 0.0; var L: Vector3 = LIE[(0 if upper else 1) + (0 if fore else 2)] * Vector3(side, 1, 1); var u := set_at[i]
 			if fore:
-				var stood := Vector3(u.x, 0.212, u.z - 0.042) + Vector3(0.03 * s, 0.0, 0.10 * give); var W := stood.lerp(L, out); W.y = maxf(W.y, 0.085); var pole := (GorillaArt._way[i] as Vector3).lerp(Vector3(-side * 0.1, 1.0 if upper else 0.25, -0.7), out)
+				var stood := Vector3(u.x, 0.212, u.z - 0.042) + Vector3(0.03 * s, 0.0, 0.10 * give); var W := stood.lerp(L, out); W.y = maxf(W.y, 0.212 * cos(out * PI * 0.5)); var pole := (GorillaArt._way[i] as Vector3).lerp(Vector3(-side * 0.1, 1.0 if upper else 0.25, -0.7), out)
 				_b(SCAP + o, Vector3(-0.10 * out, 0.0, -s * 0.06 * out)); var S := g[SCAP + o] * lp[HUM + o]; S.y = maxf(S.y, 0.158); g[SCAP + o].origin += S - g[SCAP + o] * lp[HUM + o]; var at := _reach(i, HUM + o, S, W, _over(i, S, W, pole, 0.10))
 				var fw := Vector3(at.x - S.x, 0.0, at.z - S.z).normalized(); fw = (fw + Vector3(0, -0.06, 0.25 if upper else 0.1)).normalized(); var X := (-fw).cross(Vector3.UP).normalized(); var flat := Basis(X, -fw, X.cross(-fw))   # (the hand flat on its palm, its fingers on out)
 				g[HAND + o] = Transform3D(Basis(Quaternion.IDENTITY.slerp(flat.get_rotation_quaternion(), out)), at); _half(HUM + o, SCAP + o); _half(FORE + o, HUM + o); _half(HAND + o, FORE + o); var cl := lerpf(0.0, -0.80 if upper else -0.86, out)
