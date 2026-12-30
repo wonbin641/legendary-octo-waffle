@@ -1,11 +1,12 @@
 """How high her brows stand in the takes, measured in the pictures themselves (brows.py v1 v3). The finder guesses a brow that is half hidden under a fringe from what faces are like, and laid hers
    1.5 mm too high: she looked troubled as she smiled. So the dark line over her left eye (the one the fringe leaves free) is looked for in the film and in the game's own picture of the same frame
    (wife_show.tscn --box=face, as for mpgame.py; every sixth frame will do), over the middle of the eye's dark, both through the film's lens. What the game's stands too high it is let down.
-   Picture g and the first frame of video 3 are one picture: what the film's blur does to the measure (BLUR) is known by that. -> browup, browdown in w/smiled_*.npz, taken in by takes.py"""
+   Picture g and the first frame of video 3 are one picture, and paint.py lays her brows as far over her (smaller) eyes as that picture's: what the film's blur and the game's darker lashes do
+   to the measure (BLUR) is known by that; after her brows were painted elsewhere it has to be read anew, off the first frame. -> browup, browdown in w/smiled_*.npz, taken in by takes.py"""
 import sys, os, json, pickle, numpy as np, cv2
 from place import *
 from scipy.ndimage import gaussian_filter1d as gf, median_filter
-BLUR, UP, DOWN, MOST = .45, 2.2, 1.0, .7   # (dots of the film; so far does the whole of browup lift her brow, so far does the whole of browdown let it down; no more of that than this: a whole one scowls)
+BLUR, UP, DOWN, MOST = -1.16, 2.2, 1.0, .7   # (dots of the film; so far does the whole of browup lift her brow, so far does the whole of browdown let it down; no more of that than this: a whole one scowls)
 def height(m, e, s, R=22):
     """m: a picture, e: about where the eye is in it, s: so many of its dots to one of the film -> how high the brow lies over the eye's dark, how thick it is, how dark (dots of the film)"""
     k = 8 / s; M = np.float32([[k, 0, -e[0] * k + R * 8], [0, k, -e[1] * k + R * 8]]); a = cv2.warpAffine(m, M, (2 * R * 8, 2 * R * 8), flags=cv2.INTER_CUBIC).astype(float) @ [.114, .587, .299]; c = cv2.GaussianBlur(a, (0, 0), 6); w = c[R * 8 - 40:R * 8 + 40, R * 8 - 40:R * 8 + 40]
