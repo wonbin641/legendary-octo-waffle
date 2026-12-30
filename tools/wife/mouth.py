@@ -35,10 +35,10 @@ def parts(F, n):
     return np.array([root(a) for a in range(n)])
 # (as she laughs the lower row goes behind her lower lip: the films show one row of teeth and the dark under it; and of the upper row they show less the wider her mouth stands open)
 LONG, CROWN = 1.55, .0062   # (the upper teeth of the net are as small as her mouth is: a grown woman's are longer, and her lip lies on them as she laughs, not above on the gum; how long they were)
-def square(x, i, much=.6, high=.0065):
-    """a tooth drawn longer has its round corners drawn out into points: they are filled again, its lower edge nearly straight"""
+def square(x, i, much=.88, high=.0065, broad=(.022, .045)):
+    """a tooth drawn longer has its round corners drawn out into points: they are filled again, its lower edge nearly straight, and it is made a little broader, most at that edge, till it touches its neighbours (where only a millimetre or two of her teeth shows, as she speaks, the gaps between their tips made pegs of them)"""
     c = x[i].mean(0); n = c - [0, 0, x[:, 2].max() - .030]; n = np.array([n[0], 0, max(n[2], .002)]); n /= np.linalg.norm(n); t = (x[i] - c) @ np.array([n[2], 0, -n[0]]); t = t / np.ptp(t); y = x[i, 1]; b = np.linspace(t.min(), t.max(), 15); e = np.array([y[np.abs(t - k) < .06].min() if (np.abs(t - k) < .06).any() else np.nan for k in b]); e = np.interp(b, b[np.isfinite(e)], e[np.isfinite(e)]); e = np.convolve(np.r_[e[0], e, e[-1]], [.25, .5, .25], 'valid'); e = np.minimum(np.interp(t, b, e), y) - y.min()
-    k = np.clip(1 - (y - y.min() - e) / high, 0, 1); x[i, 1] = y - much * np.minimum(e, .0045) * k * k * (3 - 2 * k)
+    k = np.clip(1 - (y - y.min() - e) / high, 0, 1); x[i, 1] = y - much * np.minimum(e, .0045) * k * k * (3 - 2 * k); a = np.array([n[2], 0, -n[0]]); x[i] += ((x[i] - c) @ a)[:, None] * a * (broad[0] + broad[1] * k * k * (3 - 2 * k))[:, None]
 BOW = [(0, 0), (7, 0), (10.6, -.8), (16, -.2), (17.5, -1.8), (18.9, -2.1), (20.5, -1.7), (22, -1.2)]   # (how much further down each upper tooth ends than the net has it, by how far from the middle it stands, mm: so their edges run in one even bow, as the films show them)
 def bowed(x, i):
     c = np.abs(x[i, 0].mean()) * 1e3; d = np.interp(c, *zip(*BOW)) * 1e-3; y = x[i, 1]; k = np.clip(1 - (y - y.min()) / .0075, 0, 1); x[i, 1] = y + d * k * k * (3 - 2 * k)
