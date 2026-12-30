@@ -17,6 +17,7 @@ def poses(step=5, dt=.4):
 DEEP = .0034   # (what lies deeper is no swelling but the arm itself, laid against her)
 ALWAYS = .4   # (how readily something is taken off her for good)
 LOOSE = .0008   # (so much more than it must a point may go in)
+TRUNK = [0, 1, 2, 3, 6, 30]   # (hips, back, chest, neck, collarbones)
 def between(A, lo, hi, e, turns=14, lam=.006):
     """for each point the ten numbers that keep it between lo and hi in every pose, as nearly as they can (A: poses by ten; lo, hi: poses by points): what falls short counts ten times what goes too far"""
     for _ in range(turns):
@@ -38,7 +39,7 @@ def tuck(X, N, F, hem, b, w, tab, cV, cN, cT, ckd, chem, cb, cw, ctab, groups, l
     for p, m in zip(D.values(), MIX): base.append(sum(np.einsum('k,nkj->nj', m[wh[g]:wh[g] + T[g].shape[1]], T[g]) for g in gs))
     side = np.zeros(n, int); hi = ys > .22
     for g, k, i in sides: side[(Xu[:, 0] * k > 0) & (hi == (g[:2] == 'ua'))] = i
-    Q = {i: np.stack([np.r_[m[wh[g]:wh[g] + 8], m[wh['caps'] + (k < 0)] * (g[:2] == 'ua')] for m in MIX]) for g, k, i in sides}; want = np.zeros((len(D), n)); have = np.zeros((len(D), n)); tr = cKDTree(Xu); nb = tr.query_ball_point(Xu, .021); rr = np.repeat(np.arange(n), [len(a) for a in nb]); cc = np.concatenate([np.array(a, int) for a in nb]); same = (side[rr] == side[cc]) & ((Nu[rr] * Nu[cc]).sum(1) > .2); rr, cc = rr[same], cc[same]; far = np.linalg.norm(Xu[rr] - Xu[cc], axis=1); bell = np.exp(-(far / .0105) ** 2); fine = np.exp(-(far / .0050) ** 2); E = np.zeros((n, 10)); pit = SS(.340, .368, ys) * hi + ~hi   # (deep in the armpit the arm lies against her side, that is as it is)
+    Q = {i: np.stack([np.r_[m[wh[g]:wh[g] + 8], m[wh['caps'] + (k < 0)] * (g[:2] == 'ua')] for m in MIX]) for g, k, i in sides}; want = np.zeros((len(D), n)); have = np.zeros((len(D), n)); tr = cKDTree(Xu); nb = tr.query_ball_point(Xu, .021); rr = np.repeat(np.arange(n), [len(a) for a in nb]); cc = np.concatenate([np.array(a, int) for a in nb]); same = (side[rr] == side[cc]) & ((Nu[rr] * Nu[cc]).sum(1) > .2); rr, cc = rr[same], cc[same]; far = np.linalg.norm(Xu[rr] - Xu[cc], axis=1); bell = np.exp(-(far / .0105) ** 2); fine = np.exp(-(far / .0050) ** 2); E = np.zeros((n, 10)); own = np.isin(b[use], TRUNK) * w[use]; pit = np.maximum(SS(.340, .368, ys), SS(.60, .78, own.sum(1))) * hi + ~hi   # (deep in the armpit the arm lies against her side, that is as it is: only her side's own skin goes in there)
     ck = cp[cu]; ry = cV[cu]
     for it in range(rounds):
         cov = np.zeros(len(D), int); deep = np.zeros(len(D)); add = np.zeros_like(want)

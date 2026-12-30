@@ -198,7 +198,8 @@ def vest(bd, sh, fl):
             D.setdefault(sd, []).append(d[g] - own[g]); n_ = near[(hem[near] > -30) & (np.linalg.norm(X[near] - ve.J[B.JI['ua' + sd]], axis=1) < .20)]; Rt = VS.blend(W77[n_], so.M[p]); y = VS.put(X[n_] + so.rest(p)[n_], *Rt); dd, jj = tr.query(y); now = SS(3.0, 11, zh[soft][jj]) * SS(.014, .007, dd); Ds.setdefault(sd, (n_, []))[1].append(((SS(3.0, 11, hem[n_]) - now) * .0022)[:, None] * Nx[n_])
     for sd in A:
         a = A[sd]; wp = .5 + 3.5 * so.hang[sd]; pi = np.linalg.solve(a.T @ (a * wp[:, None]) + 1e-4 * np.eye(a.shape[1]), a.T * wp); g = ve.side[sd][0]; d = np.stack(D[sd]); e_ = np.einsum('kp,pnj->nkj', pi, d); er = np.linalg.norm(np.einsum('pk,nkj->pnj', a, e_) - d, axis=2) * 1e3; ve.table['ua' + sd][0][g] += e_; print('   the suit about', sd, 'moves most %.0f mm, told within mean %.2f 99%% %.1f most %.1f mm' % (np.linalg.norm(d, axis=2).max() * 1e3, er.mean(), np.percentile(er, 99), er.max()), 'worst pose', int(er.max(1).argmax())); n_, q = Ds[sd]; e2 = np.einsum('kp,pnj->nkj', pi, np.stack(q)); sh['ua' + sd][0][n_] += e2
-    # (and what it is told is made even on the cloth itself, but for its edges; the tapes go where the cloth under them goes)
+    # (and what it is told is made even on the cloth itself, along its armholes' edges and away from them; the tapes go where the cloth under them goes)
+    VS.ribbon(V, T, kd, zh, [a for g in REG + JNT for a in ve.table[g]])
     kc = np.flatnonzero(kd == 0); ps = np.full(len(V), -1); ps[kc] = np.arange(len(kc)); ec = ps[np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0)]; ec = ec[(ec >= 0).all(1)]; Lc = sp.coo_matrix((np.ones(2 * len(ec)), (np.r_[ec[:, 0], ec[:, 1]], np.r_[ec[:, 1], ec[:, 0]])), (len(kc), len(kc))).tocsr(); cc = np.maximum(np.bincount(ec.ravel(), minlength=len(kc)), 1)[:, None]; wc = .5 * SS(12, 22, zh[kc])[:, None]; tp = np.flatnonzero(kd >= 2); dt, jt = cKDTree(V[kc]).query(V[tp], k=6); wt = 1 / (dt + 2e-4) ** 2; wt /= wt.sum(1, keepdims=True)
     for g in REG + JNT:
         for a in ve.table[g]:
@@ -260,6 +261,16 @@ def lowered(bd, sh):
     for sd in ('.L', '.R'): ua, fa = B.JI['ua' + sd], B.JI['fa' + sd]; f = lambda b, j: np.einsum('pij,j->pi', so.M[:, b, :, :3], J[j]) + so.M[:, b, :, 3]; c.append(SS(*UP, np.einsum('pj,pj->p', so.M[:, 2, :, 1], unit(f(fa, fa) - f(ua, ua)))))
     so.caps = np.stack(c, 1)
     for V, N, tab in ((bd[0], bd[1], sh), (ve.V, ve.N, ve.table)): V2, N2 = shoulder(V, N); m = np.stack([V[:, 0] > 0, V[:, 0] < 0], 1)[:, :, None]; tab['caps'] = ((V - V2)[:, None] * m, (N - N2)[:, None] * m)
+PIT = (.1435, .3363, .030)   # (the top of her armpit's hollow at rest, metres; the other side alike)
+def pits(bd, sh, n=40):
+    """there her skin is folded on itself when the arm hangs; told in so few weights the fold came out crumpled: what its points shift is made even from each to the next, only there"""
+    X, F = bd[0], bd[2]; far = np.minimum(np.linalg.norm(X - np.array(PIT), axis=1), np.linalg.norm(X - np.array(PIT) * [-1, 1, 1], axis=1)); u = np.flatnonzero(far < .056); q = np.full(len(X), -1); q[u] = np.arange(len(u)); e = q[B.edges(F)]; e = e[(e >= 0).all(1)]; L = sp.coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (len(u), len(u))).tocsr(); c = np.maximum(np.asarray(L.sum(1)).ravel(), 1)[:, None]; w = .5 * SS(.036, .018, far[u])[:, None]
+    for g in REG + JNT + ['caps']:
+        for a in sh[g]:
+            x = a[u].reshape(len(u), -1)
+            if np.abs(x).max() < 1e-7: continue
+            for _ in range(n): x = x + w * (L @ x / c - x)
+            a[u] = x.reshape(a[u].shape)
 def tucked(bd, sh, fl):
     """where one of the film's own poses would still bring her skin over an edge of the suit, it goes in under it (tuck.py)"""
     X, N, F = bd[:3]; ve = sh['vest']; z = np.load(W + 'sewn.npz'); hem = np.load(W + 'hem3.npy').astype(float); V, Nn = shoulder(X - N * (SS(3.0, 11, hem) * .0022)[:, None], N); cV, cN = shoulder(ve.V, z['N'].astype(float)); b4, w4 = four(ve.W); ve.sunk, E = TK.tuck(V, Nn, B.tri(F[bd[7]]), hem, fl['bone'].astype(int), fl['share'].astype(float), sh, cV, cN, ve.T, z['kind'].astype(int), z['hem'].astype(float), b4, w4, ve.table, GROUPS); F3 = B.tri(F); n0 = B.normals(X, F3)
@@ -270,7 +281,7 @@ def tucked(bd, sh, fl):
     say('drawn in under the edges')
 TAPE = (0, .00050, .0015, .00100)   # (the coarser the cloth under them the higher the seams' tapes lie on it, metres: they sank in it here and there)
 def write():
-    bones(); bd = body(); fl = np.load(W + 'flexed.npz'); fl = {k: fl[k] for k in fl.files if k != 'bent'}; mend(fl, bd[0]); say('read'); sh, d = shifts(bd[0], bd[5], bd[2], fl); folds(bd[0], bd[2], bd[4], d); say('shifts'); vest(bd, sh, fl); lowered(bd, sh); tucked(bd, sh, fl); P = skin(bd, sh, fl) + eyes() + sockets(bd, d) + mouth(sh) + lashes(bd, d) + cloths(bd, sh, fl)
+    bones(); bd = body(); fl = np.load(W + 'flexed.npz'); fl = {k: fl[k] for k in fl.files if k != 'bent'}; mend(fl, bd[0]); say('read'); sh, d = shifts(bd[0], bd[5], bd[2], fl); folds(bd[0], bd[2], bd[4], d); say('shifts'); vest(bd, sh, fl); lowered(bd, sh); pits(bd, sh); tucked(bd, sh, fl); P = skin(bd, sh, fl) + eyes() + sockets(bd, d) + mouth(sh) + lashes(bd, d) + cloths(bd, sh, fl)
     for p in P:
         if len(p.F) == 3: p.F = list(p.F) + [p.F[1]]
         if p.V[:, 1].min() < .5 and p.V[:, 1].max() > .30: p.V, p.N = shoulder(p.V, p.N)

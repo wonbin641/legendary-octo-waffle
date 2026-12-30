@@ -90,6 +90,26 @@ class Vest:
             q = s.q[g][:, None]; S[g] += (Z - S[g]) * q
         return S
     def shift(s, S, p, W_=None): R, t = blend(s.W if W_ is None else W_, s.so.M[p]); Rt = R.transpose(0, 2, 1); d = S - put(s.V, R, t); return np.linalg.solve(Rt @ R + .004 * np.eye(3), (Rt @ d[:, :, None]))[:, :, 0]
+def rim(V, T, kd, hem, k):
+    """the armhole's own edge on one side (k: 1 her left, -1 her right): its points in their order"""
+    f = T[(kd[T] == 1).all(1)]; u, n = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0, return_counts=True); e = u[n == 1]; e = e[(hem[e] < .05).all(1) & ((V[e][:, :, 0] * k).min(1) > .02) & (V[e][:, :, 1].min(1) > .2)]; adj = {}
+    for a, b in e: adj.setdefault(a, []).append(b); adj.setdefault(b, []).append(a)
+    seen, best = set(), []
+    for s in adj:
+        L = []
+        while s is not None and s not in seen: seen.add(s); L.append(s); s = next((a for a in adj[s] if a not in seen), None)
+        if len(L) > len(best) + 9: best = L
+    return np.array(best)
+def ribbon(V, T, kd, hem, tables, sig=.030, high=.003, wide=(.032, .012)):
+    """a bound edge is drawn tight: it runs in an even line however the skin under it folds (told point by point from that skin it stuck out as a beak in the corner of the armpit when the arm hangs, and was all teeth).
+       What each point near an armhole shifts is read off a curve laid through what lies `sig` along the edge to both sides of it, as far from the edge as itself"""
+    for k in (1, -1):
+        L = rim(V, T, kd, hem, k); p = V[L]; d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; tot = d[-1] + np.linalg.norm(p[-1] - p[0]); h, j = cKDTree(p).query(V, distance_upper_bound=wide[0]); n_ = np.flatnonzero((h < wide[0]) & (kd <= 1)); h, s = h[n_], d[j[n_]]; rr, cc, vv = [], [], []
+        for i in range(len(n_)):
+            ds = (s - s[i] + tot / 2) % tot - tot / 2; m = np.flatnonzero((np.abs(ds) < 2.4 * sig) & (np.abs(h - h[i]) < 2.5 * high)); w = np.exp(-(ds[m] / sig) ** 2 - ((h[m] - h[i]) / high) ** 2); A = np.stack([np.ones(len(m)), ds[m] / sig, (ds[m] / sig) ** 2], 1); rr.append(np.full(len(m), i)); cc.append(m); vv.append(np.linalg.solve(A.T @ (A * w[:, None]) + 1e-9 * np.eye(3), A.T * w)[0])
+        O_ = sp.csr_matrix((np.concatenate(vv), (np.concatenate(rr), np.concatenate(cc))), (len(n_), len(n_))); q = SS(wide[0], wide[1], h)[:, None, None]
+        for a in tables:
+            if np.abs(a[n_]).max() > 1e-6: a[n_] = a[n_] * (1 - q) + (O_ @ a[n_].reshape(len(n_), -1)).reshape(a[n_].shape) * q
 def under(X, hem):
     """how far under the suit the skin is still there to be drawn (mm): a little everywhere, a hand's breadth inward from the armholes, whence a raised arm draws it out"""
     J = joints(); o = np.full(len(X), 6.)
