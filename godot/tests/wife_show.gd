@@ -3,7 +3,7 @@ extends Node3D
 ## numbers for the tools (tools/wife/posed.py). A real window for pictures (xvfb-run, --rendering-driver vulkan), --headless for the numbers:
 ##   res://tests/wife_show.tscn -- --out=/tmp/w --shots=0,90/5,180/2/33/3   (degrees round / degrees up / the height looked at / how much closer; or, with --poses=FILE, the
 ##       lens and the pose of one of the pictures: --shots=g,a) [--box=x0,y0,x1,y1 of a picture 1500 x 2000] [--look=smile:.6,blink:1] [--lod=0] [--soft=0.6] [--light: her light form]
-##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55] [--box=x0,y0,x1,y1 of the film, 720 x 1280; or --box=face: her head, wherever it is] [--quick: no shadows, not smoothed: for the tools]
+##   res://tests/wife_show.tscn -- --out=/tmp/t --take=v3 --cams=FILE [--from=0] [--to=239] [--step=1] [--still=36,55] [--box=x0,y0,x1,y1 of the film, 720 x 1280; or --box=face: her head, wherever it is] [--quick: no shadows, not smoothed: for the tools] [--back=FILE: the film's own bare studio behind her] [--amb=0.45 --key=1.05 --lamp=0.28,0.50,0.82: the light all round, the lamp and where it stands]
 ##   res://tests/wife_show.tscn -- --out=FILE --at=v1:0,clip:bars:5.2[,st:g]
 ##   res://tests/wife_show.tscn -- --out=FILE --held=sip:1.2,locked:3.6   (shots of GiantSecret and the second in them: her arms, her hands and the things they hold, in her own space: tools/wife/grips.py)
 ## The two files are made by tools/wife (posejson.py: w/poses.json; takes.py cams: w/cams.json)
@@ -51,9 +51,10 @@ func stand(s: String) -> void:
 
 # ---------------- a take before its film's lens ----------------
 func film() -> void:
-	var q: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(opt.cams)) as Dictionary)[opt.take]; var wall := Color(0.824, 0.826, 0.820)
-	room(wall, 0.45, [[Vector3(-0.28, -0.50, -0.82), 1.05, Color(1.0, 1.0, 0.985), true], [Vector3(0.75, -0.35, -0.55), 0.18, Color(0.98, 0.99, 1.0), false], [Vector3(-0.80, -0.32, 0.50), 0.42, Color.WHITE, true, 1], [Vector3(0.80, -0.32, 0.50), 0.30, Color.WHITE, true, 1]], Vector3(0.28, 0.50, 0.82)); cam.fov = rad_to_deg(2.0 * atan(640.0 / float(q.f)))
+	var q: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(opt.cams)) as Dictionary)[opt.take]; var wall := Color(0.824, 0.826, 0.820); var at := Array(str(opt.get("lamp", "0.28,0.50,0.82")).split(",")).map(func(t: String) -> float: return float(t)); var lamp := Vector3(at[0], at[1], at[2])
+	room(wall, float(opt.get("amb", "0.45")), [[-lamp, float(opt.get("key", "1.05")), Color(1.0, 1.0, 0.985), true], [Vector3(0.75, -0.35, -0.55), 0.18, Color(0.98, 0.99, 1.0), false], [Vector3(-0.80, -0.32, 0.50), 0.42, Color.WHITE, true, 1], [Vector3(0.80, -0.32, 0.50), 0.30, Color.WHITE, true, 1]], lamp); cam.fov = rad_to_deg(2.0 * atan(640.0 / float(q.f)))
 	var g := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = Vector2(600, 600); g.mesh = pl; var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.885, 0.888, 0.875); gm.roughness = 0.9; gm.metallic_specular = 0.2; g.material_override = gm; g.layers = 2; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)   # (the studio the pictures were made in; the lamps behind her leave the floor alone)
+	if opt.has("back"): bare(g, lamp)
 	var from := int(opt.get("from", "0")); var to := int(opt.get("to", "239")); var step := int(opt.get("step", "1")); var still := Array(str(opt.still).split(",")).map(func(t: String) -> int: return int(t)) if opt.has("still") else []; var look := []; var i := maxi(from - 12, 0); var n := 0
 	for k in (q.at as Array).size(): look.push_back([k / 24.0, v3(q.at[k]), 0])
 	moves.play({"take": {"of": opt.take, "whole": true, "eyes": 0.8}, "look": look}, i / 24.0); rig.frame(0.0)
@@ -67,6 +68,21 @@ func film() -> void:
 			im.save_jpg("%s_%04d.jpg" % [opt.out, i], 0.95)
 		i += 1
 	print("frames ", n)
+
+## behind her and under her feet the film's own bare studio, how bright its wall and its floor are from place to place (--back=FILE, a small smooth picture of 720 by 1280 that is kept with the films); her shadow falls on it as before
+func bare(floor_: MeshInstance3D, lamp: Vector3) -> void:
+	var t := ImageTexture.create_from_image(Image.load_from_file(str(opt.back))); var b := Vector4(0, 0, 720, 1280)
+	if opt.has("box") and str(opt.box) != "face": var a := Array(str(opt.box).split(",")).map(func(x: String) -> float: return float(x)); b = Vector4(a[0], a[1], a[2] - a[0], a[3] - a[1])
+	for k in 2:
+		var s := Shader.new(); var m := ShaderMaterial.new(); s.code = BARE % ["unshaded, depth_draw_never, cull_disabled" if k == 0 else "ambient_light_disabled", "POSITION = vec4(VERTEX.xy, 0.000001, 1.0);" if k == 0 else ""]; m.shader = s; m.set_shader_parameter("back", t); m.set_shader_parameter("lamp", lamp); m.set_shader_parameter("part", Vector4(b.x / 720.0, b.y / 1280.0, b.z / 720.0, b.w / 1280.0))
+		if k == 1: floor_.material_override = m
+		else: var w := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(2, 2); w.mesh = q; m.render_priority = -100; w.material_override = m; w.custom_aabb = AABB(Vector3.ONE * -900.0, Vector3.ONE * 1800.0); w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w.layers = 2; add_child(w)
+const BARE := """shader_type spatial; render_mode fog_disabled, specular_disabled, %s;
+uniform sampler2D back : source_color, filter_linear, repeat_disable; uniform vec4 part; uniform vec3 lamp;
+void vertex() { %s }
+void fragment() { ALBEDO = texture(back, part.xy + SCREEN_UV * part.zw).rgb; }
+void light() { if (dot(normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz), normalize(lamp)) > 0.999) DIFFUSE_LIGHT += vec3(mix(0.47, 1.0, ATTENUATION)); }
+"""
 
 # ---------------- her pose in numbers ----------------
 func say() -> void:

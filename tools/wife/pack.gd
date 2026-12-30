@@ -19,7 +19,7 @@ func _init() -> void:
 	var q := f.get_buffer(n * w * 16).to_float32_array(); var nodes := f.get_buffer(nn * 12).to_vector3_array(); var chains := f.get_buffer(nc * 8).to_int32_array(); var b := f.get_buffer(36).to_vector3_array()
 	for light: bool in [false, true]:
 		if light:   # (told as finely as half a number can: a hundredth of a millimetre by the head, and it packs a third as big)
-			for i in q.size(): var c := i % (w * 4); var k: float = (32.0 if c % 4 == 3 else 128.0) if c < 64 else (256.0 if c % 4 == 3 else 64.0) if c < 128 else 0.0; q[i] = roundf(q[i] * k) / k if k > 0.0 else q[i]
+			for i in q.size(): var c := i % (w * 4); var k: float = (32.0 if c % 4 == 3 else 128.0) if c < 64 else (256.0 if c % 4 == 3 else 64.0) if c < 128 else 32.0 if c >= 144 else 0.0; q[i] = roundf(q[i] * k) / k if k > 0.0 else q[i]
 		var im := Image.create_from_data(w, n, false, Image.FORMAT_RGBAF, q.to_byte_array())
 		if light: im.convert(Image.FORMAT_RGBAH)
 		var lt := ImageTexture.create_from_image(im); lt.set_meta("nodes", nodes); lt.set_meta("chains", chains); lt.set_meta("band", b); save(lt, "wife_locks" + ("_s" if light else ""))
