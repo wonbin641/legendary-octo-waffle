@@ -273,6 +273,17 @@ def shoulder(V, N):
     def D(q): x = np.abs(q[:, 0]); c = np.exp(-(((np.c_[x, q[:, 1:]] - CORNER) / (.016, .017, .020)) ** 2).sum(1) / 2); return np.c_[-.0056 * c * np.sign(q[:, 0]), .0112 * SS(.070, .124, x) * SS(.318, .425, q[:, 1]) * SS(.520, .470, q[:, 1]), -.0022 * c]
     G = np.stack([(D(V + d) - D(V - d)) / 2e-4 for d in np.eye(3) * 1e-4], 2) + np.eye(3); return V + D(V), unit(np.linalg.solve(G.transpose(0, 2, 1), N[:, :, None])[:, :, 0])
 CORNER = (.1310, .3490, .0790)   # (where the suit's edge turns in under her arm, her left side, metres)
+def taut(V, N, hem):
+    """her suit is stretched across her front, as the pictures and the films show it: the light falls on it as on a cloth that spans the hollow in the middle of her chest (the points stay where they are, only the way they face is that of the span; hem: how far from an edge of the suit, millimetres)"""
+    from scipy.interpolate import griddata; from scipy.ndimage import gaussian_filter as gf, map_coordinates as mc; f = np.flatnonzero((V[:, 2] > .02) & (N[:, 2] > .02) & (np.abs(V[:, 0]) < .125) & (V[:, 1] > .18) & (V[:, 1] < .41)); st = .002; xs, ys = np.arange(-.112, .1121, st), np.arange(.196, .3961, st); z = griddata(V[f, :2], V[f, 2], tuple(np.meshgrid(xs, ys))); on = np.isfinite(z); q = np.where(on, z, 0.)
+    for r, o in zip(q, on):
+        h = []
+        for i in np.flatnonzero(o):   # (the hull of each level's outline, seen from the front)
+            while len(h) > 1 and (r[h[-1]] - r[h[-2]]) * (i - h[-2]) <= (r[i] - r[h[-2]]) * (h[-1] - h[-2]): h.pop()
+            h.append(i)
+        if len(h) > 1: r[o] = np.interp(np.flatnonzero(o), h, r[h])
+    s = 4.; q = gf(q * on, s, mode='constant') / np.maximum(gf(on.astype(float), s, mode='constant'), 1e-3); gy, gx = np.gradient(q, st); c = np.stack([(V[f, 1] - ys[0]) / st, (V[f, 0] - xs[0]) / st]); n = unit(np.c_[-mc(gx, c, order=1, mode='nearest'), -mc(gy, c, order=1, mode='nearest'), np.ones(len(f))])
+    w = SS(.106, .078, np.abs(V[f, 0])) * SS(.206, .240, V[f, 1]) * SS(.368, .342, V[f, 1]) * SS(3., 14., hem[f]); m = N.copy(); m[f] = unit(N[f] + (n - N[f]) * w[:, None]); a = np.degrees(np.arccos(np.clip((m[f] * N[f]).sum(1), -1, 1))); print('   her suit taut across her front: %d points turned, half of them under %.0f, at most %.0f degrees' % ((a > 1).sum(), np.median(a[a > 1]), a.max())); return m
 def lowered(bd, sh):
     """that lift is hers with her arms down. With an arm up it turned with the arm, stood out toward her neck and lay over the strap: a shift of its own for each side takes it back as the arm goes up (skin and cloth alike; how much, the game tells by the arm: WifeArt.Rig.upload)"""
     ve = sh['vest']; so = ve.so; J = ve.J; c = []
@@ -303,6 +314,7 @@ def write():
     for p in P:
         if len(p.F) == 3: p.F = list(p.F) + [p.F[1]]
         if p.V[:, 1].min() < .5 and p.V[:, 1].max() > .30: p.V, p.N = shoulder(p.V, p.N)
+        if p.name == 'suit': p.N = taut(p.V, p.N, np.load(W + 'sewn.npz')['hem'].astype(float))
     oV, oF, o = [], [], 0
     for p in P:
         if p.name in ('lash', 'eye', 'socket'): continue
