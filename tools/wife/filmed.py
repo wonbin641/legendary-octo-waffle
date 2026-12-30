@@ -53,6 +53,18 @@ def spoken(P):
     o['sad'] = make(0, lambda i: (.3 * x_(i), -1.7 * (1 - mid(i)), 0), lambda i: (.3 * x_(i), .4 * mid(i) - 1.6 * (1 - mid(i)), .3 * mid(i)), lambda s: (.6 * s, -2.8, -.4))
     o['press'] = make(0, lambda i: (.4 * x_(i), -.55, -.9), lambda i: (.4 * x_(i), .75, -.9), lambda s: (.9 * s, .2, -.8))
     return o
+ALONG = np.array([0, .30, .50, .60, .72, .82, .93, 1.])   # (a half of her mouth, from its middle to its corner)
+LINE = np.array([0, 0, -.30, -.80, -1.45, -1.65, -1.50, -.70]); THIN = np.array([-.70, -2.0, -2.1, -2.0, -1.7, -1.3, -.6, 0]); GAPE = np.array([0, 0, 0, 0, -.10, -.60, -1.35, 0]); SHORT = np.array([0, 0, 1.0, 1.8, 2.4, 2.1, 1.0, 0]); SAG = np.array([0, 0, 0, -.3, -1.2, -2.3, -2.9, 0]); FULL = np.array([4.7, 2.6, 1.0, .4, 0, 0, 0, 0]); OVER = np.array([-1.5, -1.5, -1.4, -1.2, -.8, -.4, 0, 0]); WIDER = 2.5; HALF = 21.3
+def curled(V, upper, m):
+    """what the finder's few places do not tell of her smile (seen when many like frames of the films were laid on each other, and the game's beside them): with her lips shut the line between them runs nearly level for
+    two thirds of the way and only then turns up, and it ends further out; there her lips stand a hair open, the more on her right; the upper lip is drawn thin at its sides, and the lower one ends before the mouth does. As her teeth show most of that is gone again but the width, and the lower lip hangs away from the upper one right up to the corner, a dark wedge between them (SAG), and the red of her upper lip stands as high in its middle as at rest (FULL). Laughing with her mouth open her lower lip is fuller, and the upper one hangs further over her teeth (OVER).
+    millimetres: LINE how far the line goes down, THIN how much of the upper lip's height goes, GAPE how far the lower lip hangs from the upper one, SHORT how far its lower border comes up -> what is added to the smile, to the grin, to the opened mouth: (points, 3) in metres"""
+    q = (V - m) * 1e3; x = np.abs(q[:, 0]); sg = np.sign(q[:, 0]); s = x / HALF; c = np.minimum(s, 1); K = lambda v: np.interp(c, ALONG, v); lie = np.interp(c, [0, .26, .5, .72, .81, .89, .94, 1.], [0, .45, .80, .95, 1.2, 1.5, 1.65, 1.5]); t = q[:, 1] - lie
+    hu = np.maximum(np.interp(x, [0, 6.25, 13, 17.35, 20.25, 21.85], [7.4, 8.35, 6.35, 4.35, 2.05, .7]) - lie, .8); hl = np.maximum(lie - np.interp(x, [0, 6.9, 12.6, 17.15, 19.95, 21.3], [-9.8, -8.6, -6.65, -3.75, -1.3, .6]), .8)
+    gape = K(GAPE) * np.where(q[:, 0] < 0, 1.35, .75); side = 1 - SS(0, 13, x - HALF); past = np.where(upper, 1 - SS(0, 9.5, t - hu), 1 - SS(0, 10, -t - hl)); inn = np.where(upper, SS(0, 1, t / hu), SS(0, 1, -t / hl)); o = []
+    for line, thin, gp, wide, sh_ in ((1., 1., 1., WIDER, 1.), (-1.15, -.85, -.80, -.8, 0.)):
+        top = K(LINE) * line + K(THIN) * thin + (0 if sh_ else K(FULL)); sag = 0 if sh_ else K(SAG) * np.where(q[:, 0] < 0, 1.15, .85); low = K(SHORT) * sh_ if sh_ else (K(LINE) * line + gape * gp) * .5; e = np.where(upper, K(LINE) * line, K(LINE) * line + gape * gp + sag); dy = (e + (np.where(upper, top, low) - e) * inn) * past * side; dx = wide * np.where(s < 1, c ** 2.5, side) * (1 - SS(1, 14, np.where(upper, t - hu, -t - hl))); o.append(np.stack([sg * dx, dy, -dx * (.35 + .50 * c ** 3)], 1) * 1e-3)
+    k = ~upper * (1 - SS(.50, .95, s)); o.append(np.stack([0 * k, -3.0 * inn * past * k + upper * (K(OVER) * (1 - inn) + 1.4 * (1 - SS(.3, .9, s)) * inn) * past * side, 1.6 * np.sin(np.pi * np.clip(-t / hl * .62, 0, 1)) * past * k], 1) * 1e-3); return o
 @lru_cache(None)
 def shifts():
     V, F, E, G, upper, _, _ = net(); I, S, D, g = marks(); n = len(V); P = np.einsum('mk,mkc->mc', S, V[I]); mouth = V[[520, 523]].mean(0)
@@ -68,6 +80,7 @@ def shifts():
             for j in range(3):
                 if ix[I[i, j]] >= 0 and S[i, j] > 0: R_.append(a); C_.append(ix[I[i, j]]); W_.append(S[i, j])
         Cn = sp.coo_matrix((W_, (R_, C_)), (len(kn), len(m))).tocsr(); w = np.array([.6 if i in lips else .12 for i in kn]) * (1 if k in D else .5); f = sl.splu((K * STIFF + Cn.T @ sp.diags(w) @ Cn + sp.diags(hold[m] ** 2 * 5 + 1e-5)).tocsc()); q = np.zeros((len(B.read()[0]), 3)); b = Cn.T @ (d * w[:, None]); q[m] = np.stack([f.solve(b[:, j]) for j in range(3)], 1); er = np.linalg.norm(Cn @ q[m] - d, axis=1) * 1e3; q[:n] += bone; print('look:', k, 'told within median %.2f most %.1f mm; most it goes %.1f' % (np.median(er), er.max(), np.linalg.norm(q, axis=1).max() * 1e3)); o[k] = q
+    for k, c in zip(('smile', 'grin', 'open'), curled(V, upper, mouth)): c = c * ((1 - shut) * (np.linalg.norm((V - mouth) / [.050, .040, .060], axis=1) < 1))[:, None]; o[k][:n] += c; print('curl:', k, 'most %.1f mm' % (np.linalg.norm(c, axis=1).max() * 1e3))
     return o
 if __name__ == '__main__':
     o = shifts(); V, F, E, G, upper, _, _ = net()
