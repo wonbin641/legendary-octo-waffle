@@ -3,8 +3,8 @@
 import os, json, struct, subprocess, numpy as np, skinny as S
 from place import *
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
-def dump(at, out=None):
-    out = out or W + 'poses_dump.json'; r = subprocess.run('cd %s && timeout 100 godot --headless --path . res://tests/wife_show.tscn -- --poses=%s --out=%s --at=%s < /dev/null 2>&1' % (os.environ.get('WIFE_GAME', HERE + '../../godot'), W + 'poses.json', out, at), shell=True, capture_output=True, text=True); assert 'DONE' in r.stdout, r.stdout[-1500:]
+def dump(at, out=None, poses='poses.json'):
+    out = out or W + 'poses_dump.json'; r = subprocess.run('cd %s && timeout 100 godot --headless --path . res://tests/wife_show.tscn -- --poses=%s --out=%s --at=%s < /dev/null 2>&1' % (os.environ.get('WIFE_GAME', HERE + '../../godot'), W + poses, out, at), shell=True, capture_output=True, text=True); assert 'DONE' in r.stdout, r.stdout[-1500:]
     d = json.load(open(out)); return {k: dict(P=np.array(v['P']), G=np.array(v['G']), f=np.array(v['f']), looks=np.array(v['looks'])) for k, v in d.items()}
 class Model:
     def __init__(s, lv=0, surf=(1, 4)):

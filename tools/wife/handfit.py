@@ -41,4 +41,4 @@ if __name__ == '__main__':
         for k in range(5):
             for j in range(3): c = M.CURL[s][k]; r = Ro.from_rotvec(c / np.linalg.norm(c) * float(b[i, k, j])); L[h + 1 + 3 * k + j] = q(Ro.from_rotvec(nn * float(sp[i, k])) * r if j == 0 else r)
         out[v, s] = dict(px=np.vstack([PWp[i].numpy()[None], u[i].numpy().reshape(-1, 2)])); print(v, 'LR'[s], '' if o['t'] is None else 'joints off by px %.1f, ends %.1f; the whole hand by %s' % (float(e[i].mean()), float(e[i, :, 3].mean()), of[i].detach().numpy().round(1).tolist()), 'wrist', dg(w[i]), 'twist', dg(t[i:i + 1]))
-    json.dump(D, open(W + 'poses.json', 'w')); pickle.dump(out, open(W + 'stillhands.pkl', 'wb')); json.dump(dict(wrist=w0.tolist(), twist=t0.tolist(), bend=b0.tolist(), spread=s0.tolist()), open(W + 'easyhand.json', 'w'))
+    json.dump(D, open(W + 'poses.json', 'w')); json.dump({v: {b: D[v]['L'][b] for b in (*range(9, 26), *range(33, 50))} for v in D}, open(W + 'poses_hands.json', 'w')); pickle.dump(out, open(W + 'stillhands.pkl', 'wb')); json.dump(dict(wrist=w0.tolist(), twist=t0.tolist(), bend=b0.tolist(), spread=s0.tolist()), open(W + 'easyhand.json', 'w'))

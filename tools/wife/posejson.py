@@ -1,9 +1,9 @@
-"""The pictures' own poses and lenses for the studio scene: each bone's turn from its parent, the hips' place, the lens -> w/poses.json"""
-import json, numpy as np, pose as PO, base as B
+"""The pictures' own poses and lenses for the studio scene: each bone's turn from its parent, the hips' place, the lens -> w/poses.json (her shoes as feet.py found them: run this, feet.py, and this again)"""
+import json, os, sys, numpy as np, pose as PO, base as B
 from scipy.spatial.transform import Rotation as Ro
 from place import *
 K = 25.5; GR = .8712
-Q = PO.joints(np.load(W + 'head2_c.npz')['V']); HP = np.load(W + 'head_pose.npz'); Qg = PO.joints(np.load(W + 'head4.npz')['V'].astype(float)); o = {}
+Q = PO.joints(np.load(W + 'head2_c.npz')['V']); HP = np.load(W + 'head_pose.npz'); Qg = PO.joints(np.load(W + 'head4.npz')['V'].astype(float)); o = {}; raw = {}
 import locks as LK
 from scipy.optimize import least_squares as LS
 HD = {'h': LK.CAM['h'][:2]}
@@ -16,14 +16,28 @@ def refit(v, pts):
     x = LS(e, np.r_[r0, 0, 0, 0]).x; g = Ro.from_rotvec(x[:3]).as_matrix(); print(v, 'refitted, off by px', np.round(np.abs(e(x)), 1).tolist()); return g, G @ c + S + x[3:] * .1 - g @ c
 FIX = {'f': [('ua.L', (0, 0, 1), 9.), ('fa.L', (0, 0, 1), 23.)]}   # (what a picture cannot tell: from her side, how far her arm hangs off her hip)
 EL = np.array([.03336, .59991, .11921]); HD['c'] = refit('c', [(EL, (810, 611)), (EL * [-1, 1, 1], (685, 605)), (np.array([0, .5637, .1558]), (748, 647)), (np.array([0, .5338, .134]), (746.5, 668)), (LK.PART[-1], (768, 449)), (LK.PART[0], (769.6, 551)), (LK.BAND + LK.UPB * .019, (757, 256))])
+HF = json.load(open(W + 'poses_hands.json')) if os.path.exists(W + 'poses_hands.json') and '--bare' not in sys.argv else {}   # (her hands, once handfit.py has found them)
+FE = json.load(open(W + 'feet.json')) if os.path.exists(W + 'feet.json') else {}   # (how her shoes stand in the pictures: feet.py, which itself reads the poses this writes without it)
+def frame(a, n): a = a / np.linalg.norm(a); n = n - a * (n @ a); n = n / np.linalg.norm(n); return np.stack([a, n, np.cross(a, n)], 1)
+def stood(v, G, pos):
+    """her shoes as they stand in the picture, and her legs bent so far that her ankles come there (or as near as they reach)"""
+    say = []
+    if v not in FE:   # (seen from low down her soles hide the ground: both level with each other, her toes a little out as in the other pictures)
+        up = G[28][:, 1] + G[52][:, 1]; up /= np.linalg.norm(up); fw = G[28][:, 2] + G[52][:, 2]; fw = fw - up * (fw @ up); fw /= np.linalg.norm(fw); lv = np.stack([np.cross(up, fw), up, fw], 1); R = {28: lv @ Ro.from_euler('y', 12.5, degrees=True).as_matrix(), 52: lv @ Ro.from_euler('y', -12.5, degrees=True).as_matrix()}; at = {28: pos[28], 52: pos[52]}
+    else: R = {28: np.array(FE[v]['left']['R']), 52: np.array(FE[v]['right']['R'])}; at = {28: np.array(FE[v]['left']['at']), 52: np.array(FE[v]['right']['at'])}
+    for t, k, a in ((26, 27, 28), (50, 51, 52)):
+        T, K0, A0 = pos[t], pos[k], pos[a]; l1, l2 = np.linalg.norm(Q[k] - Q[t]), np.linalg.norm(Q[a] - Q[k]); r = at[a] / np.linalg.norm(at[a]); b = r @ T; e = np.sqrt(max(b * b - T @ T + ((l1 + l2) * .9985) ** 2, 0)); w = r * np.clip(np.linalg.norm(at[a]), b - e, b + e) - T; d = np.linalg.norm(w); u = w / d; d = min(d, (l1 + l2) * .9985); A1 = T + u * d; u0 = (A0 - T) / np.linalg.norm(A0 - T); n = np.cross(u0, K0 - T); n = Ro.align_vectors([u], [u0])[0].as_matrix() @ (n / np.linalg.norm(n)); side = np.cross(n, u); x = (l1 * l1 + d * d - l2 * l2) / (2 * d); K1 = T + u * x + side * np.sqrt(max(l1 * l1 - x * x, 0)); n0 = np.cross(K0 - T, A0 - K0)
+        if n0 @ np.cross(u0, K0 - T) < 0: n0 = -n0
+        G[t] = frame(K1 - T, n) @ frame(K0 - T, n0).T @ G[t]; G[k] = frame(A1 - K1, n) @ frame(A0 - K0, n0).T @ G[k]; tw = G[a].T @ G[a + 1]; G[a] = R[a]; G[a + 1] = R[a] @ tw; say.append((round(float(np.linalg.norm(A1 - at[a])) * 1e3), round(float(np.linalg.norm(A1 - A0)) * 1e3)))
+    print(v, 'her ankles: mm from where the shoes want them, moved', say)
 for v in 'gahfdecb':
     try: G, S, f = PO.bones(v, Q, HP if v in 'gafde' else None)
     except Exception as e: print(v, 'no pose:', repr(e)[:90]); continue
-    L = []
-    for b in range(54): p = B.PAR[b]; M = G[b] if p < 0 else G[p].T @ G[b]; L.append([round(float(x), 6) for x in Ro.from_matrix(M).as_quat()])
     h = B.JI['head']; pos = {0: G[0] @ Q[0] + S[0]}
     for b in range(1, 54): a = B.PAR[b]; pos[b] = pos[a] + G[a] @ (Q[b] - Q[a])
+    G = [np.array(g) for g in G]; turns = lambda: [[round(float(x), 6) for x in Ro.from_matrix(G[b] if B.PAR[b] < 0 else G[B.PAR[b]].T @ G[b]).as_quat()] for b in range(54)]; was = turns(); stood(v, G, pos); L = turns()
     Hh, Sh = (G[h], S[h]) if v not in HD else HD[v]; L[h] = [round(float(x), 6) for x in Ro.from_matrix(G[B.PAR[h]].T @ Hh).as_quat()]; off = (Hh @ Q[h] + Sh - pos[h]) * K   # (the pictures do not agree with one body everywhere: how far the head they show is from where the neck puts it)
     for b, ax, dg in FIX.get(v, ()): i = B.JI[b]; L[i] = [round(float(x), 6) for x in (Ro.from_rotvec(np.radians(dg) * np.array(ax, float)) * Ro.from_quat(L[i])).as_quat()]
-    root = (G[0] @ Q[0] + S[0]) * K; o[v] = dict(f=float(f), root=root.round(4).tolist(), L=L, head=off.round(4).tolist()); print(v, round(float(f), 1), root.round(2), 'det', round(float(np.linalg.det(G[0])), 4))
-json.dump(o, open(W + 'poses.json', 'w'))
+    for b, q in HF.get(v, {}).items(): L[int(b)] = q
+    root = (G[0] @ Q[0] + S[0]) * K; o[v] = dict(f=float(f), root=root.round(4).tolist(), L=L, head=off.round(4).tolist()); raw[v] = dict(o[v], L=[was[b] if b in (26, 27, 28, 29, 50, 51, 52, 53) else L[b] for b in range(54)]); print(v, round(float(f), 1), root.round(2), 'det', round(float(np.linalg.det(G[0])), 4))
+json.dump(o, open(W + 'poses.json', 'w')); json.dump(raw, open(W + 'poses_raw.json', 'w'))   # (the second: with her shoes as the legs alone have them, for feet.py)

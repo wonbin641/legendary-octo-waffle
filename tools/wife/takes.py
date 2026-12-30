@@ -174,9 +174,10 @@ def bridged(on, at, F, say=''):
         nxt = nxt[1]; h = (a + b + 1) // 2; print(say, 'neither foot told to stand', (a, b), 'from', was, 'to', nxt, 'at', h)
         i = next(i for i, r in enumerate(on[was]) if r[1] == max(q[1] for q in on[was] if q[1] < a)); on[was][i] = (on[was][i][0], h + 1); i = next(i for i, r in enumerate(on[nxt]) if r[0] > b); on[nxt][i] = (h, on[nxt][i][1])
     return on
+TOES = 5.   # (the finder sees the tip of a shoe at her big toe, not in its middle: laid over the films, at twenty places where a foot stands, her shoes point so many degrees more outward than it says)
 def feet(G, P, say=''):
     """what the film itself drifts (its lens slowly coming nearer) out of all of her; then each foot held where it stands. Returns the ankles' places and turns, how all of her is moved, and where each foot stands"""
-    F = len(P[0]); q = {}; sp = {}
+    G = {FT[s]: G[FT[s]] @ Ro.from_euler('y', [TOES, -TOES][s], degrees=True).as_matrix() for s in (0, 1)}; F = len(P[0]); q = {}; sp = {}
     for s in (0, 1):
         for k in 'hb': q[s, k] = P[FT[s]] + sole(k, s, G[FT[s]])
     keys = list(q); v = np.stack([np.gradient(gf(q[k], 1.2, axis=0), axis=0) for k in keys], 1) * [1, 0, 1]; h = np.stack([q[k][:, 1] for k in keys], 1); sp = np.linalg.norm(v, axis=2) * 24; w = np.exp(-(sp / .10) ** 2) * SM(.022, .008, h) + 1e-6; w = w ** 2; drift = (v * w[..., None]).sum(1) / w.sum(1, keepdims=True); sure = SM(.0002, .05, w.sum(1)); drift = gf(drift * sure[:, None], 2., axis=0); O = -np.cumsum(drift, axis=0); O -= O[0]; print(say, 'the film drifts (cm)', np.round(O[::24] * -100, 1)[:, [0, 2]].tolist())

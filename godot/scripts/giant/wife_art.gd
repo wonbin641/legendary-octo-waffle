@@ -55,6 +55,8 @@ void vertex() {
 """
 ## (her skin is drawn as if it lay a millimetre further from the eye than it does: where it touches the edge of what she wears as an arm goes up, the cloth is before it)
 const UNDER := "if (!IN_SHADOW_PASS) { mat3 m = mat3(MODELVIEW_MATRIX); VERTEX += normalize(VERTEX + (MODELVIEW_MATRIX[3].xyz * m) / dot(m[0], m[0])) * 0.0255; }"
+## (her two bangles throw no shadow: so thin a bar's falls to pieces in the lamps' shadow maps, a row of dots on her wrist; their soft shade is in the skin's own picture)
+const LIGHT_BARS := "if (IN_SHADOW_PASS && int(COLOR.g * 32.0 + 0.5) == 16) VERTEX = vec3(0.0, 40.0, 0.0);"
 ## what is about her, for all that shines: from above, from the side, from below, and one bright thing (where, how bright)
 const ROOM := """
 uniform vec3 up_ = vec3(0.55, 0.50, 0.44); uniform vec3 side_ = vec3(0.20, 0.17, 0.15); uniform vec3 down_ = vec3(0.07, 0.055, 0.045);
@@ -173,7 +175,7 @@ varying vec4 fuzz_; varying vec3 shine_;
 float fade(vec2 q) { return clamp(1.5 - length(fwidth(q)) * 1.9, 0.0, 1.0); }
 void fragment() {
 	if (lost(NORMAL) || lost(VIEW)) discard;
-	int kind = int(COLOR.g * 32.0 + 0.5); float ao = clamp(COLOR.r, 0.0, 1.0); vec3 base = vec3(0.4); vec2 s = vec2(0.0); float rough = 0.85; vec3 em = vec3(0.0); fuzz_ = vec4(0.0); shine_ = vec3(0.028); vec3 N = NORMAL; vec2 at = UV; float metal = 0.0;
+	int kind = int(COLOR.g * 32.0 + 0.5); float ao = clamp(COLOR.r, 0.0, 1.0); vec3 base = vec3(0.4); float above = mix(0.77, 1.00, smoothstep(0.10, 0.90, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y)); vec2 s = vec2(0.0); float rough = 0.85; vec3 em = vec3(0.0); fuzz_ = vec4(0.0); shine_ = vec3(0.028); vec3 N = NORMAL; vec2 at = UV; float metal = 0.0;
 	if (kind <= 7) {   // the suit: a close black knit, matt; its bound edges a little smoother, told by how far in from the hem it is (millimetres: COLOR.b)
 		float hm = COLOR.b * 25.0; float px = length(vec2(dFdx(hm), dFdy(hm))); vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX); vec3 c1 = cross(dy, N); vec3 c2 = cross(N, dx); float det = dot(dx, c1); vec3 g_ = (c1 * dFdx(hm) + c2 * dFdy(hm)) * sign(det); float gl = length(g_); float edge = 1.0 - smoothstep(7.8, 8.3, hm); float near = clamp(1.4 - px * 0.9, 0.0, 1.0);
 		if (gl > 1e-6 && hm < 9.6) { float sl = 0.95 * smoothstep(0.05, 0.30, hm) * (1.0 - smoothstep(0.3, 1.5, hm)) - 0.75 * smoothstep(7.1, 7.6, hm) * (1.0 - smoothstep(7.8, 8.1, hm)) + 0.35 * smoothstep(8.0, 8.3, hm) * (1.0 - smoothstep(8.5, 9.4, hm)); N = normalize(N - g_ / gl * sl * near); }
@@ -185,15 +187,15 @@ void fragment() {
 	} else if (kind == 9) { base = vec3(0.0052); rough = 0.8; fuzz_ = vec4(vec3(0.012), 0.3);
 	} else if (kind == 10) {   // ribbed cotton
 		float a = at.x * 76.0; float nr = fade(vec2(a, 0.0)); float rib = cos(a * 6.2832); float edge = smoothstep(0.0078, 0.0070, at.y); vec2 q = vec2(at.x * 152.0, at.y * 900.0); float n2 = fade(q); s.x = sin(a * 6.2832) * 0.52 * nr * (1.0 - edge * 0.4); s.y = sin(q.y * 6.2832) * 0.16 * n2; base = vec3(0.560, 0.565, 0.548) * (0.80 + 0.20 * mix(0.5, rib * 0.5 + 0.5, nr)); base *= 1.0 - 0.18 * smoothstep(0.0007, 0.0, abs(at.y - 0.0076)); rough = 0.92; fuzz_ = vec4(vec3(0.13), 0.42);
-	} else if (kind == 11) {   // smooth white leather, its panels and stitches
-		vec2 k = texture(shoe_tex, vec2(at.x, at.y / 0.7)).rg * 2.0 - 1.0; s = k * 0.95; vec2 q = at * vec2(38.0, 13.0); vec3 g = texture(grain_tex, q).rgb; s += (g.rg - 0.5) * 0.10 * clamp(1.25 - length(fwidth(q)) * 2.0, 0.0, 1.0); base = vec3(0.620, 0.627, 0.604) * (0.96 + 0.08 * g.b); rough = 0.42; shine_ = vec3(0.040); base *= 1.0 - 0.14 * clamp(length(k) * 1.3 - 0.2, 0.0, 1.0);
+	} else if (kind == 11) {   // smooth white leather, its panels and stitches (`above`: her shoes stand low, the light comes to them from over her more than from the front)
+		vec2 k = texture(shoe_tex, vec2(at.x, at.y / 0.7)).rg * 2.0 - 1.0; s = k * 0.95; vec2 q = at * vec2(38.0, 13.0); vec3 g = texture(grain_tex, q).rgb; s += (g.rg - 0.5) * 0.15 * clamp(1.25 - length(fwidth(q)) * 2.0, 0.0, 1.0); base = vec3(0.549, 0.555, 0.547) * (0.95 + 0.10 * g.b) * above; rough = 0.48; shine_ = vec3(0.034); base *= 1.0 - 0.46 * smoothstep(0.18, 0.85, length(k));   // (a dark line under the edge of each piece laid on another)
 	} else if (kind == 12) { base = vec3(0.49, 0.496, 0.480); vec2 q = at * vec2(420.0, 900.0); s = vec2(sin(q.x * 6.2832), sin(q.y * 6.2832)) * 0.18 * fade(q); rough = 0.95; fuzz_ = vec4(vec3(0.10), 0.4);
-	} else if (kind == 13) { vec3 g = texture(grain_tex, at * vec2(60.0, 9.0)).rgb; s = (g.rg - 0.5) * 0.12; base = vec3(0.550, 0.556, 0.536) * (0.95 + 0.10 * g.b); rough = 0.55; shine_ = vec3(0.035); float st = still.y; base *= mix(0.80, 1.0, smoothstep(0.02, 0.18, st));
-	} else if (kind == 14) { float a = at.y * 16.0; vec2 q = vec2(at.x * 7.0, a * 26.0); float nr = fade(q); float w = sin(q.x * 6.2832 + step(0.5, fract(q.y * 0.5)) * 3.1416) * sin(q.y * 6.2832); s = vec2(cos(q.x * 6.2832), cos(q.y * 6.2832)) * 0.30 * nr; base = vec3(0.565, 0.572, 0.554) * (0.86 + 0.16 * w * nr); rough = 0.85; fuzz_ = vec4(vec3(0.12), 0.4);
-	} else if (kind == 15) { vec2 q = at * vec2(110.0, 150.0); s = vec2(cos(q.x * 6.2832), cos(q.y * 6.2832)) * 0.14 * fade(q); base = vec3(0.530, 0.537, 0.520); rough = 0.70; fuzz_ = vec4(vec3(0.06), 0.35);
-	} else if (kind == 16) { vec3 g = texture(grain_tex, at * vec2(9.0, 1.0)).rgb; s = (g.rg - 0.5) * 0.05; base = vec3(0.020); vec3 rr = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, N), 0.0)).xyz; float band = 0.16 + 0.84 * smoothstep(-0.15, 0.55, sin(rr.y * 4.2 + rr.x * 1.7 + 0.4)); shine_ = vec3(0.80, 0.785, 0.76) * mix(0.35, 1.0, ao) * band; rough = 0.16; metal = 1.0;
+	} else if (kind == 13) { vec3 g = texture(grain_tex, at * vec2(60.0, 9.0)).rgb; s = (g.rg - 0.5) * 0.12; base = vec3(0.455, 0.460, 0.452) * (0.95 + 0.10 * g.b) * above; rough = 0.55; shine_ = vec3(0.035); float st = still.y; base *= mix(0.80, 1.0, smoothstep(0.02, 0.18, st));
+	} else if (kind == 14) { float a = at.y * 16.0; vec2 q = vec2(at.x * 7.0, a * 26.0); float nr = fade(q); float w = sin(q.x * 6.2832 + step(0.5, fract(q.y * 0.5)) * 3.1416) * sin(q.y * 6.2832); s = vec2(cos(q.x * 6.2832), cos(q.y * 6.2832)) * 0.30 * nr; base = vec3(0.560, 0.566, 0.556) * (0.88 + 0.16 * w * nr) * above; rough = 0.85; fuzz_ = vec4(vec3(0.12), 0.4);
+	} else if (kind == 15) { vec2 q = at * vec2(110.0, 150.0); s = vec2(cos(q.x * 6.2832), cos(q.y * 6.2832)) * 0.14 * fade(q); base = vec3(0.495, 0.501, 0.491) * above; rough = 0.70; fuzz_ = vec4(vec3(0.06), 0.35);
+	} else if (kind == 16) { vec3 g = texture(grain_tex, at * vec2(9.0, 1.0)).rgb; s = (g.rg - 0.5) * 0.012; base = vec3(0.020, 0.017, 0.014); vec3 v_ = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 rr = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, N), 0.0)).xyz; float q = dot((INV_VIEW_MATRIX * vec4(N, 0.0)).xyz, normalize(v_ * 1.5 + vec3(0.2, 0.87, 0.1))); float az = sin(rr.x * 5.0 + rr.z * 2.0 + 0.6); float band = min((0.22 + 0.10 * smoothstep(-0.2, 0.9, q) + 0.10 * smoothstep(0.35, -0.5, q) + 1.25 * smoothstep(-0.55, 0.7, az) * smoothstep(0.80, 0.975, q)) * (0.62 + 0.38 * smoothstep(-0.9, 0.2, az)), 1.15); shine_ = vec3(band, pow(band, 1.12) * 0.965, pow(band, 1.27) * 0.90) * mix(0.35, 1.0, ao); rough = 0.20; metal = 1.0;
 	} else if (kind == 19) { base = vec3(0.060, 0.045, 0.039) * COLOR.a; ao = max(ao, 0.45); rough = 0.8; shine_ = vec3(0.006); fuzz_ = vec4(0.0, 0.0, 0.0, 0.6);   // (a line of her scalp: the parting)
-	} else { vec2 q = vec2(at.x * 120.0, at.y * 14.0); float nr = fade(q); s = vec2(cos(q.x * 6.2832) * 0.5, 0.0) * nr; base = vec3(0.0034) * (1.0 + 0.4 * sin(q.x * 6.2832) * nr); rough = 0.8; fuzz_ = vec4(vec3(0.007), 0.35); }
+	} else { vec2 q = vec2(at.x * 120.0, at.y * 14.0); float nr = fade(q); s = vec2(cos(q.x * 6.2832) * 0.5, 0.0) * nr; base = vec3(0.0034, 0.0033, 0.0030) * (1.0 + 0.4 * sin(q.x * 6.2832) * nr); rough = 0.8; fuzz_ = vec4(vec3(0.0055, 0.0053, 0.0049), 0.35); }
 	if (!FRONT_FACING) { base *= 0.45; ao *= 0.6; }
 	vec3 n = normalize(N + TANGENT * s.x + BINORMAL * s.y); if (lost(TANGENT)) n = N; NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 f = kind <= 7 ? vec3(0.0) : shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * mix(0.55, 1.0, metal) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9;
@@ -258,7 +260,7 @@ static func shader(which: String) -> Shader:
 			"skin": s.code = SKIN % [VERTEX.replace("//MORE", UNDER), r]
 			"parts": s.code = PARTS % [VERTEX.replace("//MORE", TOOTH), r]
 			"lash": s.code = LASH % [VERTEX.replace("//MORE", THREAD), r]
-			"cloth": s.code = CLOTH % [VERTEX, r]
+			"cloth": s.code = CLOTH % [VERTEX.replace("//MORE", LIGHT_BARS), r]
 			"hair": s.code = HAIR % r
 		_sh[which] = s
 	return _sh[which]

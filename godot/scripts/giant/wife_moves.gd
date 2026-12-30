@@ -81,8 +81,10 @@ const NARROW := 2.15                                      # (she was made with h
 func play(c: Dictionary, at := 0.0, over_ := 0.0, drop := false) -> void:
 	_walk(c); super(c, at, over_, drop)
 	if over_ <= 0.0: rig.hang()
+const TOES := 0.26                                        # (.. and with the tips of her shoes 7 degrees inward. As she stands in the pictures and the films they point 8 outward: so much each is turned about its ankle; `ahead`: where her knee goes)
 func foot(s: int, at: float) -> Dictionary:
-	var o := super(s, at); var far := Basis(Vector3.UP, o.yaw) * Vector3((-NARROW if s == 0 else NARROW) * super.f1("near", at, 1.0), 0, 0); o.w = (o.w as Vector3) + far; o.at = (o.at as Vector3) + far; o.load = 0.5 + (0.5 if s == 0 else -0.5) * _borne(at); return o
+	var o := super(s, at); var far := Basis(Vector3.UP, o.yaw) * Vector3((-NARROW if s == 0 else NARROW) * super.f1("near", at, 1.0), 0, 0); var out := TOES if s == 0 else -TOES; var c := stood(s, o.at, o.yaw, 0.0, who)
+	o.w = c + Basis(Vector3.UP, out) * ((o.w as Vector3) - c) + far; o.at = (o.at as Vector3) + far; o.ahead = o.yaw; o.yaw = float(o.yaw) + out; o.load = 0.5 + (0.5 if s == 0 else -0.5) * _borne(at); return o
 ## over which of her feet she is (1 her left, -1 her right, 0 between them): she goes over to the one that stays before the other is lifted, and is back between them a little after it is down.
 ## (By what a foot carries alone her hips sprang aside by a hand's breadth the moment it touched the ground, and her hair flew.)
 const OVER := 0.62; const EARLY := 0.17                   # (how far over it; how many seconds before and after the step)
@@ -140,7 +142,7 @@ func _stand(p: GiantPose, at: float, br: float) -> void:
 	var yaw := own + f1("turn", at); var B := Basis(Vector3.UP, yaw); var over := _borne(at); var st := B.transposed() * (a - b); gait = clampf(st.z / 17.0, -1.2, 1.2) if absf(st.z) > 0.01 else 0.0
 	var hips := _hips(at) + Vector3(0, low, 0); var lean := v3("lean", at) + Vector3(0.0, -gait * 0.10, over * 0.045) + jolt * 0.5; var back := v3("back", at) + Vector3(-0.016 * br, gait * 0.17, -over * 0.05) + jolt
 	var knee := func(x: float, yy: float) -> Vector3: return Basis(Vector3.UP, yy - yaw) * Vector3(0.20 * x, 0.0, 1.0)
-	p.body({"at": mid + g, "yaw": yaw, "hips": hips, "lean": lean, "back": back, "head": Vector3.ZERO, "foot_l": {"w": (F[0].w as Vector3) + g, "yaw": F[0].yaw - yaw, "pitch": F[0].pitch, "toe": F[0].toe, "knee": knee.call(1.0, F[0].yaw)}, "foot_r": {"w": (F[1].w as Vector3) + g, "yaw": F[1].yaw - yaw, "pitch": F[1].pitch, "toe": F[1].toe, "knee": knee.call(-1.0, F[1].yaw)}})
+	p.body({"at": mid + g, "yaw": yaw, "hips": hips, "lean": lean, "back": back, "head": Vector3.ZERO, "foot_l": {"w": (F[0].w as Vector3) + g, "yaw": F[0].yaw - yaw, "pitch": F[0].pitch, "toe": F[0].toe, "knee": knee.call(1.0, F[0].ahead)}, "foot_r": {"w": (F[1].w as Vector3) + g, "yaw": F[1].yaw - yaw, "pitch": F[1].pitch, "toe": F[1].toe, "knee": knee.call(-1.0, F[1].ahead)}})
 
 # ---------------- what lives in her between the words of a clip ----------------
 # A clip of words says where she goes; that alone moves like a doll. Laid over every one of them: her weight goes from the one leg to the

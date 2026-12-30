@@ -2,7 +2,7 @@
    has: redder knuckles, joints and finger ends, a paler and pinker palm, the nails, lines and creases. -> w/body_col.png (4096 x 3328), w/body_aux.png
    (r gleam, g blood: thin and red, b the nails), w/body_h.npy (how far things stand out, in hundredths of a millimetre)"""
 import warnings; warnings.filterwarnings('ignore')
-import time, numpy as np, cv2, scipy.sparse as sp, scipy.sparse.linalg as sl, base as B, colour as C, fit as T, bodypic as BP, pose as PO
+import os, time, numpy as np, cv2, scipy.sparse as sp, scipy.sparse.linalg as sl, base as B, colour as C, fit as T, bodypic as BP, pose as PO
 from place import *
 ss = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
 def tone(X, P, F, Wm, body):
@@ -43,6 +43,8 @@ if __name__ == '__main__':
             t_ = np.linspace(0, 1, 90); from scipy.interpolate import PchipInterpolator as PI; q = PI(np.linspace(0, 1, len(ln)), np.array(ln))(t_); from scipy.spatial import cKDTree; dd = cKDTree(q).query(u)[0] * L; c = np.exp(-(dd / .00055) ** 2) * pal; hh[I] -= 9 * a_ * c; mul_((.96, .84, .82), .38 * a_ * c)
     # elbows a little redder; what is thin and what has folds
     for s in 'LR': e = J[B.JI['fa.' + s]]; g = np.exp(-(((Xt - e - [0, 0, -.022]) ** 2).sum(1)) / (2 * .017 ** 2)); col *= 1 - .45 * g[:, None] * (1 - np.array([1.02, .90, .86], np.float32))
+    # the soft shade her bangles lay on her wrist, a little more of it on the hand's side of them (told at each point of the net it had been a row of red dots)
+    if os.path.exists(W + 'trim.npz'): z = np.load(W + 'trim.npz'); r_ = z['V'][z['kind'] == 10].astype(float); hd, fa = J[B.JI['hand.L']], J[B.JI['fa.L']]; k = np.flatnonzero(np.linalg.norm(Xt - hd, axis=1) < .06); dd = cKDTree(r_).query(Xt[k] - B.unit((hd - fa)[None])[0] * .0016)[0]; q = np.exp(-(dd / .0046) ** 2)[:, None]; col[k] *= 1 - q * (1 - np.array([.80, .70, .65], np.float32)); print('bangles: shade on', (q > .3).sum(), 'texels, most', q.max().round(2))
     im = np.zeros((BP.BH, BP.BW, 3), np.float32); im[m] = col; mt = noise((BP.BH, BP.BW), 60, 3) * .5 + noise((BP.BH, BP.BW), 23, 4) * .35 + noise((BP.BH, BP.BW), 7, 5) * .3; im *= 1 + .016 * mt[..., None] * np.array([.6, 1.1, 1.2], np.float32); H = np.zeros((BP.BH, BP.BW), np.float32); H[m] = hh; aux = np.zeros((BP.BH, BP.BW, 3), np.float32); aux[m] = np.c_[gl, np.clip(bl, 0, 1), nl]
     ms = m.astype(np.uint8); fill = lambda q: q  # the empty places near the islands take the nearest skin's colour (no dark seams when made small)
     dist, lb = cv2.distanceTransformWithLabels(1 - ms, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); idx = np.zeros(lb.max() + 1, np.int64); fl = np.flatnonzero(ms.ravel()); idx[lb.ravel()[fl]] = fl; src = idx[lb.ravel()]; im = im.reshape(-1, 3)[src].reshape(im.shape); H = H.ravel()[src].reshape(H.shape); aux = aux.reshape(-1, 3)[src].reshape(aux.shape)
