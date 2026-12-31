@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dix8t3ofjo0u1"
-path="res://.godot/imported/wife_body_aux.webp-dd8b7b661532db3cf668283a30be751e.ctex"
+uid="uid://b4c7gdocbper6"
+path="res://.godot/imported/wife_bump.webp-053b8d148f43a3ef63d606f17387a2d1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wife/wife_body_aux.webp"
-dest_files=["res://.godot/imported/wife_body_aux.webp-dd8b7b661532db3cf668283a30be751e.ctex"]
+source_file="res://art/wife/wife_bump.webp"
+dest_files=["res://.godot/imported/wife_bump.webp-053b8d148f43a3ef63d606f17387a2d1.ctex"]
 
 [params]
 

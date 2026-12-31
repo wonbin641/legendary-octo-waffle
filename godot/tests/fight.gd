@@ -1261,7 +1261,7 @@ func _secret_run() -> void:
 	var after := [main.state, main.cut.kind(), main.cut.film == null, ui.cur, L.said.text if L.said != null else "", ui.screens.over.visible, sight.call() == plain, main.player.size, main.enemies.list.filter(func(e) -> bool: return e.alive).size()]
 	# ---- again: played to its end, and nothing asked; again: left by a click
 	main.to_menu(); var twice: Array = win.call(); var t0 := 0.0; var again := false
-	while main.state in ["cutscene", "choice"] and t0 < GiantSecret.length() + 10.0: var d := 0.5 if t0 < GiantSecret.length() - 1.0 else 0.1; go.call(d); t0 += d; again = again or main.choice.on()   # (its end by the tenth of a second)
+	while main.state in ["cutscene", "choice"] and t0 < GiantSecret.length() + 10.0: go.call(0.5); t0 += 0.5; again = again or main.choice.on()
 	shut.call(); twice.append_array([main.state, ui.cur, L.said == null, main.game.potion != null, main.game.guide != null, again, sight.call() == plain]); main.to_menu(); win.call(); go.call(2.6); _fire(true); _fire(false); twice.append_array([main.state, ui.cur])
 	# ---- left for the 메인메뉴 half way (the window's own way out), and with the question open; a fall
 	main.to_menu(); win.call(); go.call(33.0); var inside: bool = main.cut.film != null; main.to_menu(); _frames(2); var gone := [inside, main.state, main.cut.active(), main.cut.film == null, world.group.visible, world.dome.visible, main.player.size]

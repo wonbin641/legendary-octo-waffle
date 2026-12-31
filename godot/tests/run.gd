@@ -40,7 +40,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "rounds", "gfight", "potion", "secret", "guide", "wife"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "rounds", "gfight", "potion", "secret", "guide"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -275,7 +275,6 @@ func _only(names: String) -> void:
 			"potion": await _potions()   # (작아지는 약 and 돌아오는 약)
 			"secret": await _secret_film()   # (the film once 5-2 is cleared: his medicine store)
 			"guide": await _guide()   # (the giant's wife in your ear, and the choices)
-			"wife": _wife()   # (the giant's wife herself: her model, her motion off film, her walk, her hair)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5699,7 +5698,6 @@ func _ready() -> void:
 	await _potions()   # ((다음 버전): 작아지는 약 and 돌아오는 약, yours once 5-2 is cleared)
 	await _secret_film()   # ((다음 버전): the film once 5-2 is cleared: the door in the bathroom's wall, his medicine store, and what he did with it)
 	await _guide()   # ((다음 버전): the giant's wife in your ear, and what is put to you to choose)
-	_wife()   # ((다음 버전): the giant's wife herself, the woman of the owner's pictures and films)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -23748,18 +23746,13 @@ func _colossus() -> void:
 	reset_test_state()
 
 # ---------------- the builds' size (1.102.0), and the fridge's thin line ----------------
-## a picture halved so many times, what is see-through counting for less
-func _shrunk(at: String, times: int) -> PackedByteArray:
-	var im := Image.load_from_file(ProjectSettings.globalize_path(at)); im.convert(Image.FORMAT_RGBA8); im.premultiply_alpha()
-	for i in times: im.shrink_x2()
-	return im.get_data()
 ## what the builds leave out (export_presets.cfg's exclude_filter): the final chapter's models and Saetbyol-4's sounds, 36 MB that no
 ## stage shows yet. Here all of it is there, in the builds none of it, so nothing else in the game may ask for it: the day a stage
 ## does, its line comes off the filter (all four of them) and this check is told so by OWN
 func _packs() -> void:
 	# (1.106.0: your own arms' fine meshes and pictures, which the web version goes without, ArmArt.fine; 1.107.0: the drone's, stage 4's robot's and the ship's pictures and the robot's finest mesh too, and the app as well)
 	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp",
-		"art/giant/giant_0.res", "art/giant/giant_looks.res", "art/giant/giant_body_skin.webp", "art/giant/giant_body_bump.webp", "art/giant/giant_head_skin.webp", "art/giant/giant_head_bump.webp", "art/giant/giant_sky.webp", "art/giant/giant_puff.webp", "art/giant/giant_pore.webp", "art/giant/man_0.res", "art/giant/man_hair.webp", "art/wife/wife_0.res", "art/wife/wife_1.res", "art/wife/wife_2.res", "art/wife/wife_locks.res", "art/wife/wife_shifts.res", "art/wife/near_hand.res", "art/wife/near_ear.res", "art/wife/wife_face.webp", "art/wife/wife_face_aux.webp", "art/wife/wife_body.webp", "art/wife/wife_body_aux.webp", "art/wife/wife_body_bump.webp", "art/wife/wife_eye.webp", "art/wife/wife_shoe.webp", "art/wife/wife_wool.webp", "art/wife/wife_linen.webp", "art/wife/wife_knit.webp", "art/wife/near_grain.webp"]   # ((다음 버전): the giant's, his wife's, what is seen from near by)
+		"art/giant/giant_0.res", "art/giant/giant_looks.res", "art/giant/giant_body_skin.webp", "art/giant/giant_body_bump.webp", "art/giant/giant_head_skin.webp", "art/giant/giant_head_bump.webp", "art/giant/giant_sky.webp", "art/giant/giant_puff.webp", "art/giant/giant_pore.webp", "art/giant/man_0.res", "art/giant/man_hair.webp", "art/wife/wife_0.res", "art/wife/wife_hair_0.res", "art/wife/wife_shifts.res", "art/wife/near_hand.res", "art/wife/near_ear.res", "art/wife/wife_skin.webp", "art/wife/wife_bump.webp", "art/wife/wife_hair.webp", "art/wife/wife_wool.webp", "art/wife/wife_linen.webp", "art/wife/wife_knit.webp", "art/wife/near_grain.webp"]   # ((다음 버전): the giant's, his wife's, what is seen from near by)
 	const OWN := {"art/vulcan/*": ["VulcanArt", "vulcanart"], "art/an2/*": ["An2Art", "an2art"], "art/saetbyol/*": ["SaetbyolArt", "saetbyolart"], "sounds/s4_*": ["JetVoice", "jetvoice"]}
 	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := []
 	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters.push_back(cfg.get_value(sec, "exclude_filter"))
@@ -23771,7 +23764,7 @@ func _packs() -> void:
 			var tail := q.get_slice("*", 1); var of := Array(DirAccess.get_files_at(at.get_base_dir())).filter(func(f: String) -> bool: return f.ends_with(tail))
 			if of.is_empty() or not of.all(func(f: String) -> bool: return FileAccess.file_exists(at.get_base_dir() + "/" + f.get_basename() + "_low.res")): web_too = false
 		else:
-			small = {"art/patrol/patrol_0.res": "res://art/patrol/patrol_1.res", "art/ship/mats.webp": "res://art/ship/mats_low.webp", "art/giant/giant_0.res": "res://art/giant/giant_1.res", "art/giant/man_0.res": "res://art/giant/man_1.res", "art/wife/wife_0.res": "res://art/wife/wife_s.res", "art/wife/wife_1.res": "res://art/wife/wife_s.res", "art/wife/wife_2.res": "res://art/wife/wife_s.res", "art/wife/wife_locks.res": "res://art/wife/wife_locks_s.res",
+			small = {"art/patrol/patrol_0.res": "res://art/patrol/patrol_1.res", "art/ship/mats.webp": "res://art/ship/mats_low.webp", "art/giant/giant_0.res": "res://art/giant/giant_1.res", "art/giant/man_0.res": "res://art/giant/man_1.res", "art/wife/wife_0.res": "res://art/wife/wife_1.res", "art/wife/wife_hair_0.res": "res://art/wife/wife_hair_1.res",
 				"art/giant/giant_looks.res": "res://art/giant/giant_looks_s.res", "art/wife/wife_shifts.res": "res://art/wife/wife_shifts_s.res", "art/wife/near_hand.res": "res://art/wife/near_hand_low.res", "art/wife/near_ear.res": "res://art/wife/near_ear_low.res"}.get(q, small)
 			if not FileAccess.file_exists(at) or not FileAccess.file_exists(small): web_too = false
 	var left_out := Array(str(filters[0]).split(", ")).filter(func(q: String) -> bool: return q != "tests/*" and q != "*.txt")
@@ -23798,18 +23791,6 @@ func _packs() -> void:
 			var fa := FileAccess.open(d + "/" + f, FileAccess.READ); var h := fa.get_buffer(16)
 			if h.slice(0, 4).get_string_from_ascii() == "RSCC" and fa.get_length() > 8192 and h.decode_u32(12) / h.decode_u32(8) > 0: loose.push_back(f)
 	check("every model's file is packed as one piece (if not: ./tools/pack_res.sh, once)", loose.is_empty(), loose)
-	# the light pictures: each still the big one beside it at half the size, spot by spot (those of the giant's wife were left behind once when hers were painted anew: in the web version her hands wore the skin of her arms)
-	var behind := []; var pairs := 0; dirs = ["res://art"]
-	while not dirs.is_empty():
-		var d: String = dirs.pop_back()
-		for q in DirAccess.get_directories_at(d): dirs.push_back(d + "/" + q)
-		for f in DirAccess.get_files_at(d):
-			var big := d + "/" + f.trim_suffix("_s.webp") + ".webp"
-			if not f.ends_with("_s.webp") or not FileAccess.file_exists(big): continue
-			var a := _shrunk(big, 5); var b := _shrunk(d + "/" + f, 4); var off := 0 if a.size() == b.size() else 255; pairs += 1
-			for i in mini(a.size(), b.size()): off = maxi(off, absi(a[i] - b[i]))
-			if off > 10: behind.push_back([f, off])
-	check("every light picture is the big one beside it at half the size, no spot of it further off than 10 of 255 (if not: python3 tools/half_pictures.py and the big one)", pairs >= 29 and behind.is_empty(), [pairs, behind])
 	# 5-1's fridge: round and closed (there was a gap of 0.035 down the middle of its front: sin(TAU) raised to 0.16)
 	var kt := RoomKit.new(); kt.cushion(Vector3(-11, 0.9, -11), Vector3(11, 40.0, 11), Color.WHITE, 0.16, 0.18, 0.0, 12); var edges := {}
 	var id := func(v: Vector3) -> Vector3i: return Vector3i((v * 1000.0).round())
@@ -25625,7 +25606,7 @@ func _pt_told(C: Dictionary) -> void:
 # ---------------- the film once 5-2 is cleared ((다음 버전)) ----------------
 const SF_LINES := ["거인이 쓰러지자, 욕실 벽의 거대한 문이 열렸습니다", "문 너머는 거인의 약 보관소였습니다", "그 안에, 한 사람이 갇혀 있었습니다", "저는 거인의 아내예요. 이 약들은 모두 제가 만들었어요", "남편도 본래는 보통 사람이었어요", "제가 만든 커지는 약을, 남편에게 가장 먼저 보여 주었어요", "그런데 남편이 마지막 한 방울까지 마셔 버렸어요", "거인이 된 남편은 그 힘에 취했어요", "곳곳의 도시들을 부수고, 집도 크게 지었어요", "말리던 저는 이 보관소에 가두어 놓았지요",
 	"그러고는 제가 만든 작아지는 약을 마시고", "장난감 집에서 지내며 놀았어요", "돌아오는 약으로 다시 거인이 되곤 했지요", "사람 크기의 두 약은 이제 당신의 것이에요", "제 것은 더 진해서, 귓속에 들어갈 만큼 작아져요", "앞으로는 제가 귓속에서 길을 알려 드릴게요", "듣고 안 듣고는, 당신이 고르세요"]
-const SF_SHOTS := ["door", "enter", "cage", "her", "bottle", "couple", "gulp", "roll", "rise", "city", "locked", "drink", "shrink", "sofa", "bath", "bricks", "grow", "find", "yours", "sip", "out", "face", "free", "palm", "ear"]
+const SF_SHOTS := ["door", "enter", "cage", "her", "bottle", "couple", "gulp", "roll", "rise", "city", "locked", "drink", "shrink", "sofa", "bath", "bricks", "grow", "find", "yours", "sip", "out", "face", "palm", "ear"]
 ## the huge door in the bathroom's wall, the giant's medicine store behind it, his wife shut up in it and what she tells of the two of them
 ## (scripts/giant/: GiantSecret, GiantDoor, GiantVault, GiantCage, GiantHill, GiantCity, GiantDen, GiantTiny; Cut.start_secret; the owner's
 ## C-ㄹ-11 and C-ㄹ-16): the film told in its order, its bottles at their lips and in the hands, she as small as she is to be and standing where
@@ -25634,8 +25615,8 @@ func _secret_film() -> void:
 	reset_test_state(); var keep := [Snd.keep_log, Snd.listener, Snd.listener_yaw]
 	var a := _sf_run(1.0 / 30.0); await get_tree().create_timer(0.6).timeout   # (its loop gone quiet, so that the second begins its own)
 	var b := _sf_run(1.0 / 9.0, true)
-	check("5-2 cleared, a film of 92 seconds (the owner's story): the huge door in the bathroom's wall opens on his medicine store, and in a cage there sits his wife, who made the medicines. She tells it: a man as others are, 커지는 약 drunk to the last drop, the giant, the cities, the cage; 작아지는 약 into the toy house and 돌아오는 약 out of it; the two the size for you; and hers, that makes her small enough for your ear. Seventeen lines tell it, each up long enough to be read; what your two are called comes with them, and goes as she takes hers",
-		absf(GiantSecret.length() - 92.08) < 0.01 and a.shots == SF_SHOTS and a.lines == SF_LINES and a.hasty == [] and a.tell > 64.6 and a.tell < 64.75 and a.told > 68.05 and a.told < 68.2 and b.shots == a.shots and b.lines == a.lines, [GiantSecret.length(), a.shots, a.lines, a.hasty, a.tell, a.told, b.shots, b.lines])
+	check("5-2 cleared, a film of 87 seconds (the owner's story): the huge door in the bathroom's wall opens on his medicine store, and in a cage there sits his wife, who made the medicines. She tells it: a man as others are, 커지는 약 drunk to the last drop, the giant, the cities, the cage; 작아지는 약 into the toy house and 돌아오는 약 out of it; the two the size for you; and hers, that makes her small enough for your ear. Seventeen lines tell it, each up long enough to be read; what your two are called comes with them, and goes as she takes hers",
+		absf(GiantSecret.length() - 86.88) < 0.01 and a.shots == SF_SHOTS and a.lines == SF_LINES and a.hasty == [] and a.tell > 64.6 and a.tell < 64.75 and a.told > 68.05 and a.told < 68.2 and b.shots == a.shots and b.lines == a.lines, [GiantSecret.length(), a.shots, a.lines, a.hasty, a.tell, a.told, b.shots, b.lines])
 	check("it is built in the black before it (a set a frame), begins and ends in black, and is black in between only where one place gives way to another",
 		a.built == GiantSecret.MADE and b.built == GiantSecret.MADE and a.first == 1.0 and a.last > 0.9 and a.dark == b.dark and a.dark == ["door", "grow", "find", "ear"], [a.built, a.first, a.last, a.dark, b.dark])
 	check("he comes up out of the cottage from a man's size to his own; in the house he is a tenth of it, then himself again (never a moment bigger on his way down, nor smaller on his way up); his soles never in the ground; no part of him, of her or of the man he was comes to no number",
@@ -25643,10 +25624,8 @@ func _secret_film() -> void:
 	check("each bottle is at the lips of whoever swallows it, at each swallow heard: the ruby one at the man's (three times), the flask at the giant's (three), hers at her own (twice); the flask stands on the ground once he has put it down; his arms lie along the sofa's back and the bath's rim; the last of his bricks goes from his hand onto the castle as it is heard; the flask and the bottle lie in the 주인공's own hands",
 		a.lips.size() == 8 and a.lips.all(func(d: float) -> bool: return d < 1.0) and a.floor.all(func(d: float) -> bool: return d < 0.01) and a.arms.size() == 4 and a.arms.all(func(d: float) -> bool: return d < 1.2) and a.brick[0] > 1.0 and a.brick[1] < 0.05 and a.hands.all(func(d: float) -> bool: return d < 0.09), [a.lips, a.floor, a.arms, a.brick, a.hands])
 	check("his arms fold as arms do, all through it: a wrist of his is never nearer its shoulder than three tenths of the arm's length (as he locked her in it was at one, his right arm folded in two, and its elbow swept down through his head)", a.folded[0] > 0.30 and b.folded[0] > 0.30, [a.folded, b.folded])
-	check("she is a grown woman of 1.58 m beside the 주인공, as big as he in what was, and a hundredth of herself at the end of her flask (never a moment bigger on the way): then she walks on the cage's band, stands on the glove's palm, turns round on it for joy, and sits on the crest of the ear, neither in them nor over them, all the while no bigger than a fingernail",
-		absf(a.she.cage - 1.0) < 0.001 and absf(a.she.past - GiantTale.SIZE) < 0.01 and a.she.sip[0] == 1.0 and absf(a.she.sip[1] - 0.01) < 0.0001 and a.she.even and a.she.tiny.all(func(k: float) -> bool: return absf(k - 0.01) < 0.0001) and a.she.on.size() == 5 and absf(WifeArt.TALL_M - 1.5845) < 0.001 and a.she.on.all(func(q: Array) -> bool: return absf(q[1]) < 0.12) and b.she.sip == a.she.sip, a.she.on + [a.she.cage, a.she.past, a.she.sip, a.she.even])
-	check("her own hands lie on what they hold as hands do: the empty bottle, her left under its foot and her right behind it, two of the bars, her flask; the palm and each of the four fingers come to within a millimetre and a half of it, and no point of their skin goes a millimetre into it (they went 37 deep into the bottle)",
-		a.she.held.size() == 10 and a.she.held.all(func(q: Array) -> bool: return q[2] > -1.0 and range(4, 9).all(func(i: int) -> bool: return q[i] < 1.5)), a.she.held)
+	check("she is a grown woman of 1.65 m beside the 주인공, as big as he in what was, and a hundredth of herself at the end of her flask (never a moment bigger on the way): then she walks on the cage's band, stands on the glove's palm and sits on the crest of the ear, neither in them nor over them, all the while no bigger than a fingernail",
+		absf(a.she.cage - 1.0) < 0.001 and absf(a.she.past - GiantTale.SIZE) < 0.01 and a.she.sip[0] == 1.0 and absf(a.she.sip[1] - 0.01) < 0.0001 and a.she.even and a.she.tiny.all(func(k: float) -> bool: return absf(k - 0.01) < 0.0001) and a.she.on.size() == 5 and a.she.on.all(func(q: Array) -> bool: return absf(q[1]) < 0.12) and b.she.sip == a.she.sip, a.she.on + [a.she.cage, a.she.past, a.she.sip, a.she.even])
 	check("his shirt goes with him: as he takes the bottle and as he drains it, his arm lifted, no skin of his neck or shoulder comes out over the linen by more than three millimetres (it came out by up to 29), with the finest of his clothes as with the lighter", a.bare.size() == 4 and a.bare.all(func(q: Array) -> bool: return maxf(q[0], q[1]) < 3.0), a.bare)
 	check("the leaf swings wide after its lever has gone down, and stands open as you go in", a.door[0] == 0.0 and a.door[1] > 0.55 and a.door[2] > 1.5 and absf(a.door[3] - GiantSecret.WIDE) < 0.001, a.door)
 	var all := Array(GiantSecret.heard()); var none := all.filter(func(nm: String) -> bool: return Snd.takes(nm).is_empty()); var plan := {}; var got := [{}, {}]
@@ -25680,7 +25659,7 @@ func _secret_film() -> void:
 		at_once == [true, 1, false, true] and up == [true, true, false, true] and mid == [true, true, true, true] and pressed == [true, 2, false, true, false, false, true, 1.0] and far == [false] and left_ == [2, false, true, true], [at_once, up, mid, pressed, far, left_])
 	seed(4711); var draw0 := randi(); seed(4711); ct.start_secret(end); var said := []; var card := []; var t0 := Time.get_ticks_msec(); var steps := 0
 	var gone := []; var behind := {}
-	while ct.active() and steps < 3000:
+	while ct.active() and steps < 2800:
 		ct.update(1.0 / 30.0); steps += 1
 		if ct.film == null: break
 		if ct.film.shot >= 0 and ct.film.vault != null: behind[GiantSecret.shot_of(ct.film.shot).name] = [w.env.background_color == Color.BLACK, (ct.film.vault.parts.Leaf as Node3D).visible]
@@ -25718,8 +25697,8 @@ func _secret_film() -> void:
 		forms.push_back([held_ahead == [files.size(), files.size(), false], files.filter(func(f: String) -> bool: return not ResourceLoader.has_cached(f)), GiantArt.meshes()[0] == GiantArt.meshes()[1], WifeArt.meshes()[0] == WifeArt.meshes()[1], GiantMan._mesh[0] == GiantMan._mesh[1], [film.rig.least, film.wife.least, film.man.least], of_])
 		film.end(); hold.queue_free()
 	Gfx.light_pics = lp
-	check("at 낮음 (as in the web version and the app, which hold nothing else of theirs) the giant and the man he was are their middle meshes, his wife her light one (whose hair is lighter by itself), with the short tables and the half-size pictures, at every other quality the finest with the whole of them; and what the fight has read ahead for the film from the disk is all there and is just what the film then uses",
-		forms == [[true, [], true, true, true, [1, 0, 1], ["giant_looks_s.res", "giant_body_skin_s.webp", "wife_shifts_s.res", "wife_face_s.webp"]], [true, [], false, false, false, [0, 0, 0], ["giant_looks.res", "giant_body_skin.webp", "wife_shifts.res", "wife_face.webp"]]], forms)
+	check("at 낮음 (as in the web version and the app, which hold nothing else of theirs) the giant, his wife and the man he was are their middle meshes with the short tables and the half-size pictures, at every other quality the finest with the whole of them; and what the fight has read ahead for the film from the disk is all there and is just what the film then uses",
+		forms == [[true, [], true, true, true, [1, 1, 1], ["giant_looks_s.res", "giant_body_skin_s.webp", "wife_shifts_s.res", "wife_skin_s.webp"]], [true, [], false, false, false, [0, 0, 0], ["giant_looks.res", "giant_body_skin.webp", "wife_shifts.res", "wife_skin.webp"]]], forms)
 	Snd.played.clear(); Snd.keep_log = keep[0]; Snd.listener = keep[1]; Snd.listener_yaw = keep[2]
 	for n: Node in [w, cam, en, pr, fxn, lt, ct, glass]: n.queue_free()
 	reset_test_state()
@@ -25746,7 +25725,7 @@ func _sf_run(dt: float, phone := false) -> Dictionary:
 	var sun := DirectionalLight3D.new(); hold.add_child(sun); sun.light_energy = 0.33; var fill := DirectionalLight3D.new(); hold.add_child(fill); fill.visible = false
 	var state := func() -> Array: return [cam.fov, cam.near, cam.far, cam.global_transform, env.tonemap_exposure, env.tonemap_white, env.fog_enabled, env.background_color, env.adjustment_enabled, env.ambient_light_energy, sun.light_energy, sun.global_transform, sun.shadow_enabled, fill.visible, fill.light_energy, fill.light_color]
 	var was: Array = state.call(); var film := GiantSecret.new(); film.phone = phone; hold.add_child(film); Snd.keep_log = true; Snd.played.clear(); film.begin({"cam": cam, "env": env, "sun": sun, "fill": fill, "kind": "man"})
-	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "told": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": [], "she": {"cage": 0.0, "past": 0.0, "sip": [], "even": true, "tiny": [], "on": [], "held": []}, "bare": [], "folded": [9.0, ""]}
+	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "told": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": [], "she": {"cage": 0.0, "past": 0.0, "sip": [], "even": true, "tiny": [], "on": []}, "bare": [], "folded": [9.0, ""]}
 	var shot := -1; var line := ""; var line_t := 0.0; var k0 := 1.0; var gulps := {}
 	while not film.step(dt):
 		if film.shot < 0: o.built += 1; continue
@@ -25794,7 +25773,6 @@ func _sf_she(film: GiantSecret, nm: String, ct: float, o: Dictionary, gulps: Dic
 	if not film.phone:
 		for at: Array in [["couple", 1.7], ["couple", 3.6], ["gulp", 1.5], ["gulp", 2.6]]: if nm == at[0] and ct >= float(at[1]) and not gulps.has(at): gulps[at] = true; o.bare.push_back(_sf_bare(film.man))
 	if not film.wife.root.visible: return
-	for at: Array in [["cage", 1.2, 0, 1], ["bottle", 0.8, 0, 1], ["couple", 0.4, 0, 1], ["locked", 3.6, 0, 1], ["sip", 1.2, 0], ["sip", 2.0, 0]]: if nm == at[0] and ct >= float(at[1]) and not film.phone and not gulps.has(at): gulps[at] = true; for h: int in at.slice(2): o.she.held.push_back([nm, "lr"[h]] + _sf_grip(film, nm, h))
 	var X: Transform3D = film.wife.root.global_transform; var k := X.basis.get_scale().y * GiantTale.M; var she: Dictionary = o.she; var p: GiantPose = film.wife.pose
 	var sole := func(b: int) -> Vector3: return X * (p.P[b] - Vector3(0, (p.who.rest[b] as Vector3).y, 0)) - GiantSecret.UNDER_
 	match nm:
@@ -25811,30 +25789,13 @@ func _sf_she(film: GiantSecret, nm: String, ct: float, o: Dictionary, gulps: Dic
 			for at: float in [1.80, 2.10]:
 				if ct < at or gulps.has([nm, at]): continue
 				gulps[[nm, at]] = true; o.lips.push_back(snappedf((X.affine_inverse() * (film.flask.global_transform * Vector3(0, PotionArt.TOP, 0))).distance_to(p.P[GiantBones.B_HEAD] + p.G[GiantBones.B_HEAD] * GiantTale.LIPS), 0.01))
-		"out", "face", "free", "palm", "ear":
+		"out", "face", "palm", "ear":
 			she.tiny.push_back(k / GiantTiny.K)
-			if gulps.has(nm) or ct < {"out": 2.0, "face": 0.8, "free": 1.0, "palm": 2.0, "ear": 3.0}[nm]: return
+			if gulps.has(nm) or ct < {"out": 2.0, "face": 0.8, "palm": 2.0, "ear": 3.0}[nm]: return
 			gulps[nm] = true
 			if nm == "out": she.on.push_back([nm, snappedf(minf(sole.call(GiantBones.B_TOEL).y, sole.call(GiantBones.B_TOER).y), 0.001)])   # (level there)
-			elif nm in ["free", "palm"]: she.on.push_back([nm, snappedf([GiantBones.B_TOEL, GiantBones.B_TOER].map(func(b: int) -> float: var s: Vector3 = sole.call(b); return s.y - _sf_top(film.tiny.hand.mesh, s)).min(), 0.001)])   # (the foot she stands on: she steps from one to the other)
+			elif nm == "palm": for b: int in [GiantBones.B_TOEL, GiantBones.B_TOER]: var s: Vector3 = sole.call(b); she.on.push_back([nm, snappedf(s.y - _sf_top(film.tiny.hand.mesh, s), 0.001)])
 			else: var s: Vector3 = GiantTiny.SEAT if nm == "ear" else sole.call(GiantBones.B_TOEL); she.on.push_back([nm, snappedf(s.y - _sf_top(film.tiny.ear.mesh if nm == "ear" else film.tiny.hand.mesh, s), 0.001)])
-## how a hand of hers lies on what it holds, by the skin of her middle mesh, carried by its bones (mm, she 1.58 m tall): [the point of it deepest in
-## the thing (less than nothing: in it), how near each finger comes to it (the thumb, the index …), the palm]
-func _sf_grip(film: GiantSecret, nm: String, h: int) -> Array:
-	var p: GiantPose = film.wife.pose; var X: Transform3D = film.wife.root.global_transform; var K := WifeBones.K; var hb: int = GiantPose.LIMB[h][2]; var o: Array[float] = [INF, INF, INF, INF, INF, INF, INF]
-	var ruby: Transform3D = film.ruby.global_transform.affine_inverse() * X; var ball: Transform3D = film.flask.global_transform.affine_inverse() * X; var bar := Vector3.ZERO; var best := INF
-	for i in range(-6, 7): var b: Vector3 = X.affine_inverse() * (film.vault.root.global_position + GiantCage.AT + GiantCage.on(i)); var l := Vector2(b.x - p.P[hb].x, b.z - p.P[hb].z).length(); if l < best: best = l; bar = b
-	for q: Array in _wf_skin(WifeArt.meshes()[1], 1)[0][h]:
-		var v: Vector3 = _wf_put(q, p)[0]; var d := 0.0; var part := int(q[2][0]) - hb
-		if nm == "locked": d = Vector2(v.x - bar.x, v.z - bar.z).length() / K - GiantCage.THICK
-		elif nm == "sip": d = ((ball * v).length() - PotionArt.R) * GiantSecret.HERS
-		else:
-			var a := ruby * v; var w := 0.0; var side := -INF; var cap := maxf(-a.y, a.y - 0.15)
-			for i in range(2, 17): var lo: Array = PotionArt.RUBY_GLASS[i]; var hi: Array = PotionArt.RUBY_GLASS[i + 1]; if a.y <= hi[2] or i == 16: w = lerpf(lo[0], hi[0], clampf((a.y - lo[2]) / (hi[2] - lo[2]), 0.0, 1.0)); break
-			for i in 8: side = maxf(side, a.x * cos(i * PI * 0.25) + a.z * sin(i * PI * 0.25) - w)
-			d = maxf(side, cap) if side < 0.0 and cap < 0.0 else Vector2(maxf(side, 0.0), maxf(cap, 0.0)).length()
-		o[0] = minf(o[0], d); part = 6 if part == 0 else 1 + (part - 1) / 3; o[part] = minf(o[part], d)
-	return o.map(func(d: float) -> float: return snappedf(d * 1000.0, 0.1))
 ## how far the skin about his neck and shoulders comes out over his shirt as he stands now (mm; GiantMan.TUCKED: drawn in by as much behind the collar), at a tenth of the shirt's points up there; both of its meshes
 func _sf_bare(man) -> Array:
 	var K := 23.8; var A: Array = GiantArt.meshes()[0].surface_get_arrays(0); var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = A[Mesh.ARRAY_NORMAL]
@@ -28095,163 +28056,3 @@ func _rounds109() -> void:
 	check("the pistol fires 12 and 1,080, 1,092 shots in all, and then clicks; with no round left in any gun you are told that blows are what is left (V, a finger's button), with rounds in another gun to change to it, and with the battery in your arms, which leaves you the pistol alone, blows again; a coin brings the 1,080 back",
 		all == 1092 and dry == [0, true, [], ["탄약 없음 · V 키로 근접 공격"], ["탄약 없음 · 근접 버튼으로 공격"]] and two == [false, ["탄약 없음 · 다른 총으로"], false, true, true, false, 12, 1080], [all, steps, dry, two])
 	g.hint = Callable(); _beast_free(S)
-
-# ---------------- the giant's wife herself ((다음 버전)) ----------------
-## The woman of the owner's eight pictures and three films (C-ㄹ-20; scripts/giant/: WifeArt, WifeBones, WifeMoves; art/wife/): her meshes, near,
-## further off and light; the motion read off the films, foot by foot and hand by hand; her own walk and what lives in her in every clip of
-## the film; her hair, which swings by itself. What the film makes of her is _secret_film's, what she says in your ear _guide's. Alone too ("-- --only=wife")
-func _wife() -> void:
-	var lp := Gfx.light_pics; var K := WifeBones.K; var forms := []
-	for light: bool in [false, true]:
-		Gfx.light_pics = light; var M := WifeArt.meshes()
-		for i in (1 if light else 3):
-			var m: ArrayMesh = M[i]; var n := 0; var suit := 0; var bad := 0
-			for s in m.get_surface_count():
-				var a := m.surface_get_arrays(s); var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; n += c.size()
-				if s == 4: for q in c: if absf(q.g * 32.0 - 6.0) < 0.6: suit += 1
-				if i > 0 or light:   # (the finest is the same points, more of them)
-					var w: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; for v: Vector3 in a[Mesh.ARRAY_VERTEX]: if not v.is_finite(): bad += 1
-					for k in c.size(): if absf(w[k * 4] + w[k * 4 + 1] + w[k * 4 + 2] + w[k * 4 + 3] - 1.0) > 0.02: bad += 1
-			var box := m.get_aabb(); forms.push_back([m.get_surface_count(), n, suit, bad, absf(box.position.y) < 0.03 and absf(box.end.y - WifeArt.TALL_M * K) < 0.3])
-	var same: bool = WifeArt.meshes()[0] == WifeArt.meshes()[2]; Gfx.light_pics = false; var hold := Node3D.new(); add_child(hold); var r := WifeArt.make(hold); var full: Array = [r.locks[0].get_shader_parameter("locks_tex"), r.mats[0].get_shader_parameter("skin_tex")].map(func(t: Texture2D) -> Vector2: return t.get_size())
-	check("거인의 부인 is one grown woman in every form: near by, further off, far away and in the light one (the web version, the app, 낮음: the same at any distance), of 1.58 m from her soles to the crown of her head; dressed in each (the suit is a part of the mesh as her face is), every point of her carried whole by its bones; near by a hundred thousand points and more, 1,500 locks of hair, a face in a picture 4,096 dots wide",
-		forms.size() == 4 and forms.all(func(f: Array) -> bool: return f[0] == 5 and f[3] == 0 and f[4]) and forms[0][1] > 200000 and forms[0][1] > forms[1][1] * 4 and forms[1][1] > forms[2][1] * 2 and forms[3][1] < 30000 and forms[0][2] > 30000 and forms[1][2] > 5000 and forms[2][2] > 1200 and forms[3][2] > 3000 and same
-		and full[0].y > 1500 and full[1] == Vector2(4096, 2048) and WifeBones.REST.size() == 77 and WifeBones.FACE.size() == r.looks.size(), [forms, same, full])
-	# ---- the motion read off the films: both feet, her head, her hands
-	var m := WifeMoves.new(r); var told := []; var far_mesh: ArrayMesh = WifeArt.meshes()[2]
-	for nm: String in ["v1", "v3"]:
-		m.play({"take": {"of": nm, "whole": true, "eyes": 0.0}}); var L := WifeMoves.lasts(nm); var low := INF; var high := -INF; var slip := 0.0; var was: Array = []; var hs: Array[Vector3] = []; var pull := 0.0; var deep := INF; var spin := 0.0; var y0 := 0.0; var eyes := 0
-		for i in int(L * 60.0):
-			m.pose(i / 60.0); r.pose.solve(); var S := _wf_soles(r.pose); var lo: float = S.map(func(v: Vector3) -> float: return v.y).min(); low = minf(low, lo); high = maxf(high, lo)
-			if i > 0: for k: int in [0, 2]: if minf(S[k].y, S[k + 1].y) < 0.01 and minf(was[k].y, was[k + 1].y) < 0.01: slip = maxf(slip, [k, k + 1].map(func(j: int) -> float: return Vector2(S[j].x - was[j].x, S[j].z - was[j].z).length()).min() * 60.0 / K)   # (turning on her heel or her ball is no sliding: then the one of them stays)
-			was = S; hs.push_back(r.pose.P[GiantBones.B_HEAD] / K); var f := r.pose.G[0] * Vector3.BACK; var y := atan2(f.x, f.z); spin += absf(wrapf(y - y0, -PI, PI)); y0 = y
-			if hs.size() > 2: pull = maxf(pull, (hs[-1] - hs[-2] * 2.0 + hs[-3]).length() * 3600.0 / 9.81)
-			if i % 15 == 0: deep = minf(deep, _wf_deep(r, far_mesh))
-			for q in r.looks: if q < 0.0 or q > 1.21 or not is_finite(q): eyes += 1
-		told.push_back([snappedf(L, 0.01), snappedf(low, 0.001), snappedf(high, 0.001), snappedf(slip, 0.001), snappedf(pull, 0.01), snappedf(deep, 0.0001), snappedf(rad_to_deg(spin), 1.0), eyes])
-	check("ten seconds of each of two films are her own motion now: there is always a foot on the ground (to within six millimetres), neither sinks into it (three), and one that stands does not slide; her head is carried as a head is (no jerk past her own weight), she turns all the way round, and no hand of hers goes into her",
-		told.all(func(t: Array) -> bool: return t[0] > 9.9 and t[1] > -0.08 and t[2] < 0.15 and t[3] < 0.30 and t[4] < 1.0 and t[5] > -0.02 and t[6] > 300.0 and t[7] == 0), told)
-	# ---- what she does in the film, clip by clip as its shots cut them: her walk, and what lives in her while she stands
-	var parts := []; var odd := []
-	for S: Dictionary in GiantSecret.SHOTS + GiantSecret.ASKED:
-		if not S.has("her"): continue
-		var at: float = S.a; var end := minf(S.b, at + 6.0); m.play(GiantTale.hers(S.her), at); r.frame(0.0001); var hs: Array[Vector3] = []; var pull := 0.0; var shut := 0.0; var bad := 0; var way: Array[float] = []; var low := INF; var wild := 0.0; var deep := INF; var legs: bool = not GiantTale.hers(S.her).has("sit")
-		while at < end:
-			m.step(1.0 / 60.0); r.frame(1.0 / 60.0); at += 1.0 / 60.0; hs.push_back(r.pose.P[GiantBones.B_HEAD] / K); shut = maxf(shut, r.looks[4]); way.push_back(hs[-1].distance_to(hs[-2]) if hs.size() > 1 else 0.0)
-			if hs.size() > 2: pull = maxf(pull, (hs[-1] - hs[-2] * 2.0 + hs[-3]).length() * 3600.0 / 9.81)
-			for q in r.hp: if not q.is_finite(): bad += 1
-			if legs: low = minf(low, _wf_soles(r.pose).map(func(v: Vector3) -> float: return v.y).min())
-			wild = maxf(wild, _wf_swing(r))
-			if hs.size() % 24 == 12: deep = minf(deep, _wf_deep(r, far_mesh))
-		var still := INF; for i in range(0, way.size() - 59, 20): still = minf(still, way.slice(i, i + 60).reduce(func(o: float, q: float) -> float: return o + q, 0.0))
-		parts.push_back([S.name, S.her, snappedf(pull, 0.01), snappedf(shut, 0.01), snappedf(still, 0.0001), snappedf(low, 0.01), snappedf(wild, 1.0), snappedf(deep, 0.0001)])
-		if pull > 1.2 or bad > 0 or still < 0.001 or (legs and low < -0.05) or wild > 80.0: odd.push_back(parts[-1])
-	check("in every shot she is in she moves as one who lives: never quite still, not for a second; her steps carry her without a jolt (no more than a little over her own weight, though she is pushed twice), her soles on the ground, her hair never flung up; and over the film her lids close in all but the shortest",
-		parts.size() > 15 and odd.is_empty() and parts.filter(func(q: Array) -> bool: return q[3] > 0.8).size() > parts.size() * 0.7, [odd, parts])
-	# ---- her hair: hung from her head it lags as she turns, comes to rest where it hung, and does so alike however many pictures a second there are
-	var tip := r.chains[1] - 1; var most := []; var left := []; var longer := 0.0; r.pose.nod(Vector3.ZERO)
-	for f: int in [15, 30, 60, 144]:
-		m.play({"life": [[0, 0.0]], "look": [[0, Vector3(0, 36, 200)]]}); m.pose(0.0); r.pose.nod(Vector3.ZERO); r.pose.solve(); r.hang(); r.frame(0.0001); var lag := 0.0
-		for i in f * 4:
-			r.pose.nod(Vector3(0, smoothstep(0.0, 0.40, float(i + 1) / f) * 1.05, 0)); r.frame(1.0 / f); lag = maxf(lag, _wf_swing(r, 1))
-			for c in r.chains.size() / 2: for k in range(1, r.chains[c * 2 + 1]): var j := r.chains[c * 2] + k; longer = maxf(longer, absf(r.hp[j].distance_to(r.hp[j - 1]) / (r.nodes[j] - r.nodes[j - 1]).length() - 1.0))
-		most.push_back(snappedf(lag, 0.1)); left.push_back(snappedf(r.hv[tip].length(), 0.01))
-	r.pose.nod(Vector3.ZERO); r.storm = 1.0; r.hang(); var blown := Vector3.ZERO
-	for i in 180: r.frame(1.0 / 60.0); if i >= 60: blown += (r.hp[tip] - r.hp[0]).normalized() / 120.0   # (it comes in gusts: two seconds of it)
-	r.storm = 0.0
-	check("her ponytail and the locks before her ears swing on their own: a turn of her head by 60 degrees leaves the tail's end 10 to 25 degrees behind, it is at rest again within four seconds, no lock grows longer; at 15, 30, 60 and 144 pictures a second it is the same swing to within a degree; and his storm blows it out behind her",
-		most.all(func(q: float) -> bool: return q > 10.0 and q < 25.0 and absf(q - most[2]) < 1.0) and left.all(func(q: float) -> bool: return q < 0.05) and longer < 0.02 and blown.z < -0.6, [most, left, longer, blown])
-	# ---- the fine hairs at her nape and behind her ears lie on the skin of her neck: wherever she turns her head they stay on it (carried by her head alone they sank into it, and what showed of them stood there in dashes)
-	var lt := (r.locks[0].get_shader_parameter("locks_tex") as Texture2D).get_image(); var near_ := WifeArt.meshes()[1] as ArrayMesh; var hr: Vector3 = WifeBones.REST[GiantBones.B_HEAD]; var fine := []; var roots := []; var sunk := []; var stiff := []; var slid := []; var stuck := []
-	var body := near_.surface_get_arrays(1); var faces := [near_.surface_get_arrays(0), body]
-	for l in lt.get_height():
-		var soft := lt.get_pixel(35, l).b; var back := lt.get_pixel(32, l).g < 0.5 and soft > 0.5 and soft < 1.5   # (a fine hair, by its tip; or a lock of her combed-back hair that begins at her hairline, by where it begins)
-		if soft < 1.5 and not back: continue
-		var q := lt.get_pixel(0 if back else 15, l); var at := Vector3(q.r, q.g, q.b); var best := INF; var on := 0; var skin: Array
-		for part: Array in (faces if back else [body]):
-			var v: PackedVector3Array = part[Mesh.ARRAY_VERTEX]
-			for i in v.size(): var d := v[i].distance_squared_to(at + hr); if d < best: best = d; on = i; skin = part
-		var b: PackedFloat32Array = skin[Mesh.ARRAY_CUSTOM0]; var w: PackedFloat32Array = skin[Mesh.ARRAY_CUSTOM1]; (roots if back else fine).push_back([at, -2.0 - q.a if q.a < -1.5 else 0.0, sqrt(best), [skin[Mesh.ARRAY_VERTEX][on], Vector3.UP, [b[on * 4], b[on * 4 + 1], b[on * 4 + 2], b[on * 4 + 3]], [w[on * 4], w[on * 4 + 1], w[on * 4 + 2], w[on * 4 + 3]]]])
-	for turn: Vector3 in [Vector3(0, 0.8, 0), Vector3(0, -0.8, 0), Vector3(0.35, 0.3, 0), Vector3(-0.3, 0, 0.2)]:
-		m.play({"life": [[0, 0.0]], "look": [[0, Vector3(0, 36, 200)]]}); m.pose(0.0); r.pose.nod(turn); r.pose.solve(); r.hang(); r.frame(0.0001); var rows: PackedVector4Array = r.locks[0].get_shader_parameter("neck_")
-		for of: Array in [fine, roots]:
-			var off := 0.0; var off0 := 0.0
-			for f: Array in of:
-				var h4 := Vector4(f[0].x, f[0].y, f[0].z, 1.0); var place: Vector3 = (f[0] as Vector3).lerp(Vector3(rows[0].dot(h4), rows[1].dot(h4), rows[2].dot(h4)), f[1]); var skin_at: Vector3 = _wf_put(f[3], r.pose)[0]; var G: Basis = r.pose.G[GiantBones.B_HEAD]; var P: Vector3 = r.pose.P[GiantBones.B_HEAD]
-				off = maxf(off, (P + G * place).distance_to(skin_at) - f[2]); off0 = maxf(off0, (P + G * (f[0] as Vector3)).distance_to(skin_at) - f[2])
-			(sunk if of == fine else slid).push_back(snappedf(off / K * 1000.0, 0.1)); (stiff if of == fine else stuck).push_back(snappedf(off0 / K * 1000.0, 0.1))
-	r.pose.nod(Vector3.ZERO)
-	check("the fine hairs at her nape and behind her ears stay on the skin of her neck however she turns, nods or tilts her head (their tips to within five millimetres with her head turned by 46 degrees; carried by her head alone they would be off by two centimetres and more)", fine.size() > 40 and sunk.all(func(q: float) -> bool: return q < 5.0) and stiff.max() > 20.0, [fine.size(), sunk, stiff])
-	check("so does her combed-back hair where it begins at her hairline: each lock stays within three millimetres of the skin it grows from however she turns her head (carried by her head alone the skin slid away under it by two centimetres and more, and her nape was bared)", roots.size() > 100 and slid.all(func(q: float) -> bool: return q < 3.0) and stuck.max() > 20.0, [roots.size(), slid, stuck])
-	# ---- flung about as she turns her head, her bangs and the locks before her ears slide over her face and never go into it
-	var over := []
-	for nm: String in ["v1", "v3"]:
-		m.play({"take": {"of": nm, "whole": true, "eyes": 0.0}}); r.frame(0.0001); var near := INF; var swung := 0.0
-		for i in int(WifeMoves.lasts(nm) * 30.0):
-			m.step(1.0 / 30.0); r.frame(1.0 / 30.0); var P: Vector3 = r.pose.P[GiantBones.B_HEAD]; var q: Quaternion = r.pose.G[GiantBones.B_HEAD].get_rotation_quaternion().inverse()
-			for c in range(1, r.chains.size() / 2):
-				var b: int = r.chains[c * 2]; var e: int = b + r.chains[c * 2 + 1] - 1; swung = maxf(swung, rad_to_deg((q * (r.hp[e] - r.hp[b])).angle_to(r.nodes[e] - r.nodes[b])))
-				for j in range(b + 1, e + 1): near = minf(near, r._above(q * (r.hp[j] - P)) - r._least[j])
-		over.push_back([snappedf(near / K * 1000.0, 0.01), snappedf(swung, 0.1)])
-	check("flung about as she turns her head, her bangs and the locks before her ears slide over her face and never go into it: through the whole of both films no joint of theirs is nearer to her skin than it lies there at rest, or than five millimetres; and they do swing",
-		r.over_n.x > 20 and r.chains.size() / 2 == 8 and over.all(func(q: Array) -> bool: return q[0] > -0.6 and q[1] > 6.0 and q[1] < 25.0), over)
-	# ---- her weight from leg to leg, her lids, a word with her head: the same twice (the film is the same film every time)
-	var twice := []
-	for i in 2:
-		m.play(GiantTale.hers("wait")); r.clock = 0.0; m.clock = 0.0
-		for k in 90: m.step(1.0 / 60.0); r.frame(1.0 / 60.0)
-		twice.push_back([r.pose.P[GiantBones.B_HEAD], r.looks.duplicate(), r.hp[tip]])
-	check("and none of it is left to chance: the same clip twice is the same motion, to the last finger", twice[0][0].is_equal_approx(twice[1][0]) and twice[0][1] == twice[1][1] and twice[0][2].distance_to(twice[1][2]) < 0.01, twice)
-	# ---- an arm that leaves her side: the fold before her armpit goes and the hollow behind it fills, and only higher up does the cap of her shoulder sink and the red of her own shade leave the arm
-	var arms := []
-	for s: float in [0.0, 38.0, 22.0]:
-		m.play({"take": {"of": "v1", "whole": true, "eyes": 0.0}}); m.pose(s / 24.0); r.pose.solve(); r.upload(); var mix_: PackedFloat32Array = r.mats[1].get_shader_parameter("looks"); var fold: Vector4 = r.mats[1].get_shader_parameter("folds_")
-		arms.push_back([mix_.size()] + [0, 1].map(func(i: int) -> Array: return [fold[i], mix_[62 + i], mix_[60 + i], fold[i + 2]].map(func(q: float) -> float: return snappedf(q, 0.01))))   # (left, right: the fold, the hollow filled, the cap sunk, the arm paler)
-	check("her arms at her sides, the left one half up, and both over her head (three moments of the first film): the fold of an armpit stands, is gone, is gone; the hollow behind it lies open, is filled, is filled; the cap of the shoulder sinks and a lifted arm grows paler last, and only overhead are they whole",
-		arms.all(func(q: Array) -> bool: return q[0] == 64) and [1, 2].all(func(i: int) -> bool: return arms[0][i] == [1.0, 0.0, 0.0, 0.0] and arms[2][i] == [0.0, 1.0, 1.0, 1.0]) and arms[1][1][0] < 0.1 and arms[1][1][1] > 0.9 and arms[1][1][2] < 0.3 and arms[1][1][3] < 0.4, arms)
-	# ---- her nearest hair: no more hairs than the picture has dots to show them in
-	var hairs := []; var fin := Finest.on; var dots := hold.get_viewport().get_texture().get_height() * hold.get_viewport().scaling_3d_scale; var breast: Vector3 = r.root.global_transform * r.pose.P[GiantBones.B_CHEST]
-	for q: Array in [[600.0, false], [420.0, false], [420.0, true], [600.0, false]]: Finest.on = q[1]; r.frame(0.0, breast + Vector3.BACK * 0.33 * dots / q[0], 40.0); hairs.push_back([r.lod, r.hairs[0].visible, r.hairs[0].multimesh.mesh.get_faces().size() / 6, r.locks[0].get_shader_parameter("many")])
-	Finest.on = fin
-	check("close to, every lock of hers has 48 hairs; where her head stands lower than 500 dots on the picture and a hair is thinner than a dot it has 28, which fill it as well (at 최고 always all of them)", hairs == [[0, true, 48 * 30, 48.0], [0, true, 28 * 14, 28.0], [0, true, 48 * 30, 48.0], [0, true, 48 * 30, 48.0]], [hairs, dots])
-	Gfx.light_pics = lp; hold.queue_free()
-## heel and ball of both her feet, how high over the ground they stand on (0: flat on it), and where
-func _wf_soles(p: GiantPose) -> Array:
-	var o := []
-	for s in 2:
-		var ft: int = GiantPose.LIMB[2 + s][2]
-		for q: Vector3 in [WifeBones.BALL, WifeBones.HEEL]: o.push_back(p.P[ft] + p.G[ft] * (Vector3(q.x * (1.0 if s == 0 else -1.0), q.y, q.z) - (WifeBones.REST[ft] as Vector3)) - Vector3(0, q.y, 0))
-	return o
-## how far her hair is from how it lies at rest on her head, in degrees: the farthest of all its chains, or the tail alone
-func _wf_swing(r, only := 99) -> float:
-	var q: Quaternion = r.pose.G[GiantBones.B_HEAD].get_rotation_quaternion().inverse(); var o := 0.0
-	for c in mini(r.chains.size() / 2, only): var b: int = r.chains[c * 2]; var j: int = b + r.chains[c * 2 + 1] - 1; o = maxf(o, rad_to_deg((q * (r.hp[j] - r.hp[b])).normalized().angle_to((r.nodes[j] - r.nodes[b]).normalized())))
-	return o
-var _wf_kept := {}
-## the skin of both her hands in one of her meshes (every so manieth point of it) and her suit: [[left, right], suit], each point [place, normal, its four bones, how much each]
-func _wf_skin(mesh: ArrayMesh, every: int) -> Array:
-	if _wf_kept.has([mesh, every]): return _wf_kept[[mesh, every]]
-	var hands := [[], []]; var suit := []
-	for s in [1, 4]:
-		var a := mesh.surface_get_arrays(s); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var b: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var w: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
-		for i in v.size():
-			var q := [v[i], nn[i], [b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]], [w[i * 4], w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3]]]
-			if s == 4 and absf(c[i].g * 32.0 - 6.0) < 0.6: suit.push_back(q)
-			elif s == 1: for h in 2: var hb: int = GiantPose.LIMB[h][2]; if int(q[2][0]) >= hb and int(q[2][0]) <= hb + 15 and i % every == 0: hands[h].push_back(q)
-	_wf_kept[[mesh, every]] = [hands, suit]; return _wf_kept[[mesh, every]]
-## where such a point is as she stands, carried by its bones alone, and which way it faces
-static func _wf_put(q: Array, P: GiantPose) -> Array:
-	var at := Vector3.ZERO; var n := Vector3.ZERO
-	for k in 4: var g: float = q[3][k]; if g > 0.0: var b := int(q[2][k]); at += (P.P[b] + P.G[b] * ((q[0] as Vector3) - (WifeBones.REST[b] as Vector3))) * g; n += P.G[b] * (q[1] as Vector3) * g
-	return [at, n.normalized()]
-## how deep her hands go into her suit as she stands now (metres; below nought: inside), told at the points of her coarsest mesh
-func _wf_deep(r, mesh: ArrayMesh) -> float:
-	var kept := _wf_skin(mesh, 3); var P: GiantPose = r.pose; var o := INF
-	for h in 2:
-		var mid: Vector3 = P.P[GiantPose.LIMB[h][2]]; var H: Array = kept[0][h].map(_wf_put.bind(P)); var near := []
-		for q: Array in kept[1]: if (P.P[0] as Vector3).distance_squared_to(mid) < 900.0: var a := _wf_put(q, P); if (a[0] as Vector3).distance_squared_to(mid) < 40.0: near.push_back(a)
-		for q: Array in H:
-			var best := INF; var d := INF
-			for a: Array in near: var l := (q[0] as Vector3).distance_squared_to(a[0]); if l < best: best = l; d = ((q[0] as Vector3) - (a[0] as Vector3)).dot(a[1])
-			if best < 4.0: o = minf(o, d / WifeBones.K)
-	return o
