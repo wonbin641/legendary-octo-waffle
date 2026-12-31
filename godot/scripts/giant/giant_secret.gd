@@ -78,7 +78,7 @@ const RISE := {
 ## and he shuts her in: on his knees over the cage, his one hand about it, the key in the other
 const SHUTS := {
 	"sit": {"at": Vector3(1.2, 0, 7.0), "yaw": -0.05, "foot_l": {"at": Vector3(4.6, 1.6, -7.0), "yaw": 0.35, "pitch": 1.35, "knee": Vector3(0.55, -0.10, 1.0)}, "foot_r": {"at": Vector3(-4.6, 1.6, -7.0), "yaw": -0.35, "pitch": 1.35, "knee": Vector3(-0.55, -0.10, 1.0)}},
-	"hips": [[0, Vector3(0, -18.4, -7.4)], [4.2, Vector3(0, -18.6, -7.0)]], "lean": [[0, Vector3(0.86, 0, 0)], [2.4, Vector3(0.86, 0, 0)], [4.2, Vector3(0.90, 0.03, 0)]], "back": [[0, Vector3(0.62, -0.05, 0)], [2.2, Vector3(0.62, -0.06, 0)], [3.4, Vector3(0.64, 0.03, 0)]], "head": [[0, Vector3(-0.55, 0, 0)], [2.4, Vector3(-0.60, 0, 0.0)], [3.4, Vector3(-0.66, 0, 0.12)]],
+	"hips": [[0, Vector3(2.6, -18.4, -7.4)], [4.2, Vector3(2.6, -18.6, -7.0)]], "lean": [[0, Vector3(0.86, 0, 0)], [2.4, Vector3(0.86, 0, 0)], [4.2, Vector3(0.90, 0.03, 0)]], "back": [[0, Vector3(0.62, -0.35, 0.15)], [2.2, Vector3(0.62, -0.36, 0.15)], [3.4, Vector3(0.64, -0.27, 0.15)]], "head": [[0, Vector3(-0.55, 0, 0)], [2.4, Vector3(-0.60, 0, 0.0)], [3.4, Vector3(-0.66, 0, 0.12)]],
 	"hand_l": [[0, {"w": Vector3(6.2, 6.4, 20.6), "room": true, "pole": Vector3(1.0, 0.35, -0.3), "f": Vector3(-0.35, 0.42, 0.84), "p": Vector3(-0.85, 0.10, -0.42), "fist": 0.22, "spread": 0.45}]],
 	"hand_r": [[0, {}]],
 	"look": [[0, Vector3(-1.4, 3.0, 19.0)], [1.9, Vector3(-1.4, 3.0, 19.0)], [2.5, Vector3(0.6, 1.6, 20.6)], [4.2, Vector3(0.6, 1.6, 20.8)]], "eyes": [[0, 0.35]], "smile": [[0, 0.20], [2.3, 0.30], [3.1, 0.95]], "wide": [[2.2, 0.0], [3.0, 0.45]], "rage": [[0, 0.55], [2.4, 0.35], [3.2, 0.30]], "open": [[2.6, 0.0], [3.3, 0.16]], "glow": [[0, 0.15], [3.2, 0.45]], "breath": [[0, 1.4]]}
@@ -480,10 +480,12 @@ func _quaff() -> void:
 	for q: PotionFx in [magic, again]: if not q.blue or q.age > 90.0 or not _sipped: q.start(true)
 	_sipped = true; magic.put(feet, k, age, 0.02); again.put(feet, k * 1.05, age - 0.4 if age - 0.4 > -0.69 else -0.69, 0.02, 0.8); again.global_transform = again.global_transform * Transform3D(Basis(Vector3.UP, 2.2), Vector3.ZERO); again.parts.shaft.visible = false; magic.parts.glow.visible = false
 var _sipped := false
-## he turns the key in the lock, draws it out and lets the lock swing
+## he turns the key in the lock, draws it out and lets the lock swing. The hand comes from his own right side, that shoulder drawn back: from
+## over the lock its wrist lay right under the shoulder, the arm folded in two, and as he turned the key its elbow swept down through his head
+const GRIP := Vector3(2.97, 1.48, 0.72)   # (from his wrist to where his thumb and first finger meet: along the knuckles, out of the palm, to the thumb's side)
 func _lock() -> void:
-	var turn := 1.5 * smoothstep(0.95, 1.45, ct); var pull := 1.25 * smoothstep(1.75, 2.35, ct); cage.bare(turn, pull); var X := GiantCage.keyhole(pull); var up := X.basis.y; var out_ := X.basis.z; var bow := X * Vector3(0, 0, 1.24); var r := Basis(out_, -turn * 0.55 + 0.35)
-	var f := r * (-out_ * 0.80 - up * 0.60).normalized(); var p := r * X.basis.x * 1.0; p = (p - f * f.dot(p)).normalized(); rig.pose.hands({"hand_l": moves.hand("hand_l", ct, 0.0), "hand_r": {"mix": [[1.0, {"w": bow - f * 4.35 - p * 1.15, "room": true, "f": f, "p": p, "pole": Vector3(-1.0, 0.55, -0.4), "fist": 0.50, "spread": 0.0}]]}})
+	var turn := 1.5 * smoothstep(0.95, 1.45, ct); var pull := 1.25 * smoothstep(1.75, 2.35, ct); cage.bare(turn, pull); var X := GiantCage.keyhole(pull); var r := Basis(X.basis.z, 0.25 - turn * 0.38) * X.basis
+	var f := r * Vector3(-0.90, 0, -0.44).normalized(); var p := -r.y; rig.pose.hands({"hand_l": moves.hand("hand_l", ct, 0.0), "hand_r": {"mix": [[1.0, {"w": X * Vector3(0, 0, 1.24) - Basis(f, p, f.cross(p)) * GRIP, "room": true, "f": f, "p": p, "pole": Vector3(1.0, -0.3, -0.4), "fist": 0.50, "spread": 0.0}]]}})
 ## the ruby bottle as she holds it, its foot at a place from her chest's middle
 func _borne(at: Vector3) -> Transform3D:
 	var p := wife.pose; var ch := p.G[GiantBones.B_CHEST]; return wife.root.global_transform * Transform3D(ch * Basis.from_scale(Vector3.ONE * GiantTale.M), p.P[GiantBones.B_CHEST] + ch * (Vector3(0, 7.0, 0) + at))
