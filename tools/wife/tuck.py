@@ -29,7 +29,7 @@ def tuck(X, N, F, hem, b, w, tab, cV, cN, cT, ckd, chem, cb, cw, ctab, groups, l
        c...: the suit's own. -> (how much always, {group: (n, how many)}), metres inward along N"""
     import skinny as S
     D = poses(); at = [i for i, (g, k) in enumerate(groups)]; first = np.cumsum([0] + [k for _, k in groups]); wh = {g: first[i] for i, (g, _) in enumerate(groups)}; MIX = []; H = PD.Model
-    for p in D.values(): m = np.zeros(first[-1]); L = p['looks']; m[:8] = L[:8]; m[8:52] = p['f'][:44]; m[52:60] = L[8:16]; m[60:62] = H.raised(None, p); MIX.append(m)
+    for p in D.values(): m = np.zeros(first[-1]); L = p['looks']; m[:8] = L[:8]; m[8:52] = p['f'][:44]; m[52:60] = L[8:16]; m[60:64] = H.raised(None, p); MIX.append(m)
     near = np.flatnonzero((hem > -26) & (hem < 13)); f = F[np.isin(F, near).any(1)]; use = np.unique(f); pos = np.full(len(X), -1); pos[use] = np.arange(len(use)); fs = pos[f]; cu = np.flatnonzero((ckd <= 1) & (chem < 12)); cf_ = cT[np.isin(cT, np.flatnonzero(chem < 22)).all(1)]; cn = np.unique(cf_); cp = np.full(len(cV), -1); cp[cn] = np.arange(len(cn)); cfs = cp[cf_]; cu = cu[cp[cu] >= 0]
     gs = [g for g, _ in groups if g in tab and not g.startswith('face')]; cg = [g for g, _ in groups if g in ctab and not g.startswith('face')]
     up = lambda q: (q + [0, GROUND, 0]) * K; n = len(use); half = [[] for _ in sides]; Xu, Nu, Cv, Cn = X[use], N[use], cV[cn], cN[cn]; T = {g: tab[g][0][use] for g in gs}; T1 = {g: tab[g][1][use] for g in gs}; cS = []; ys = X[use, 1]

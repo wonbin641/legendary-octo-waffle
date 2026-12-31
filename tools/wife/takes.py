@@ -41,6 +41,7 @@ def sight(m, film):
             if q is not None and q[0] == ('Left', 'Right')[s]: w[i, s] = min(q[1], 1.)
     return d, gf(median_filter(w, (5, 1), mode='nearest'), 1.5, axis=0, mode='nearest')
 DBG = None
+HID = {'v1': ((0, 125, 135),)}   # (her left hand while she shows her back: from .. to .. the film does not show it, so there she hides it; how it goes there is otherwise only guessed, and so it may give way)
 def clear(m, fing, n=420, say=''):
     """arms and hands out of her body, laid on it where they rest there; as near as they can be to what the film has"""
     p = {k: T_(v).clone() for k, v in m['p'].items()}; keep = {k: v.clone() for k, v in p.items()}; V, N, b, w, kind, Fc, sf = S.read(); F = len(p['yaw']); arm = np.isin(b, [*range(7, 26), *range(31, 50), 57, 58, 59, 60, 61, 67, 68, 69, 70, 71]); body = (w * arm).sum(1) < .25; low = (w * np.isin(b, [27, 28, 29, 51, 52, 53, 65, 66, 75, 76])).sum(1) > .5; body &= ~low; Vb, Nb, bb, wb = V[body], N[body], b[body], w[body]; free = ('ua', 'el', 'hand', 'clav')
@@ -79,7 +80,11 @@ def clear(m, fing, n=420, say=''):
                 from scipy.ndimage import maximum_filter1d
                 go = gf(maximum_filter1d(go, 5, axis=0), 2., axis=0); want = [T_(m['P'][HA[s]] - sd_[:, s] * go[:, s:s + 1]) for s in (0, 1)]; print(say, 'hands brought before her: frames L %d R %d, most mm' % tuple((go > .003).sum(0)), np.round(go.max(0) * 1e3).tolist()); print(say, 'deepest at first %.1f mm; frames deeper than 2 mm: %d; hand places at rest on her: %.1f a frame, frames with some L %d R %d' % (deep0.min() * 1e3, (deep0 < -.002).sum(), rest_.sum(1).mean(), rest_[:, ~side].any(1).sum(), rest_[:, side].any(1).sum()))
             if DBG and i % 60 == 0: f_, s_ = DBG; j = np.arange(half) + s_ * half; e_ = (P[HA[s_]][f_].detach().numpy() - m['P'][HA[s_]][f_]); al_ = e_ @ sd_[f_, s_]; print(i, 'go %.0f' % (go[f_, s_] * 1e3), 'nearer the lens by %.0f mm, off the sight line %s' % (-al_ * 1e3, np.round((e_ - al_ * sd_[f_, s_]) * 1e3).tolist()), 'gaps', np.round(np.where(near[f_, j], gap[f_, j], np.nan) * 1e3).tolist(), 'out', cn[f_, j[6]].round(1).tolist())
-            cp, cn, nr = T_(cp), T_(cn), T_(near.astype(float))
+            cp, cn, nr = T_(cp), T_(cn), T_(near.astype(float)); to, un_ = np.zeros((F, nb, 3)), np.zeros((F, nb))
+            for s, f0, f1 in HID.get(say, ()):   # (.. for each place of such a hand the nearest line of sight that ends on her)
+                j = np.flatnonzero(hd[s * half:(s + 1) * half]) + s * half; un_[f0:f1 + 1, j] = 1.
+                for f in range(f0, f1 + 1): a = S.skin(Vb, Nb, bb, wb, g[f], q[f])[0] / K - C_; a /= np.linalg.norm(a, axis=1, keepdims=True); h_ = x[f, j] - C_; l_ = np.linalg.norm(h_, axis=1, keepdims=True); to[f, j] = C_ + a[cKDTree(a).query(h_ / l_)[1]] * l_
+            to, un_ = T_(to), T_(un_); eas = 1 - .8 * T_(gf(np.stack([un_[:, :half].max(1).values.numpy(), un_[:, half:].max(1).values.numpy()], 1), 1., axis=0))
         if i == n: break
         first = i < 120
         gp = ((X - cp) * cn).sum(2) - th; l_in = ((torch.clamp(.001 - gp, min=0) / .003) ** 2 * nr * light).sum(1).mean()
@@ -88,9 +93,10 @@ def clear(m, fing, n=420, say=''):
         l_k = sum((((p[k] - keep[k]) / s_) ** 2).sum(tuple(range(1, p[k].ndim))).mean() for k, s_ in (('ua', .15), ('el', .18), ('hand', .60), ('clav', .06))); dd = lambda a, k_: (((a[2:] - 2 * a[1:-1] + a[:-2]) / k_) ** 2).sum(tuple(range(1, a.ndim))).mean(); l_s = dd(p['ua'], .04) + dd(p['el'], .04) + dd(p['hand'], .07) + dd(p['clav'], .015)
         pal = 0.
         for s in (0, 1):   # (a hand keeps the way it points; about that way it may turn: so a thumb comes to lie before her thigh and not in it)
-            for e_, k0, k1 in ((LONG[s], .10, .17), (ACR[s], .42, .30)): v_ = torch.einsum('fab,b->fa', G[HA[s]], e_); u_ = GK[s] @ e_; an = torch.linalg.norm(v_ - u_, dim=1); pal = pal + (an ** 2 * (sw[:, s] / k0 ** 2 + (1 - sw[:, s]) / k1 ** 2)).mean()
+            for e_, k0, k1 in ((LONG[s], .10, .17), (ACR[s], .42, .30)): v_ = torch.einsum('fab,b->fa', G[HA[s]], e_); u_ = GK[s] @ e_; an = torch.linalg.norm(v_ - u_, dim=1); pal = pal + (an ** 2 * (sw[:, s] / k0 ** 2 + (1 - sw[:, s]) * eas[:, s] / k1 ** 2)).mean()
         for s in (0, 1):   # (where the film shows a hand it stays on the film's line of sight, freer in depth; the elbow much the same)
-            e = P[HA[s]] - want[s]; al = (e * sd[:, s]).sum(1); pe = (e ** 2).sum(1) - al ** 2; pal = pal + (sw[:, s] * (pe / .012 ** 2 + (al / (.014 if first else .05)) ** 2) + (1 - sw[:, s]) * (e ** 2).sum(1) / .03 ** 2).mean(); e = P[FA[s]] - T_(m['P'][FA[s]]); al = (e * sd[:, s]).sum(1); pe = (e ** 2).sum(1) - al ** 2; pal = pal + (pe / .03 ** 2 + (al / .09) ** 2).mean()
+            e = P[HA[s]] - want[s]; al = (e * sd[:, s]).sum(1); pe = (e ** 2).sum(1) - al ** 2; pal = pal + (sw[:, s] * (pe / .012 ** 2 + (al / (.014 if first else .05)) ** 2) + (1 - sw[:, s]) * eas[:, s] * (e ** 2).sum(1) / .03 ** 2).mean(); e = P[FA[s]] - T_(m['P'][FA[s]]); al = (e * sd[:, s]).sum(1); pe = (e ** 2).sum(1) - al ** 2; pal = pal + (pe / .03 ** 2 + (al / .09) ** 2).mean()
+        pal = pal + ((torch.clamp((X - to).norm(dim=2) - .010, min=0) / .02) ** 2 * un_).sum(1).mean()
         l = (l_k * .4 + l_s + pal) if first else l_in + l_on + l_k + l_s + pal; opt.zero_grad();   # (first only to where the film has them, before her; pushed out from within they went off to her side)
         l.backward(); opt.step(); sch.step()
         if i in (0, n - 1): print(say, i, 'in %.2f on %.2f from the film %.2f %.2f smooth %.2f' % (float(l_in), float(l_on), float(l_k), float(pal), float(l_s)), '%.0f s' % (time.time() - t0), flush=True)

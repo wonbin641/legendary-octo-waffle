@@ -9,7 +9,7 @@ from simp import simp
 from place import *
 K = 25.5; GROUND = .8712; unit = B.unit; ss = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
 FACE = list(LO.LOOKS); REG = ['ua.L', 'ua.R', 'th.L', 'th.R']; JNT = ['fa.L', 'fa.R', 'sh.L', 'sh.R']
-GROUPS = [('face', 8), ('ua.L', 8), ('ua.R', 8), ('th.L', 8), ('th.R', 8), ('fa.L', 3), ('fa.R', 3), ('sh.L', 3), ('sh.R', 3), ('face2', 8), ('caps', 2)]   # (which shifts a point can have, how many of each; the order of `looks` in the shader is this)
+GROUPS = [('face', 8), ('ua.L', 8), ('ua.R', 8), ('th.L', 8), ('th.R', 8), ('fa.L', 3), ('fa.R', 3), ('sh.L', 3), ('sh.R', 3), ('face2', 8), ('caps', 4)]   # (which shifts a point can have, how many of each; the order of `looks` in the shader is this)
 SURF = ['face', 'skin', 'parts', 'lash', 'cloth']; T0 = time.time(); say = lambda *a: print(*a, '%.0f s' % (time.time() - T0), flush=True)
 class Piece:
     """V, N, UV a point, its bones (4) and shares, kind, colour (green kind/32, blue, alpha its own; red: how shut in, put in later), what shifts it: {group: (place (n, k, 3), lean (n, k, 3))}; F: triangles of each fineness"""
@@ -26,7 +26,7 @@ def square(T, N):
 def four(W_):
     """the four strongest of a point's bones, without a jump where one takes another's place: the fifth's share is taken off all four"""
     i = np.argsort(-W_, 1)[:, :5]; v = np.take_along_axis(W_, i, 1); w = np.clip(v[:, :4] - v[:, 4:5], 0, None); return i[:, :4], w / np.maximum(w.sum(1, keepdims=True), 1e-9)
-UP = (-.80, -.20)   # (how far down the upper arm points where the lift of the shoulder begins to go, where it is gone)
+UP = (-.80, -.20); FILL = (-.92, -.66)   # (how far down the upper arm points where the lift of the shoulder begins to go, where it is gone; and where the hollow behind the armpit begins to fill, where it is full)
 SEEN = (34, 6, 11, 16, 22, 3); HOW = .6   # (six of the solved poses: arms up before her and straight up, an arm across, forward, back, a leg drawn up)
 def seen(V, Wb, tab, so, rows=slice(None)):
     """where the points lie in those poses, as the game draws them. A net is thinned by these too and not only by how she lies at rest: a shoulder that is flat at rest has a deep valley beside the strap when the arm is up, and a wide triangle laid across it hid the strap"""
@@ -72,13 +72,13 @@ def arms(X, F):
             u = q - p; L = np.linalg.norm(u); u = u / L; t = np.clip((X - p) @ u, 0, L); return np.linalg.norm(X - p - t[:, None] * u, axis=1), (X - p) @ u, L
         d1, t1, L1 = by(a, e); d2, t2, L2 = by(e, h); m = (X[:, 0] * k > .10) & (np.minimum(d1, d2) < .062); up = d1 < d2; q = np.where(up, SS(.055, .095, t1), SS(L2 - .004, L2 - .030, t2)); near = np.exp(-(np.linalg.norm(X - e, axis=1) / .034) ** 2 / 2); w = np.where(m, q * (1 - .82 * near), w)
     Y_ = GR.fair(X, B.edges(F), np.clip(w, 0, 1), .0115); E_ = B.edges(F); cn = np.maximum(np.bincount(E_.ravel(), minlength=len(X)), 1).astype(float)
-    # each of the four long parts laid on a round of its own: how far from its middle line, told by few waves about it and slow ones along it; the net's points spread evenly on that
+    # each of the four long parts laid on a round of its own: how far from its middle line, told by few waves about it and slow ones along it (three for a forearm, two for an upper arm: outlines alone had made that three-cornered, and lifted, a furrow ran down the inside of it); the net's points spread evenly on that
     for s in ('.L', '.R'):
         a, e, h = (J[B.JI[n + s]] for n in ('ua', 'fa', 'hand')); k = 1 if s == '.L' else -1
         for p, q, t0, t1, t2, t3 in ((e, h, .004, .030, -.030, -.004), (a, e, .060, .095, -.034, -.008)):
             u = q - p; L = np.linalg.norm(u); u = u / L; f = np.cross(u, [0, 0, 1.]); f /= np.linalg.norm(f); g = np.cross(u, f); r = Y_ - p; t = r @ u; oth = np.linalg.norm(Y_ - (a if p is e else h), axis=1); g_ = np.flatnonzero((X[:, 0] * k > .10) & (t > t0) & (t < L + t3) & (np.linalg.norm(r - t[:, None] * u, axis=1) < .062)); hh = np.linspace(t0, L + t3, 15); x, y = r @ f, r @ g; mid = np.array([[(lambda v: (v.min() + v.max()) / 2 if len(v) else 0.)(c[g_][np.abs(t[g_] - z) < .008]) for c in (x, y)] for z in hh]); pc = [np.polyfit(hh, m, 3) for m in mid.T]
             cx = lambda z: np.polyval(pc[0], np.clip(z, t0, L + t3)); cy = lambda z: np.polyval(pc[1], np.clip(z, t0, L + t3)); th = np.arctan2(y - cy(t), x - cx(t)); ra = np.hypot(x - cx(t), y - cy(t)); nk = max(int((L + t3 - t0) / .036), 3); wd = (L + t3 - t0) / nk
-            def basis(z, o): v = np.clip((z - t0) / wd, 0, nk - 1e-4); T = np.stack([(lambda d: np.where(d < 1, 2 / 3 - d ** 2 + d ** 3 / 2, np.where(d < 2, (2 - d) ** 3 / 6, 0.)))(np.abs(v - j)) for j in range(-1, nk + 2)], 1); H = np.stack([np.ones(len(z))] + [fn(m * o) for m in range(1, 4) for fn in (np.cos, np.sin)], 1); return (T[:, :, None] * H[:, None]).reshape(len(z), -1)
+            def basis(z, o): v = np.clip((z - t0) / wd, 0, nk - 1e-4); T = np.stack([(lambda d: np.where(d < 1, 2 / 3 - d ** 2 + d ** 3 / 2, np.where(d < 2, (2 - d) ** 3 / 6, 0.)))(np.abs(v - j)) for j in range(-1, nk + 2)], 1); H = np.stack([np.ones(len(z))] + [fn(m * o) for m in range(1, 4 if p is e else 3) for fn in (np.cos, np.sin)], 1); return (T[:, :, None] * H[:, None]).reshape(len(z), -1)
             A = basis(t[g_], th[g_]); wt = np.ones(len(g_))
             for _ in range(4): M_ = A.T @ (A * wt[:, None]) + 1e-3 * np.eye(A.shape[1]); co = np.linalg.solve(M_, A.T @ (wt * ra[g_])); er = ra[g_] - A @ co; wt = 1 / (1 + (er / .0012) ** 2)
             c_, s_, z_ = np.cos(th), np.sin(th), t.copy(); wg = np.zeros(len(X)); wg[g_] = SS(t0, t1, t[g_]) * SS(L + t3, L + t2, t[g_]); inn = np.flatnonzero(wg > 0); e2 = E_[np.isin(E_, inn).any(1)]
@@ -285,11 +285,19 @@ def taut(V, N, hem):
     s = 4.; q = gf(q * on, s, mode='constant') / np.maximum(gf(on.astype(float), s, mode='constant'), 1e-3); gy, gx = np.gradient(q, st); c = np.stack([(V[f, 1] - ys[0]) / st, (V[f, 0] - xs[0]) / st]); n = unit(np.c_[-mc(gx, c, order=1, mode='nearest'), -mc(gy, c, order=1, mode='nearest'), np.ones(len(f))])
     w = SS(.106, .078, np.abs(V[f, 0])) * SS(.206, .240, V[f, 1]) * SS(.368, .342, V[f, 1]) * SS(3., 14., hem[f]); m = N.copy(); m[f] = unit(N[f] + (n - N[f]) * w[:, None]); a = np.degrees(np.arccos(np.clip((m[f] * N[f]).sum(1), -1, 1))); print('   her suit taut across her front: %d points turned, half of them under %.0f, at most %.0f degrees' % ((a > 1).sum(), np.median(a[a > 1]), a.max())); return m
 def lowered(bd, sh):
-    """that lift is hers with her arms down. With an arm up it turned with the arm, stood out toward her neck and lay over the strap: a shift of its own for each side takes it back as the arm goes up (skin and cloth alike; how much, the game tells by the arm: WifeArt.Rig.upload)"""
-    ve = sh['vest']; so = ve.so; J = ve.J; c = []
-    for sd in ('.L', '.R'): ua, fa = B.JI['ua' + sd], B.JI['fa' + sd]; f = lambda b, j: np.einsum('pij,j->pi', so.M[:, b, :, :3], J[j]) + so.M[:, b, :, 3]; c.append(SS(*UP, np.einsum('pj,pj->p', so.M[:, 2, :, 1], unit(f(fa, fa) - f(ua, ua)))))
-    so.caps = np.stack(c, 1)
-    for V, N, tab in ((bd[0], bd[1], sh), (ve.V, ve.N, ve.table)): V2, N2 = shoulder(V, N); m = np.stack([V[:, 0] > 0, V[:, 0] < 0], 1)[:, :, None]; tab['caps'] = ((V - V2)[:, None] * m, (N - N2)[:, None] * m)
+    """that lift is hers with her arms down. With an arm up it turned with the arm, stood out toward her neck and lay over the strap: a shift of its own for each side takes it back as the arm goes up (skin and cloth alike; how much, the game tells by the arm: WifeArt.Rig.upload). And one more for each: under()"""
+    ve = sh['vest']; so = ve.so; J = ve.J; c = []; e = []
+    for sd in ('.L', '.R'): ua, fa = B.JI['ua' + sd], B.JI['fa' + sd]; f = lambda b, j: np.einsum('pij,j->pi', so.M[:, b, :, :3], J[j]) + so.M[:, b, :, 3]; y = np.einsum('pj,pj->p', so.M[:, 2, :, 1], unit(f(fa, fa) - f(ua, ua))); c.append(SS(*UP, y)); e.append(SS(*FILL, y))
+    so.caps = np.stack(c + e, 1)
+    for V, N, tab in ((bd[0], bd[1], sh), (ve.V, ve.N, ve.table)): V2, N2 = shoulder(V, N); V3, N3 = under(V, N, J); m = np.stack([V[:, 0] > 0, V[:, 0] < 0], 1)[:, :, None]; tab['caps'] = tuple(np.concatenate([a[:, None] * m, b[:, None] * m], 1) for a, b in ((V - V2, V3 - V), (N - N2, N3 - N)))
+UNDER = ((8., .048, .022, .026, 140, 38), (-1.2, .100, .014, .014, 145, 40))   # (millimetres outward; how far down the upper arm, metres, how gently toward the shoulder, toward the elbow; about which side of it, degrees from the front by way of her body, and how broad)
+def under(V, N, J):
+    """and with an arm up the flesh behind her armpit goes on in one line to the elbow, as the films show it: from pictures with her arms down there is a hollow, four fingers under the joint. It is full as soon as the arm leaves her side (a smooth push away from the arm's own middle at all that lies there)"""
+    def D(q):
+        o = np.zeros_like(q)
+        for sd, k in (('.L', 1), ('.R', -1)): a = J[B.JI['ua' + sd]]; u = unit(J[B.JI['fa' + sd]] - a); f = unit(np.array([0, 0, 1.]) - u * u[2]); g = np.cross(u, f) * k; r = q - a; t = r @ u; w = r - t[:, None] * u; ra = np.linalg.norm(w, axis=1); an = np.degrees(np.arctan2(w @ g, w @ f)); s = sum(mm * np.exp(-((t - at) / np.where(t < at, up, dn)) ** 2 / 2) * np.exp(-(((an - c + 180) % 360 - 180) / wd) ** 2 / 2) for mm, at, up, dn, c, wd in UNDER); o += (s * SS(.062, .045, ra) * (q[:, 0] * k > 0) * 1e-3 / np.maximum(ra, 1e-4))[:, None] * w
+        return o
+    G = np.stack([(D(V + d) - D(V - d)) / 2e-4 for d in np.eye(3) * 1e-4], 2) + np.eye(3); return V + D(V), unit(np.linalg.solve(G.transpose(0, 2, 1), N[:, :, None])[:, :, 0])
 PIT = (.1435, .3363, .030)   # (the top of her armpit's hollow at rest, metres; the other side alike)
 def pits(bd, sh, n=40):
     """there her skin is folded on itself when the arm hangs; told in so few weights the fold came out crumpled: what its points shift is made even from each to the next, only there"""

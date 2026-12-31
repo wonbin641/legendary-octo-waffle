@@ -28,7 +28,7 @@ static func body() -> GiantPose.Body:
 # ---- how she is drawn ----
 const VERTEX := """
 uniform vec4 bones[231];       // each bone's move from where it lies at rest, three rows of a matrix each
-uniform float looks[62];       // how much of each shift: eight of the face; eight for each shoulder and each hip; three for each elbow and each knee; eight more of the face; one for the cap of each shoulder
+uniform float looks[64];       // how much of each shift: eight of the face; eight for each shoulder and each hip; three for each elbow and each knee; eight more of the face; one for the cap of each shoulder, one for what lies behind each armpit
 uniform ivec3 of_[11];         // where in the table each group's shifts begin, how many a point has, which is the first of `looks` (the table's own "of")
 uniform sampler2D shifts : filter_nearest, repeat_disable;   // for each point that has any: the shift and the change of its lean, one after the other
 varying vec3 still;            // where the point lies at rest
@@ -79,7 +79,7 @@ float tail_open(vec3 q, vec3 n) { float left = 1.0; if (still.y > 27.0) for (int
 ## the folds of her armpits: with an arm down it lies against her, and a dark line runs up from the edge of the suit between the two, in front and behind
 ## (where it runs, how dark and how red it is: read off five of the owner's pictures, the middle between them)
 const FOLDS := """
-uniform vec2 folds_ = vec2(0.0);   // (her left armpit's, her right one's: how deep they lie)
+uniform vec4 folds_ = vec4(0.0);   // (her left armpit's, her right one's: how deep they lie; how high her left arm is up, her right one)
 const vec4 FOLD[10] = { vec4(3.74, 30.80, 1.68, 1.0), vec4(3.66, 31.25, 1.80, 1.0), vec4(3.52, 31.70, 1.87, 0.95), vec4(3.37, 32.12, 1.92, 0.55), vec4(3.26, 32.52, 1.95, 0.0), vec4(3.46, 30.88, -0.24, 1.0), vec4(3.41, 31.10, -0.47, 1.0), vec4(3.46, 31.33, -0.63, 0.95), vec4(3.54, 31.55, -0.76, 0.6), vec4(3.66, 31.87, -0.90, 0.0) };
 vec3 fold_dark(vec3 p) {
 	float deep = p.x > 0.0 ? folds_.x : folds_.y; p.x = abs(p.x); if (deep < 0.01 || p.x < 2.6 || p.x > 5.0 || p.y < 29.7 || p.y > 33.1) return vec3(1.0);
@@ -113,7 +113,7 @@ vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), st
 const LIGHT := """
 uniform float soft_ = 0.12;        // how gently the light begins (the web's: more so)
 void light() {
-	float ln = dot(NORMAL, LIGHT); float lp = dot(plain_, LIGHT); vec3 w = wet_.xyz * vec3(0.88, 1.14, 1.55); vec3 k = clamp((vec3(mix(ln, lp, 0.85), mix(ln, lp, 0.60), mix(ln, lp, 0.45)) + w) / (vec3(1.0) + w) / (vec3(1.0) + w * 0.5), 0.0, 1.0); float at = ATTENUATION; if (LIGHT_IS_DIRECTIONAL) at = mix(1.0, at, smoothstep(mix(0.02, -0.12, neck_.x) + 0.10 * neck_.z, mix(0.34, 0.08, neck_.x) + 0.50 * neck_.z, lp)); vec3 at3 = LIGHT_IS_DIRECTIONAL ? pow(vec3(at), vec3(1.0) - wet_.xyz * vec3(0.45, 0.15, 0.0)) : vec3(at);   // (and into the edges of what shades her; where the lamp only grazes her, along her jaw, her own cheek casts no edge on it; on her neck the shade of her chin lies whole; on her upper arms the folds of the armpit draw no edge: a wide lamp's shade is soft there)
+	float ln = dot(NORMAL, LIGHT); float lp = dot(plain_, LIGHT); vec3 w = wet_.xyz * vec3(0.88, 1.14, 1.55); vec3 k = clamp((vec3(mix(ln, lp, 0.85), mix(ln, lp, 0.60), mix(ln, lp, 0.45)) + w) / (vec3(1.0) + w) / (vec3(1.0) + w * 0.5), 0.0, 1.0); float at = ATTENUATION; if (LIGHT_IS_DIRECTIONAL) at = mix(1.0, at, smoothstep(mix(0.02, -0.12, neck_.x) + 0.10 * neck_.z, mix(0.34, 0.08, neck_.x) + 0.50 * neck_.z, lp) * (1.0 - 0.85 * lift_)); vec3 at3 = LIGHT_IS_DIRECTIONAL ? pow(vec3(at), vec3(1.0) - wet_.xyz * vec3(0.45, 0.15, 0.0)) : vec3(at);   // (and into the edges of what shades her; where the lamp only grazes her, along her jaw, her own cheek casts no edge on it; on her neck the shade of her chin lies whole; on her upper arms the folds of the armpit draw no edge: a wide lamp's shade is soft there, and nearly none on an arm that is lifted)
 	DIFFUSE_LIGHT += pow(k, vec3(1.0) - wet_.xyz) * smoothstep(vec3(0.0), vec3(soft_), k) * at3 * mix(vec3(1.0), mix(vec3(1.05, 0.95, 0.89), vec3(0.965, 1.03, 1.045), smoothstep(0.10, 0.75, lp * at)), min(wet_.x * 4.0, 1.0)) * LIGHT_COLOR / PI;
 	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += (1.0 - at) * mix(smoothstep(-0.25, 0.45, lp), neck_.y, neck_.x * 0.85) * wet_.x * open_air * vec3(1.45, 0.60, 0.38) * LIGHT_COLOR / PI;   // (in what shades her a little red still comes through her: her skin is no grey stone there; down her neck evenly, whatever its small hollows face)
 	float l = clamp(ln, 0.0, 1.0); vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0); float vh = max(dot(VIEW, h), 0.0); float nv = max(dot(NORMAL, VIEW), 0.06);
@@ -132,7 +132,7 @@ uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;  
 uniform sampler2D pore_tex : filter_linear_mipmap_anisotropic, repeat_enable;    // the pores: their lean (r, g), and a little colour (b)
 const vec3 MOUTH = vec3(0.0, 35.828, 3.473);   // (the middle of her mouth, where her lips meet)
 uniform vec3 tone = vec3(0.895, 1.11, 1.20); uniform vec3 dusk_ = vec3(0.97, 0.75, 0.66);   // (her colour where the lamp does not reach: warmer, as light comes through flesh)
-varying vec4 wet_; varying float hollow_; varying vec3 plain_; varying float open_air;
+varying vec4 wet_; varying float hollow_; varying vec3 plain_; varying float open_air; varying float lift_;
 %s
 void fragment() {
 	NORMAL = sane(NORMAL, VERTEX, VIEW); if (lost(TANGENT) || lost(BINORMAL)) { TANGENT = normalize(cross(NORMAL, vec3(0.31, 0.2, 0.93))); BINORMAL = cross(NORMAL, TANGENT); }
@@ -140,7 +140,7 @@ void fragment() {
 	{ float away = dot(NORMAL, VIEW); if (away < 0.0) NORMAL = normalize(NORMAL - VIEW * (away - 0.02)); }   // (and what leans away from the eye at her outline leans no further than the outline: a dot of her far side, lit from behind, sparkled there)
 	float deep_ = 0.0; float open_ = clamp((looks[1] + looks[2] + looks[6] + looks[56]) * 4.0, 0.0, 1.0); float dry_ = 1.0; bool in_ = COLOR.g > 0.0156; float ao = clamp(COLOR.r, 0.0, 1.0); vec3 base = lin(texture(skin_tex, UV).rgb) * tone; vec3 x = texture(aux_tex, UV).rgb; vec2 s = vec2(0.0); ao *= open_air; float roots = clamp(COLOR.b, 0.0, 1.0); float nv0 = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 #ifdef FACE
-	float shut_ = COLOR.a < 0.998 && UV.y < 0.64 ? clamp(looks[4] + (still.x > 0.0 ? looks[59] : 0.0), 0.0, 1.0) : 0.0;
+	lift_ = 0.0; const float pale_ = 0.0; float shut_ = COLOR.a < 0.998 && UV.y < 0.64 ? clamp(looks[4] + (still.x > 0.0 ? looks[59] : 0.0), 0.0, 1.0) : 0.0;
 	if (shut_ > 0.01) {   // (a lid that comes down is drawn out of a narrow fold: the dark painted along its edge stays as broad as it is, bare skin comes after it. COLOR.a: how far from the edge, two centimetres to one, 0.5 the edge)
 		float dn = (COLOR.a - 0.5) * 20.0 * (0.25 + 0.75 * shut_); float m = smoothstep(0.02, 0.30, shut_); float k = m * smoothstep(0.02, 0.30, x.g) * step(0.5, COLOR.a) * (1.0 - smoothstep(8.0, 9.8, (COLOR.a - 0.5) * 20.0)); { float w = abs(still.x); k *= 1.0 - max(smoothstep(1.11, 1.215, w), smoothstep(1.06, 1.19, w) * (1.0 - smoothstep(0.6, 3.2, dn))); }   // (the tail her liner runs out in stays where it is)
 		base = mix(base, lin(textureLod(skin_tex, UV - vec2(0.0, 0.0176), 3.0).rgb) * tone * mix(vec3(1.0), vec3(0.86, 0.76, 0.73), smoothstep(0.0, 0.55, k)), k); ao = mix(ao, 1.0, k * 0.70); x.g *= 1.0 - k;
@@ -148,7 +148,8 @@ void fragment() {
 	float lip = in_ ? 0.0 : x.r; dry_ = 1.0 - 0.9 * x.g; float gleam = mix(0.36, 0.60, lip) * (1.0 - x.g); gleam = mix(gleam, 0.104, neck_.x * (1.0 - lip)); float smooth_ = clamp(lip + x.g + x.b, 0.0, 1.0); vec2 q = UV * vec2(31.0, 15.5); float blood = 0.35;   // (under her jaw no smoother than her neck, and no lamp from behind glares along it: seen from below, her face ended in a pale band there)
 	{ vec2 m = UV * vec2(4096.0, 2048.0); float c = texture(pore_tex, m * vec2(0.0125, 0.0012)).b * 0.6 + texture(pore_tex, m * vec2(0.031, 0.0021) + 0.3).b * 0.4; s.x += (c - 0.5) * 0.055 * lip * clamp(1.3 - length(fwidth(m)) * 0.35, 0.0, 1.0); base *= 1.0 - 0.045 * lip * smoothstep(0.42, 0.62, c); }   // (the fine creases across her lips)
 #else
-	float gleam = x.r * mix(0.25, 1.0, x.b); float smooth_ = x.b; float blood = 0.25 + 0.6 * x.g; roots = 0.0; ao *= 1.0 - 0.50 * exp(-COLOR.b * 25.0 / 2.6); vec2 q = UV * vec2(54.0, 44.0); s += (texture(bump_tex, UV).rg * 2.0 - 1.0) * 0.5; { vec3 dark = fold_dark(still); base *= dark; ao *= mix(1.0, dark.g, 0.25); }
+	{ float a = abs(still.x); lift_ = smoothstep(2.9, 3.7, a) * step(a > 5.2 ? 10.0 : 28.5, still.y) * (1.0 - (still.x > 0.0 ? folds_.x : folds_.y)); } float pale_ = lift_ * (still.x > 0.0 ? folds_.z : folds_.w); base *= mix(vec3(1.0), vec3(0.960, 0.975, 0.935), pale_);   // (an arm that leaves her side: what shades it draws no edge on it; and the higher it goes the paler and yellower it is, as the films have it: no red of her own shade in it any more)
+	float gleam = x.r * mix(0.25, 1.0, x.b); float smooth_ = x.b; float blood = 0.25 + 0.6 * x.g; roots = 0.0; ao *= 1.0 - 0.50 * exp(-COLOR.b * 25.0 / 2.6); vec2 q = UV * vec2(54.0, 44.0); s += (texture(bump_tex, UV).rg * 2.0 - 1.0) * 0.5; { vec3 dark = fold_dark(still); base *= dark; ao *= mix(1.0, dark.g, 0.25); ao = mix(ao, 1.0, 0.5 * lift_); }
 #endif
 	float near = clamp(1.25 - length(fwidth(q)) * 2.0, 0.0, 1.0); vec3 p = texture(pore_tex, q).rgb; vec3 p2 = texture(pore_tex, q * 0.31 + 0.37).rgb; s += ((p.rg - 0.5) * 0.16 * near + (p2.rg - 0.5) * 0.02) * (1.0 - smooth_); base *= mix(vec3(1.0), vec3(0.93, 0.90, 0.89) + vec3(0.14, 0.20, 0.22) * mix(0.5, p.b, near), 0.55 * (1.0 - smooth_)); base *= 1.0 + (p2.b - 0.5) * vec3(0.02, 0.035, 0.04) * (1.0 - smooth_);
 #ifdef FACE
@@ -166,8 +167,8 @@ void fragment() {
 	{ float k = roots * 0.97; base = pow(max(base, vec3(0.0001)), vec3(1.0 - k)) * pow(vec3(0.0160, 0.0083, 0.0058), vec3(k)); }   // (as ink lies on skin: red brown on the way to black)
 	gleam *= 1.0 - roots;
 	plain_ = NORMAL; float z = sqrt(max(1.0 - dot(s, s), 0.02)); vec3 n = normalize(TANGENT * s.x + BINORMAL * s.y + NORMAL * z); NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0);
-	base *= mix(vec3(1.0), vec3(0.90, 0.72, 0.65), (1.0 - ao) * 0.7 * (1.0 - roots)); ROUGHNESS = mix(0.60, 0.30, gleam); AO = mix(0.30, 1.0, ao) * mix(0.3, 1.0, open_air); AO_LIGHT_AFFECT = 0.85 - 0.50 * open_air; SPECULAR = 0.42; hollow_ = smoothstep(0.25, 0.85, ao); wet_ = vec4(mix(vec3(0.25, 0.14, 0.09), vec3(0.02), roots), 0.028 * mix(0.15, 1.0, dry_) * (1.0 - 0.75 * roots));
-	vec3 out_ = (INV_VIEW_MATRIX * vec4(plain_, 0.0)).xyz; float dusk = max(0.45 - 0.45 * smoothstep(-0.20, 0.58, dot(out_, normalize(lamp_at))), 0.7 * smoothstep(0.80, 0.25, ao)); base *= mix(vec3(1.0), dusk_, clamp(dusk, 0.0, 1.0) * (1.0 - roots) * dry_); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; float f = 0.028 + 0.10 * pow(1.0 - nv, 5.0) * ao;
+	base *= mix(vec3(1.0), mix(vec3(0.90, 0.72, 0.65), vec3(0.88, 0.82, 0.79), pale_), (1.0 - ao) * 0.7 * (1.0 - roots)); ROUGHNESS = mix(0.60, 0.30, gleam); AO = mix(0.30, 1.0, ao) * mix(0.3, 1.0, open_air); AO_LIGHT_AFFECT = 0.85 - 0.50 * open_air; SPECULAR = 0.42; hollow_ = smoothstep(0.25, 0.85, ao); wet_ = vec4(mix(mix(vec3(0.25, 0.14, 0.09), vec3(0.195, 0.150, 0.112), pale_), vec3(0.02), roots), 0.028 * mix(0.15, 1.0, dry_) * (1.0 - 0.75 * roots));
+	vec3 out_ = (INV_VIEW_MATRIX * vec4(plain_, 0.0)).xyz; float dusk = max(0.45 - 0.45 * smoothstep(-0.20, 0.58, dot(out_, normalize(lamp_at))), 0.7 * smoothstep(0.80, 0.25, ao)); base *= mix(vec3(1.0), mix(dusk_, vec3(0.98, 0.835, 0.76), pale_), clamp(dusk, 0.0, 1.0) * (1.0 - roots) * dry_); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; float f = 0.028 + 0.10 * pow(1.0 - nv, 5.0) * ao;
 	BACKLIGHT = base * vec3(0.40, 0.085, 0.040) * smoothstep(0.55, 0.95, ao) * blood * (1.0 - roots); 
 #ifdef FACE
 	vec3 shine = about(r, ROUGHNESS * 0.9); vec3 through = about(out_, 1.0);
@@ -187,12 +188,12 @@ render_mode cull_back, fog_disabled;
 %s
 uniform sampler2D eye_tex : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 lids_ = vec4(0.0);    // how far each eye is shut (left, right), how wide open, how far the lower lids are up in a smile
-varying vec4 wet_; varying float hollow_; varying vec3 plain_; varying float open_air; varying vec3 neck_;
+varying vec4 wet_; varying float hollow_; varying vec3 plain_; varying float open_air; varying float lift_; varying vec3 neck_;
 const vec3 EYE = vec3(0.80427, 37.46987, 2.93273); const float RB = 0.354748;   // (where the left one is, how big)
 %s
 void fragment() {
 	NORMAL = sane(NORMAL, VERTEX, VIEW); if (lost(TANGENT) || lost(BINORMAL)) { TANGENT = normalize(cross(NORMAL, vec3(0.31, 0.2, 0.93))); BINORMAL = cross(NORMAL, TANGENT); }
-	int kind = kind_; vec4 own = clamp(COLOR, 0.0, 1.0); plain_ = NORMAL; vec3 base = vec3(own.a); hollow_ = 1.0; open_air = 1.0; neck_ = vec3(0.0); wet_ = vec4(0.22, 0.09, 0.06, 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0); float ao = clamp(COLOR.r, 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float lit_ = mix(0.05, 1.0, clamp((looks[1] + looks[2] + looks[6] + looks[56]) * 5.0, 0.0, 1.0)); float far_ = abs(seat.x) / 0.0255; float bright_ = 1.0;   // (lit_: shut, no light comes in between her lips; far_: how far from her middle, millimetres)
+	int kind = kind_; vec4 own = clamp(COLOR, 0.0, 1.0); plain_ = NORMAL; vec3 base = vec3(own.a); hollow_ = 1.0; open_air = 1.0; lift_ = 0.0; neck_ = vec3(0.0); wet_ = vec4(0.22, 0.09, 0.06, 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0); float ao = clamp(COLOR.r, 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float lit_ = mix(0.05, 1.0, clamp((looks[1] + looks[2] + looks[6] + looks[56]) * 5.0, 0.0, 1.0)); float far_ = abs(seat.x) / 0.0255; float bright_ = 1.0;   // (lit_: shut, no light comes in between her lips; far_: how far from her middle, millimetres)
 	if (kind == 3) { float to = dot(normalize(lamp_at), normalize((MODEL_MATRIX * vec4(bones[15].x, bones[16].x, bones[17].x, 0.0)).xyz)); float laugh_ = smoothstep(0.25, 0.60, looks[1]) * clamp((looks[3] + looks[6]) * 1.3, 0.0, 1.0); bright_ = mix(1.0, 0.14, smoothstep(5.0, mix(29.0, 20.0, laugh_), abs(seat.x / 0.0255 - clamp(to * 10.0, -5.0, 5.0) * (1.0 - laugh_)))) * mix(0.02, 1.0, 1.0 - smoothstep(17.5, 21.5, far_)) * mix(1.0, 0.56, laugh_); }   // (her row of teeth: brightest a little toward the lamp, less and less to the sides, and behind the corners of her mouth in the dark; with her mouth wide open they lie deeper in its shade)
 	if (kind == 2) {   // an eye
 		vec2 d = (clamp(UV, 0.0, 1.0) - 0.5) * 2.08; float l0 = length(d); float ir0 = 1.0 - smoothstep(0.58, 0.70, l0); vec3 tv = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), max(nv, 0.25)); vec2 m = d - tv.xy / tv.z * 0.17 * ir0 * (1.0 - l0 * l0 * 1.8);   // (the iris lies a little behind the clear front)
@@ -398,8 +399,9 @@ class Rig extends GiantArt.Rig:
 		upload()
 	func upload() -> void:
 		var P := pose.P; var G := pose.G; var f := face(); mix_ = f.slice(0, 8); mix_.append_array(pose.flex()); mix_.append_array(f.slice(8, 16))
-		var down := Vector2.ZERO
-		for i in 2: var b: int = [GiantBones.B_UAL, GiantBones.B_UAR][i]; var y := (G[GiantBones.B_CHEST].transposed() * (G[b] * (WifeBones.ALONG[b] as Vector3))).y; mix_.push_back(smoothstep(-0.80, -0.20, y)); down[i] = 1.0 - smoothstep(-0.97, -0.45, y)   # (the caps of her shoulders are drawn a little high, as she stands with her arms down: that goes as an arm goes up)
+		var down := Vector4.ZERO
+		for i in 2: var b: int = [GiantBones.B_UAL, GiantBones.B_UAR][i]; var y := (G[GiantBones.B_CHEST].transposed() * (G[b] * (WifeBones.ALONG[b] as Vector3))).y; mix_.push_back(smoothstep(-0.80, -0.20, y)); down[i] = 1.0 - smoothstep(-0.92, -0.66, y); down[i + 2] = smoothstep(-0.85, -0.30, y)   # (the caps of her shoulders are drawn a little high, as she stands with her arms down: that goes as an arm goes up; and so, sooner, do the folds of her armpits, and the hollow behind them fills)
+		mix_.push_back(1.0 - down.x); mix_.push_back(1.0 - down.y)
 		for b in NB: var g := G[b]; var q: Vector3 = WifeBones.REST[b]; var t := P[b] - g * q; var i := b * 3; rows[i] = Vector4(g.x.x, g.y.x, g.z.x, t.x); rows[i + 1] = Vector4(g.x.y, g.y.y, g.z.y, t.y); rows[i + 2] = Vector4(g.x.z, g.y.z, g.z.z, t.z)
 		for m in mats: m.set_shader_parameter("bones", rows); m.set_shader_parameter("looks", mix_)
 		if not nodes.is_empty(): for i in 5: var j := mini([1, 4, 7, 10, 13][i], chains[1] - 1); var t := Quaternion(turns[j].x, turns[j].y, turns[j].z, turns[j].w); var c := P[GiantBones.B_HEAD] + G[GiantBones.B_HEAD] * (t * nodes[j] + Vector3(moves[j].x, moves[j].y, moves[j].z)); _tail[i] = Vector4(c.x, c.y, c.z, [0.52, 0.92, 1.05, 0.90, 0.0][i])   # (its places, and how thick it is between them)

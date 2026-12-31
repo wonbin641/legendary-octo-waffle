@@ -30,9 +30,7 @@ class Model:
                 for q in range(k): d[m] += s.im[at + (rr * k + q) * 2] * mix[first + q]; e[m] += s.im[at + (rr * k + q) * 2 + 1] * mix[first + q]
         return d, e
     def raised(s, p):
-        """how far each upper arm is up (as WifeArt.Rig.upload tells it)"""
-        o = []
-        for a, b in ((7, 8), (31, 32)): d = p['P'][b] - p['P'][a]; t = np.clip((p['G'][2][:, 1] @ d / np.linalg.norm(d) + .80) / .60, 0, 1); o.append(t * t * (3 - 2 * t))
-        return o
+        """how far each upper arm is up (as WifeArt.Rig.upload tells it): for the lift of the shoulder's cap, that goes; for the hollow behind the armpit, that fills sooner"""
+        y = [p['G'][2][:, 1] @ d / np.linalg.norm(d) for d in (p['P'][8] - p['P'][7], p['P'][32] - p['P'][31])]; return [(lambda t: t * t * (3 - 2 * t))(np.clip((q - lo) / wide, 0, 1)) for lo, wide in ((-.80, .60), (-.92, .26)) for q in y]
     def at(s, p, shape=True, only=None):
-        mix = np.zeros(62); L = p['looks']; mix[:8] = L[:8]; mix[8:52] = p['f'][:44]; mix[52:60] = L[8:16]; mix[60:62] = s.raised(p); d, e = s.shifts(mix, only) if shape else (0., 0.); return S.skin(s.V + d, s.N + e, s.b, s.w, p['G'], p['P'])
+        mix = np.zeros(64); L = p['looks']; mix[:8] = L[:8]; mix[8:52] = p['f'][:44]; mix[52:60] = L[8:16]; mix[60:64] = s.raised(p); d, e = s.shifts(mix, only) if shape else (0., 0.); return S.skin(s.V + d, s.N + e, s.b, s.w, p['G'], p['P'])

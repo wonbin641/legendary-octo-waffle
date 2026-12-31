@@ -30,9 +30,9 @@ class Outline:
         import posed as PD, skinny as S, takes as TA
         s.film, s.S, s.full = film, S, TA.full; s.d = pickle.load(open(W + film + '.pkl', 'rb'))['f']; F = s.F = len(s.d); s.read(); D = {}
         for i in range(0, F, 80): D.update(PD.dump(','.join('%s:%d' % (film, k) for k in range(i, min(i + 80, F))), W + 'outline_dump_%s.json' % film))
-        s.lain = {}; s.g = [D['%s:%d' % (film, i)] for i in range(F)]; M = s.M = PD.Model(lv, (0, 1, 4)); mix = np.zeros(62); s.kind = M.kind; s.suit = M.surf == 4; low = M.V[:, 1] / K < 1.40; keep = low[M.F].all(1); s.Fa = M.F[keep][:, ::-1]; s.of = np.full(len(s.Fa), 2, np.uint8); k = s.kind[s.Fa]; cl = s.suit[s.Fa].all(1); s.of[cl & (k <= 9).all(1)] = 1; s.of[cl & (k >= 10).all(1)] = 3   # (1 the suit, 2 skin, 3 socks and shoes)
+        s.lain = {}; s.g = [D['%s:%d' % (film, i)] for i in range(F)]; M = s.M = PD.Model(lv, (0, 1, 4)); mix = np.zeros(64); s.kind = M.kind; s.suit = M.surf == 4; low = M.V[:, 1] / K < 1.40; keep = low[M.F].all(1); s.Fa = M.F[keep][:, ::-1]; s.of = np.full(len(s.Fa), 2, np.uint8); k = s.kind[s.Fa]; cl = s.suit[s.Fa].all(1); s.of[cl & (k <= 9).all(1)] = 1; s.of[cl & (k >= 10).all(1)] = 3   # (1 the suit, 2 skin, 3 socks and shoes)
         s.tape = np.flatnonzero(s.suit & ((s.kind == 8) | (s.kind == 9)) & (M.V[:, 1] / K < 1.22)); s.shift = []
-        for g in s.g: m = np.zeros(62); L = g['looks']; m[:8] = L[:8]; m[8:52] = g['f'][:44]; m[52:60] = L[8:16]; m[60:62] = M.raised(g); s.shift.append(m)
+        for g in s.g: m = np.zeros(64); L = g['looks']; m[:8] = L[:8]; m[8:52] = g['f'][:44]; m[52:60] = L[8:16]; m[60:64] = M.raised(g); s.shift.append(m)
         s.share(LEGS, ((29, 28), (53, 52)))
     def share(s, bones, more=()):
         """how much of each point goes with each of these bones"""

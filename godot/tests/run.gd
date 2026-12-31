@@ -28194,6 +28194,13 @@ func _wife() -> void:
 		for k in 90: m.step(1.0 / 60.0); r.frame(1.0 / 60.0)
 		twice.push_back([r.pose.P[GiantBones.B_HEAD], r.looks.duplicate(), r.hp[tip]])
 	check("and none of it is left to chance: the same clip twice is the same motion, to the last finger", twice[0][0].is_equal_approx(twice[1][0]) and twice[0][1] == twice[1][1] and twice[0][2].distance_to(twice[1][2]) < 0.01, twice)
+	# ---- an arm that leaves her side: the fold before her armpit goes and the hollow behind it fills, and only higher up does the cap of her shoulder sink and the red of her own shade leave the arm
+	var arms := []
+	for s: float in [0.0, 38.0, 22.0]:
+		m.play({"take": {"of": "v1", "whole": true, "eyes": 0.0}}); m.pose(s / 24.0); r.pose.solve(); r.upload(); var mix_: PackedFloat32Array = r.mats[1].get_shader_parameter("looks"); var fold: Vector4 = r.mats[1].get_shader_parameter("folds_")
+		arms.push_back([mix_.size()] + [0, 1].map(func(i: int) -> Array: return [fold[i], mix_[62 + i], mix_[60 + i], fold[i + 2]].map(func(q: float) -> float: return snappedf(q, 0.01))))   # (left, right: the fold, the hollow filled, the cap sunk, the arm paler)
+	check("her arms at her sides, the left one half up, and both over her head (three moments of the first film): the fold of an armpit stands, is gone, is gone; the hollow behind it lies open, is filled, is filled; the cap of the shoulder sinks and a lifted arm grows paler last, and only overhead are they whole",
+		arms.all(func(q: Array) -> bool: return q[0] == 64) and [1, 2].all(func(i: int) -> bool: return arms[0][i] == [1.0, 0.0, 0.0, 0.0] and arms[2][i] == [0.0, 1.0, 1.0, 1.0]) and arms[1][1][0] < 0.1 and arms[1][1][1] > 0.9 and arms[1][1][2] < 0.3 and arms[1][1][3] < 0.4, arms)
 	Gfx.light_pics = lp; hold.queue_free()
 ## heel and ball of both her feet, how high over the ground they stand on (0: flat on it), and where
 func _wf_soles(p: GiantPose) -> Array:
