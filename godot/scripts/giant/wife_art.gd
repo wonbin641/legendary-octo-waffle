@@ -223,19 +223,20 @@ void fragment() {
 	ALBEDO = albedo_of(base); EMISSION = albedo_of(em); AO = ao; AO_LIGHT_AFFECT = 0.35; if (wild(ALBEDO)) ALBEDO = albedo_of(vec3(0.20, 0.11, 0.08)); if (wild(EMISSION)) EMISSION = vec3(0.0);
 }
 """ + LIGHT
-## her lashes, each a thin tapering thread; none thinner than a dot of the screen
+## her lashes, each a thin tapering thread. None is drawn thinner than a dot of the screen, but as faint as it then is (`thin_`): drawn whole, those under her eyes were a scatter of black dots
 const LASH := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
+varying float thin_;
 %s
 %s
-void fragment() { ALBEDO = albedo_of(mix(vec3(0.060, 0.030, 0.022), vec3(0.0125, 0.0070, 0.0050), UV.y) * (0.35 + dot(up_ + side_, vec3(0.4)))); }   // (nothing is taken from between their points: thinner than a dot of the screen, what lies there may be no number at all, and they sparkled white)
+void fragment() { ALBEDO = albedo_of(mix(vec3(0.060, 0.030, 0.022), vec3(0.0125, 0.0070, 0.0050), UV.y) * (0.35 + dot(up_ + side_, vec3(0.4)))); ALPHA = 1.0 - sqrt(clamp(1.0 - thin_, 0.0, 1.0)); }   // (nothing is taken from between their points: thinner than a dot of the screen, what lies there may be no number at all, and they sparkled white)
 """
 ## (`open` is made for her laugh, where her upper lip hangs far over her teeth: as she speaks, and does not smile, it is lifted off them, or only specks of them would show under it)
 const SPEAK := "{ float s_ = clamp(looks[1], 0.0, 1.0) * (1.0 - clamp((looks[3] + looks[6]) * 1.3, 0.0, 1.0)); if (s_ > 0.002) { vec3 m = (still - vec3(0.0, 35.828, 3.473)) / 0.0255; float x = abs(m.x); float t = m.y - 0.074 * x; s_ *= 3.1 * (1.0 - smoothstep(9.0, 21.5, x)) * smoothstep(-0.45, 0.05, t) * (1.0 - smoothstep(0.0, mix(7.9, 0.8, smoothstep(6.0, 21.5, x)), t)) * (1.0 - smoothstep(10.0, 30.0, -m.z)); VERTEX += vec3(r0.y, r1.y, r2.y) * s_ * 0.0255; } }"
 ## (her teeth stand 8.5 mm behind the edge of her lip: seen from above, as she speaks with her head bowed, that edge hides all of them but the tips, and these were a row of white dashes; so they go down as far as the eye looks down on them, and show as much as from before her. Not as she smiles: then her lip is clear of them)
 const TOOTH := "kind_ = int(COLOR.g * 32.0 + 0.5); if (kind_ >= 3 && kind_ <= 5 && !IN_SHADOW_PASS) { mat3 m_ = mat3(MODELVIEW_MATRIX); vec3 hi_ = vec3(r0.y, r1.y, r2.y); vec3 to_ = -(VERTEX + (MODELVIEW_MATRIX[3].xyz * m_) / dot(m_[0], m_[0])); float y_ = dot(to_, hi_); VERTEX -= hi_ * (1.0 - clamp((looks[3] + looks[6]) * 1.3, 0.0, 1.0)) * 0.217 * clamp(y_ / max(length(to_ - hi_ * y_), 0.001), 0.0, 0.4); } if (kind_ == 3) { vec3 a = normalize(vec3(still.x, 0.0, still.z - 2.67)); NORMAL = normalize(mix(NORMAL, normalize(vec3(dot(r0.xyz, a), dot(r1.xyz, a), dot(r2.xyz, a))), 0.65)); }"   # (her teeth take the light as one row, more than each by itself: near by each stood alone, like pegs)
-const THREAD := "if (IN_SHADOW_PASS) VERTEX = vec3(0.0, 40.0, 0.0); else { vec3 vp_ = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float dot_ = -vp_.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) / length(MODELVIEW_MATRIX[1].xyz); VERTEX += NORMAL * clamp(dot_ * 0.26 * (1.0 - UV.x * 0.55) - 0.0012, 0.0, 0.02); }"
+const THREAD := "if (IN_SHADOW_PASS) VERTEX = vec3(0.0, 40.0, 0.0); else { vec3 vp_ = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float dot_ = -vp_.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) / length(MODELVIEW_MATRIX[1].xyz); float real_ = mix(0.00133, 0.0018, UV.y) * clamp(1.05 - pow(UV.x, 1.6), 0.10, 1.0); float wide_ = max(real_, dot_ * 0.62); VERTEX += NORMAL * min(wide_ - real_, 0.05); thin_ = max(real_, dot_ * mix(0.29, 0.36, UV.y) * (1.0 - UV.x * 0.55)) / wide_; }"   # (each is seen from both its sides, one over the other: hence the root in its `ALPHA`)
 ## what she wears: the suit (6), its bound edges (7), its pale seams (8) and its dark ones (9), socks (10), leather (11), lining (12), soles (13), laces (14), tongues (15), silver (16), the band in her hair (17)
 const CLOTH := """
 shader_type spatial;
