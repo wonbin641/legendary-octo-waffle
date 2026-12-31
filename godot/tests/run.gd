@@ -28201,6 +28201,11 @@ func _wife() -> void:
 		arms.push_back([mix_.size()] + [0, 1].map(func(i: int) -> Array: return [fold[i], mix_[62 + i], mix_[60 + i], fold[i + 2]].map(func(q: float) -> float: return snappedf(q, 0.01))))   # (left, right: the fold, the hollow filled, the cap sunk, the arm paler)
 	check("her arms at her sides, the left one half up, and both over her head (three moments of the first film): the fold of an armpit stands, is gone, is gone; the hollow behind it lies open, is filled, is filled; the cap of the shoulder sinks and a lifted arm grows paler last, and only overhead are they whole",
 		arms.all(func(q: Array) -> bool: return q[0] == 64) and [1, 2].all(func(i: int) -> bool: return arms[0][i] == [1.0, 0.0, 0.0, 0.0] and arms[2][i] == [0.0, 1.0, 1.0, 1.0]) and arms[1][1][0] < 0.1 and arms[1][1][1] > 0.9 and arms[1][1][2] < 0.3 and arms[1][1][3] < 0.4, arms)
+	# ---- her nearest hair: no more hairs than the picture has dots to show them in
+	var hairs := []; var fin := Finest.on; var dots := hold.get_viewport().get_texture().get_height() * hold.get_viewport().scaling_3d_scale; var breast: Vector3 = r.root.global_transform * r.pose.P[GiantBones.B_CHEST]
+	for q: Array in [[600.0, false], [420.0, false], [420.0, true], [600.0, false]]: Finest.on = q[1]; r.frame(0.0, breast + Vector3.BACK * 0.33 * dots / q[0], 40.0); hairs.push_back([r.lod, r.hairs[0].visible, r.hairs[0].multimesh.mesh.get_faces().size() / 6, r.locks[0].get_shader_parameter("many")])
+	Finest.on = fin
+	check("close to, every lock of hers has 48 hairs; where her head stands lower than 500 dots on the picture and a hair is thinner than a dot it has 28, which fill it as well (at 최고 always all of them)", hairs == [[0, true, 48 * 30, 48.0], [0, true, 28 * 14, 28.0], [0, true, 48 * 30, 48.0], [0, true, 48 * 30, 48.0]], [hairs, dots])
 	Gfx.light_pics = lp; hold.queue_free()
 ## heel and ball of both her feet, how high over the ground they stand on (0: flat on it), and where
 func _wf_soles(p: GiantPose) -> Array:

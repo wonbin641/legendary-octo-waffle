@@ -348,6 +348,7 @@ static func shader(which: String) -> Shader:
 const NEAR_R := 3.4; const MID_R := 9.0   # (metres from the lens to her, she as tall as she is, seen at 40 degrees: the finest mesh, the middle one)
 const STRANDS := [[48, 30, 0.0036, 1.0], [22, 10, 0.0060, 1.0], [8, 7, 0.0080, 1.2], [5, 12, 0.0, 0.0]]   # (her hair near, further off, far, and what casts its shadow: how many strands a lock has, of how many pieces, half a strand's breadth, how many dots at the least)
 const FEWER := [[48, 30, 0.0036, 1.0], [14, 8, 0.0072, 1.0], [8, 7, 0.0080, 1.2], [3, 7, 0.0, 0.0]]   # (the same in her light form, which begins at the second)
+const SPARE := [28, 14, 0.0050]; const SPARE_UNDER := 500.0   # (her nearest hair where her head stands lower than so many dots on the picture: a hair is thinner than a dot there and drawn as broad as one, so 28 of them fill a lock as 48 do, and nearly half of what a picture of her costs is spared. At 최고 it is always the 48)
 ## the mesh each lock is drawn with: so many ribbons (VERTEX: which one, which edge of it, how far along)
 static func strand(n: int, k: int) -> ArrayMesh:
 	var key := n * 100 + k
@@ -405,9 +406,13 @@ class Rig extends GiantArt.Rig:
 		lod = i; mis[3].mesh = WifeArt._mesh[0 if i == 0 and Gfx.fplus and WifeArt._fine else 1]   # (near by, the finest casts her shadow too: a coarse one's facets show where the light just leaves her)
 		var h := i if WifeArt._fine else mini(i + 1, 2)   # (her light form: fewer, broader hairs)
 		for k in 3: mis[k].visible = k == i; hairs[k].visible = k == h
+	var spare := false
+	func thin(on: bool) -> void:   # (her nearest hair with fewer hairs to a lock, or with all of them)
+		if on == spare: return
+		spare = on; var q: Array = SPARE if on else STRANDS[0]; hairs[0].multimesh.mesh = WifeArt.strand(q[0], q[1]); locks[0].set_shader_parameter("many", float(q[0])); locks[0].set_shader_parameter("thick", q[2])
 	func frame(dt: float, eye := Vector3.INF, fov := 40.0) -> void:   # (the narrower the lens looks the nearer she is)
 		clock += dt; pose.solve(); sway(dt)
-		if eye != Vector3.INF: var d := eye.distance_to(root.global_transform * pose.P[GiantBones.B_CHEST]) * tan(deg_to_rad(fov * 0.5)) / 0.364 * TALL_M / tall; show_lod(maxi(least, 0 if d < NEAR_R else 1 if d < MID_R else 2))
+		if eye != Vector3.INF: var d := eye.distance_to(root.global_transform * pose.P[GiantBones.B_CHEST]) * tan(deg_to_rad(fov * 0.5)) / 0.364 * TALL_M / tall; show_lod(maxi(least, 0 if d < NEAR_R else 1 if d < MID_R else 2)); if lod == 0 and WifeArt._fine: var v := root.get_viewport(); thin(not Finest.on and 0.33 / d * v.get_texture().get_height() * v.scaling_3d_scale < SPARE_UNDER)   # (her head with its hair: 24 cm)
 		upload()
 	func upload() -> void:
 		var P := pose.P; var G := pose.G; var f := face(); mix_ = f.slice(0, 8); mix_.append_array(pose.flex()); mix_.append_array(f.slice(8, 16))
