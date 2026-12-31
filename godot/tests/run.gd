@@ -28160,21 +28160,27 @@ func _wife() -> void:
 	check("her ponytail and the locks before her ears swing on their own: a turn of her head by 60 degrees leaves the tail's end 10 to 25 degrees behind, it is at rest again within four seconds, no lock grows longer; at 15, 30, 60 and 144 pictures a second it is the same swing to within a degree; and his storm blows it out behind her",
 		most.all(func(q: float) -> bool: return q > 10.0 and q < 25.0 and absf(q - most[2]) < 1.0) and left.all(func(q: float) -> bool: return q < 0.05) and longer < 0.02 and blown.z < -0.6, [most, left, longer, blown])
 	# ---- the fine hairs at her nape and behind her ears lie on the skin of her neck: wherever she turns her head they stay on it (carried by her head alone they sank into it, and what showed of them stood there in dashes)
-	var lt := (r.locks[0].get_shader_parameter("locks_tex") as Texture2D).get_image(); var skin: Array = (WifeArt.meshes()[1] as ArrayMesh).surface_get_arrays(1); var hr: Vector3 = WifeBones.REST[GiantBones.B_HEAD]; var fine := []; var sunk := []; var stiff := []
+	var lt := (r.locks[0].get_shader_parameter("locks_tex") as Texture2D).get_image(); var near_ := WifeArt.meshes()[1] as ArrayMesh; var hr: Vector3 = WifeBones.REST[GiantBones.B_HEAD]; var fine := []; var roots := []; var sunk := []; var stiff := []; var slid := []; var stuck := []
+	var body := near_.surface_get_arrays(1); var faces := [near_.surface_get_arrays(0), body]
 	for l in lt.get_height():
-		var q := lt.get_pixel(15, l)
-		if q.a > -1.5: continue
-		var at := Vector3(q.r, q.g, q.b); var best := INF; var on := 0; var v: PackedVector3Array = skin[Mesh.ARRAY_VERTEX]
-		for i in v.size(): var d := v[i].distance_squared_to(at + hr); if d < best: best = d; on = i
-		var b: PackedFloat32Array = skin[Mesh.ARRAY_CUSTOM0]; var w: PackedFloat32Array = skin[Mesh.ARRAY_CUSTOM1]; fine.push_back([at, -2.0 - q.a, sqrt(best), [v[on], Vector3.UP, [b[on * 4], b[on * 4 + 1], b[on * 4 + 2], b[on * 4 + 3]], [w[on * 4], w[on * 4 + 1], w[on * 4 + 2], w[on * 4 + 3]]]])
+		var soft := lt.get_pixel(35, l).b; var back := lt.get_pixel(32, l).g < 0.5 and soft > 0.5 and soft < 1.5   # (a fine hair, by its tip; or a lock of her combed-back hair that begins at her hairline, by where it begins)
+		if soft < 1.5 and not back: continue
+		var q := lt.get_pixel(0 if back else 15, l); var at := Vector3(q.r, q.g, q.b); var best := INF; var on := 0; var skin: Array
+		for part: Array in (faces if back else [body]):
+			var v: PackedVector3Array = part[Mesh.ARRAY_VERTEX]
+			for i in v.size(): var d := v[i].distance_squared_to(at + hr); if d < best: best = d; on = i; skin = part
+		var b: PackedFloat32Array = skin[Mesh.ARRAY_CUSTOM0]; var w: PackedFloat32Array = skin[Mesh.ARRAY_CUSTOM1]; (roots if back else fine).push_back([at, -2.0 - q.a if q.a < -1.5 else 0.0, sqrt(best), [skin[Mesh.ARRAY_VERTEX][on], Vector3.UP, [b[on * 4], b[on * 4 + 1], b[on * 4 + 2], b[on * 4 + 3]], [w[on * 4], w[on * 4 + 1], w[on * 4 + 2], w[on * 4 + 3]]]])
 	for turn: Vector3 in [Vector3(0, 0.8, 0), Vector3(0, -0.8, 0), Vector3(0.35, 0.3, 0), Vector3(-0.3, 0, 0.2)]:
-		m.play({"life": [[0, 0.0]], "look": [[0, Vector3(0, 36, 200)]]}); m.pose(0.0); r.pose.nod(turn); r.pose.solve(); r.hang(); r.frame(0.0001); var rows: PackedVector4Array = r.locks[0].get_shader_parameter("neck_"); var off := 0.0; var off0 := 0.0
-		for f: Array in fine:
-			var h4 := Vector4(f[0].x, f[0].y, f[0].z, 1.0); var place: Vector3 = (f[0] as Vector3).lerp(Vector3(rows[0].dot(h4), rows[1].dot(h4), rows[2].dot(h4)), f[1]); var skin_at: Vector3 = _wf_put(f[3], r.pose)[0]; var G: Basis = r.pose.G[GiantBones.B_HEAD]; var P: Vector3 = r.pose.P[GiantBones.B_HEAD]
-			off = maxf(off, (P + G * place).distance_to(skin_at) - f[2]); off0 = maxf(off0, (P + G * (f[0] as Vector3)).distance_to(skin_at) - f[2])
-		sunk.push_back(snappedf(off / K * 1000.0, 0.1)); stiff.push_back(snappedf(off0 / K * 1000.0, 0.1))
+		m.play({"life": [[0, 0.0]], "look": [[0, Vector3(0, 36, 200)]]}); m.pose(0.0); r.pose.nod(turn); r.pose.solve(); r.hang(); r.frame(0.0001); var rows: PackedVector4Array = r.locks[0].get_shader_parameter("neck_")
+		for of: Array in [fine, roots]:
+			var off := 0.0; var off0 := 0.0
+			for f: Array in of:
+				var h4 := Vector4(f[0].x, f[0].y, f[0].z, 1.0); var place: Vector3 = (f[0] as Vector3).lerp(Vector3(rows[0].dot(h4), rows[1].dot(h4), rows[2].dot(h4)), f[1]); var skin_at: Vector3 = _wf_put(f[3], r.pose)[0]; var G: Basis = r.pose.G[GiantBones.B_HEAD]; var P: Vector3 = r.pose.P[GiantBones.B_HEAD]
+				off = maxf(off, (P + G * place).distance_to(skin_at) - f[2]); off0 = maxf(off0, (P + G * (f[0] as Vector3)).distance_to(skin_at) - f[2])
+			(sunk if of == fine else slid).push_back(snappedf(off / K * 1000.0, 0.1)); (stiff if of == fine else stuck).push_back(snappedf(off0 / K * 1000.0, 0.1))
 	r.pose.nod(Vector3.ZERO)
 	check("the fine hairs at her nape and behind her ears stay on the skin of her neck however she turns, nods or tilts her head (their tips to within five millimetres with her head turned by 46 degrees; carried by her head alone they would be off by two centimetres and more)", fine.size() > 40 and sunk.all(func(q: float) -> bool: return q < 5.0) and stiff.max() > 20.0, [fine.size(), sunk, stiff])
+	check("so does her combed-back hair where it begins at her hairline: each lock stays within three millimetres of the skin it grows from however she turns her head (carried by her head alone the skin slid away under it by two centimetres and more, and her nape was bared)", roots.size() > 100 and slid.all(func(q: float) -> bool: return q < 3.0) and stuck.max() > 20.0, [roots.size(), slid, stuck])
 	# ---- flung about as she turns her head, her bangs and the locks before her ears slide over her face and never go into it
 	var over := []
 	for nm: String in ["v1", "v3"]:
