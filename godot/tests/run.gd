@@ -48,7 +48,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "coopgive", "trust", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "gorilla", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "cranes", "lines", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "grades", "coastal", "nightraid", "nfilm", "nscreens", "biho", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks", "palstow"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "coopgive", "trust", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "gorilla", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "cranes", "lines", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "grades", "coastal", "nightraid", "nfilm", "nscreens", "biho", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks", "palstow", "headshot"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -284,6 +284,7 @@ func _only(names: String) -> void:
 			"bossbook": await _bossbook()   # (the page behind 자세히 보기 on a boss's card in the enemy book: the way in and out, and 2-2's giant's)
 			"bosspages": await _bosspages()   # (the other bosses' pages, as they are drawn)
 			"bossfacts": await _bossfacts()   # (what those say, held to each one's fight; --boss=baal,karnok: theirs alone)
+			"headshot": await _headshot()   # (a zombie shot dead in the head stays dead, wherever on its drawn head it was)
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
@@ -5816,6 +5817,7 @@ func _ready() -> void:
 	await _coastal(); await _nightraid(); await _nfilm(); await _nscreens()   # ((다음 버전): 최종장2, the night by the sea: its coast, its five minutes, its film, its screen)
 	await _biho()   # ((다음 버전): the four 비호 that end that night: their body, their way up the hill, whom they fire at, the closing look)
 	_cranes15(); _paint15()   # ((다음 버전): the docks' cranes about to come down, their yellow lines and the 01 on their ground worn)
+	await _headshot()   # ((다음 버전) a zombie shot dead in the head stays dead, wherever on its drawn head it was, in stages of its own)
 	_finish()
 
 # ---------------- whom the game takes for its own servers (1.119.1, C-41: "지금 윈도우버전 다운받았는데 로그인이 안돼") ----------------
@@ -30075,7 +30077,7 @@ func _bosspages() -> void:
 
 ## what those pages say, held to the fights (1.111.0, C-ㅂ-16; tests/bossfights.gd): the whole game started, each boss's stage begun, and he left to it with nobody
 ## fighting him. How many things are held to each: as many as when it was written, so that none is passed over in silence
-const BOSS_FACTS := {"thug": 6, "armed": 4, "helmet": 7, "duelist": 21, "zombie": 9, "gorilla": 17, "queen": 12, "mite": 18, "cooker": 13, "matryoshka": 19, "archmage": 11, "inquisitor": 11, "karnok": 15, "baal": 18, "kim": 20}
+const BOSS_FACTS := {"thug": 6, "armed": 4, "helmet": 7, "duelist": 21, "zombie": 9, "gorilla": 17, "queen": 12, "mite": 18, "cooker": 13, "matryoshka": 24, "archmage": 11, "inquisitor": 11, "karnok": 15, "baal": 18, "kim": 20}
 func _bossfacts() -> void:
 	reset_test_state(); var th := ThemeDB.get_default_theme(); var was := [th.default_font, ThemeDB.fallback_font, Gfx.fplus]; var m := preload("res://main.tscn").instantiate(); add_child(m); m.set_process(false); await get_tree().process_frame
 	var F = preload("res://tests/bossfights.gd").new(); F.main = m; var asked := PackedStringArray(BOSS_FACTS.keys())
@@ -31730,3 +31732,113 @@ func _pal_stow() -> void:
 			if not look.is_empty(): bad.push_back([z[0], z[1], key, look])
 	check(STOW + "the three buttons side by side in the settings, in the pause menu of a fight and in 1-3's, the chosen one lit, at every size the touch rules name and on a phone held upright: nothing off the screen, squeezed, one on another or under 44 px to press", bad.is_empty(), bad)
 	u.free(); await get_tree().process_frame; _beast_free(S)
+
+## a zombie shot dead in the head stays dead (다음 버전), C-ㅂ-17, the owner's: "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해". The rule was 1.102.0's; what got up all the
+## same was shot in the head it was drawn with and not in the one that counted. So: the drawn head, corner by corner of its mesh on its bones, asked of the
+## game's own bullets from eight sides, in all that one of them does; each gun fired at it; a blast of shot half in the head; a burst, by the round that felled it
+func _headshot() -> void:
+	reset_test_state(); seed(217); const DT := 1.0 / 60.0; var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var g: Guns = S.g; var pl: Player = S.pl; var cam: Camera3D = S.cam; gm.flow_budget = -1; cam.make_current()
+	var a: Array = (ZombieArt.meshes()[2] as ArrayMesh).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var b0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var b1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+	var u1: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var u2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var all := [[], []]
+	for i in V.size():
+		var pt := roundi(u2[i].y)
+		if pt < 2 and roundi(u1[i].x) != 8: all[pt].push_back(i)   # (0 the body, 1 the head; 2 the torn neck and 8 the guts: inside)
+	var some: Array = all.map(func(l: Array) -> Array: return range(0, l.size(), maxi(1, l.size() / 60)).map(func(i: int) -> int: return l[i]))
+	var corner := func(e: Enemies.Foe, i: int) -> Array:   # (where it is drawn, and which way it faces there)
+		var R: PackedVector4Array = e.zb.rows; var v := Vector4(V[i].x, V[i].y, V[i].z, 1.0); var m := Vector4(N[i].x, N[i].y, N[i].z, 0.0); var q := Vector3.ZERO; var n := Vector3.ZERO
+		for j in 4:
+			var w := b1[i * 4 + j]; var r := int(b0[i * 4 + j]) * 3
+			if w > 0.0: q += Vector3(R[r].dot(v), R[r + 1].dot(v), R[r + 2].dot(v)) * w; n += Vector3(R[r].dot(m), R[r + 1].dot(m), R[r + 2].dot(m)) * w
+		return [e.g.global_transform * q, (e.g.global_transform.basis * n).normalized()]
+	var T := {}   # (what it is at -> [corners of the head seen, of them counted as the head; of the body, of them taken for the head])
+	var look := func(e: Enemies.Foe, at: String) -> void:
+		if not T.has(at): T[at] = [0, 0, 0, 0]
+		var c: Array = some.map(func(l: Array) -> Array: return l.map(func(i: int) -> Array: return corner.call(e, i)))
+		for side in 8:
+			var o: Vector3 = e.pos + Vector3(sin(side * PI / 4.0), 0, cos(side * PI / 4.0)) * 6.0; o.y = e.pos.y + 1.62
+			for part in 2:
+				for q: Array in c[part]:
+					var d: Vector3 = (q[0] as Vector3) - o
+					if d.normalized().dot(q[1]) > -0.25: continue   # (its far side, or its very edge)
+					var h = en.raycast(o, d.normalized(), d.length() + 0.5); T[at][2 - part * 2] += 1; T[at][3 - part * 2] += int(h != null and h.weak)
+	var alone := func(e: Enemies.Foe) -> void:
+		for o: Enemies.Foe in en.list.duplicate(): if o != e: en.list.erase(o); o.g.queue_free(); o.bar.queue_free()
+		pl.pos = e.pos + Vector3(sin(e.yaw), 0, cos(e.yaw)) * 7.0; pl.pos.y = e.pos.y; en.alarm(e)
+	var step := func(e: Enemies.Foe) -> void:
+		pl.invuln = 1e9; pl.stun_t = 0.0; cam.global_position = pl.pos + Vector3(0, Player.EYE, 0); cam.look_at(e.pos + Vector3(0, 1.0 * e.scale, 0)); en.update(DT, 0.0)
+	# ---- an ordinary one and the boss, walking up to you, biting, dashing, charging; shot down in the body, from in front and from behind, falling, lying there, getting up
+	for who: String in ["", "boss "]:
+		gm.begin(2); var e: Enemies.Foe = gm.boss if who != "" else en.list.filter(func(q: Enemies.Foe) -> bool: return not q.boss)[4]; var born: Array = e.parts.duplicate(true); alone.call(e)
+		if who == "": var fresh := born.map(func(p: Dictionary) -> Array: return [p.o, p.r]); T.born = fresh == [[Vector3(0, 1.72, 0.01), 0.15], [Vector3(0, 1.3, 0), 0.3], [Vector3(0, 0.95, 0), 0.22], [Vector3(0, 0.48, 0), 0.24]]
+		for i in 1500:
+			if i == 420: e.hp = e.max_hp * 0.28
+			if i % 420 == 419: pl.pos = e.pos + Vector3(sin(e.yaw), 0, cos(e.yaw)) * 9.0   # (off again, for it to come after you)
+			step.call(e)
+			if i > 20 and (i % 18 == 0 or (e.state != "move" and i % 6 == 0)): look.call(e, who + e.state)
+		for i in 4:
+			var way: Vector3 = Vector3(sin(e.yaw), 0, cos(e.yaw)) * (1.0 if i % 2 == 0 else -1.0); en.damage(e, 99999.0, e.pos + Vector3(0, 1.2, 0), way, false)
+			for j in 240:
+				step.call(e)
+				if e.downed and (j % 30 == 0 or (e.down_t < 0.45 or e.down_t > Enemies.REVIVE) and j % 5 == 0): look.call(e, who + ("falling" if e.down_t < 0.45 else ("lying" if e.down_t < Enemies.REVIVE else "rising")))
+	# ---- and those of 2-1 once they are over the wall and those of 2-2 that have left the giant: stage 2's from there on
+	gm.begin(Store.ST_WALL); var cl: Enemies.Foe = en.list[3]; en.horde._free(cl.mob); alone.call(cl)
+	for i in 90: step.call(cl); if i > 30 and i % 9 == 0: look.call(cl, "2-1's")
+	var born_ok: bool = T.born; T.erase("born"); var off := T.keys().filter(func(k: String) -> bool: var q: Array = T[k]; return float(q[1]) < float(q[0]) * (0.62 if k.contains("lying") else 0.8) or float(q[3]) > float(q[2]) * 0.06)
+	var say := {}; for k: String in T: say[k] = [roundi(100.0 * T[k][1] / maxf(1, T[k][0])), snappedf(100.0 * T[k][3] / maxf(1, T[k][2]), 0.1), T[k][0]]
+	check("(다음 버전) the owner's \"스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해\": the head a zombie is drawn with is the head that counts, from every side, as it walks at you, bites, dashes, charges, falls, lies there and gets up, stage 2's and its boss's and those over the wall in 2-1: four fifths of it at the least (three fifths of one lying, its body before it), and of the body next to nothing taken for the head",
+		born_ok and off.is_empty() and ["move", "lunge", "dash", "falling", "lying", "rising", "boss move", "boss lunge", "boss windup", "boss charge", "boss falling", "boss lying", "boss rising", "2-1's"].all(func(k: String) -> bool: return T.has(k)), [born_ok, off, say])
+	if OS.get_cmdline_user_args().has("--say"): print("     ", say)
+	# ---- each gun, fired at the middle of that head till it falls: it falls for good
+	gm.begin(2); var pool: Array = en.list.filter(func(q: Enemies.Foe) -> bool: return not q.boss)
+	var next := func(far: float, hp := 0.0) -> Enemies.Foe:   # (the next of them by itself, you so far from it, on whichever side you can see it from)
+		var e: Enemies.Foe = pool.pop_back(); en.list.clear(); en.list.push_back(e); e.hp = hp if hp > 0.0 else e.max_hp; e.dash_used = true
+		for t in 60:
+			var w := randf() * TAU; pl.pos = e.pos + Vector3(sin(w), 0, cos(w)) * far; pl.pos.y = Phys.ground_at(pl.pos.x, e.pos.y + 1.0, pl.pos.z, Player.R)
+			if absf(pl.pos.y - e.pos.y) < 0.5 and Phys.line_of_sight(pl.pos + Vector3(0, Player.EYE, 0), e.pos + Vector3(0, 1.0, 0)): break
+		en.alarm(e)
+		for i in 12: step.call(e)
+		return e
+	var fire := func(gun: String, at: Vector3, exact: bool) -> void:
+		if g.cur != gun or g.none: g.reset([gun, null, null, null, null, null, null])
+		g.busy = 0.0; g.switch_t = 0.0; g.reload_t = 0.0; g.cooldown = 0.0; g.st().mag = 9; g.auto_fire = false; g.bloom = 0.0; cam.look_at(at)
+		if exact: g.fire((at - cam.global_position).normalized())
+		else: g.fire()
+	var skull := func(e: Enemies.Foe, y := 0.175) -> Vector3: return e.g.global_transform * ((e.zb.g[ZombieArt.HEAD] as Transform3D) * Vector3(0, y, 0.008))
+	var bared := []
+	for gun: String in ["pistol", "smg", "rifle", "lmg", "shotgun", "sniper"]:
+		for i in 3:
+			var e: Enemies.Foe = next.call(randf_range(3.0, 8.0)); var n := 0
+			while e.alive and not e.downed and n < 40:
+				fire.call(gun, skull.call(e), true); n += 1
+				for j in 5: if e.alive: step.call(e)
+			bared.push_back([gun, e.alive, e.downed, e.beheaded, n])
+	check("(다음 버전) and shot with any of the guns in the middle of that head till it falls, it falls for good, its head burst: none of them is left lying there to get up", bared.size() == 18 and bared.all(func(q: Array) -> bool: return not q[1] and not q[2] and q[3]), bared)
+	# ---- a blast of shot at the neck, most of it needed to fell it: some of it in the head, some in the body, whichever pellet comes last; and at the chest
+	var both := 0; var up_again := 0; var low := 0; var low_kept := 0
+	for i in 46:
+		var high := i < 32; var e: Enemies.Foe = next.call(randf_range(3.5, 5.0), 95.0 if high else 34.0); var n0: int = e.zb.wn; fire.call("shotgun", skull.call(e, -0.05 if high else -0.42), false)
+		if e.alive and not e.downed: continue
+		var hits: Array = range(n0, e.zb.wn).slice(-8).map(func(j: int) -> bool: return int(e.zb.wp[j % 8].w) == 2)   # (each wound it took: in the head, or not)
+		if hits.has(true) and hits.has(false): both += 1; up_again += int(e.alive)
+		elif not hits.has(true) and not e.vanish: low += 1; low_kept += int(e.alive and e.downed)   # (vanish: a last pellet of the same blast went on into where it comes to lie, and finished it, as ever)
+	check("(다음 버전) of a blast of shot one pellet in the head is enough, whichever pellet felled it: it does not get up; with none in the head it drops and will, as ever", both >= 10 and up_again == 0 and low >= 6 and low_kept == low, [both, up_again, low, low_kept])
+	# ---- a burst: the round that fells it is the one that counts, wherever those before it went (C-ㅂ-18, the owner's: most of its health gone by shots to its head is not enough)
+	var burst := []; var into := Vector3(0, 0, 1)
+	for last: bool in [false, true]:   # (nine tenths of its health at one end, the round that fells it at the other)
+		var e: Enemies.Foe = next.call(6.0); var ends := [e.pos + Vector3(0, 1.3, 0), skull.call(e)]
+		en.damage(e, e.max_hp * 0.9, ends[int(not last)], into, not last); en.damage(e, e.max_hp, ends[int(last)], into, last); burst.push_back([e.alive, e.downed, e.beheaded])
+	check("(다음 버전) of a burst the round that fells it is the one that counts: in its chest, though all the rest went into its head, and it gets up again; in its head, though all the rest went into its chest, and it does not", burst == [[true, true, false], [false, false, true]], burst)
+	# ---- shot down in the body: the rest of it is where it comes to lie, from the first, so that the burst's last rounds do not finish it as it drops; its head where it is
+	var fell := []
+	for sg: float in [1.0, -1.0]:
+		var e: Enemies.Foe = next.call(6.0); en.damage(e, 999.0, e.pos + Vector3(0, 1.3, 0), Vector3(sin(e.yaw), 0, cos(e.yaw)) * sg, false); var hd: Vector3 = en.part_centre(e, e.down_parts[0]); var ok: bool = e.downed and e.fall_dir == sg and hd.distance_to(skull.call(e)) < 0.08
+		for i in 3:
+			var y: float = [1.3, 0.95, 0.48][i]; var p: Dictionary = e.down_parts[i + 1]; ok = ok and (p.o as Vector3).is_equal_approx(Vector3(0, maxf(0.16, y * 0.12 + 0.08), sg * y * 0.99)) and absf(float(p.r) - [0.3, 0.22, 0.24][i] * 1.05) < 1e-5
+		var chest: Vector3 = e.g.global_transform * (e.zb.g[ZombieArt.CHEST] as Transform3D).origin
+		for i in 6: step.call(e)
+		fire.call("smg", chest, true); fell.push_back([ok, e.alive and e.downed])
+	check("(다음 버전) shot down in the body it drops as before: the rounds that come after it into its body as it falls do not finish it", fell == [[true, true], [true, true]], fell)
+	# ---- and it is told
+	var told := [str(Ui.NOTE[2]), str(Game.STAGES[2].intro), str(Codex.foes().filter(func(q: Dictionary) -> bool: return q.get("st", []) == ["2"])[0].trait), str(BossPages.page("zombie").notes)]
+	check("(다음 버전) stage 2's briefing, its opening line, the enemy book and the boss's page all say so", told[0].contains("헤드샷으로 잡으면 부활 없음") and told[1].contains("머리를 맞혀 잡으면 끝") and told[2].contains("머리를 맞혀 잡으면") and told[3].contains("헤드샷으로 쓰러뜨리면"), told)
+	_beast_free(S); await get_tree().process_frame

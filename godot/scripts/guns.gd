@@ -426,6 +426,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		# the rocket takes the enemy nearest the crosshair with it; with nothing marked it flies straight
 		proj.rocket(muz, (f + up * 0.01).normalized() if not lens.on else (lens.at - muz).normalized(), W, rocket_lock(), lens.on)
 	else:
+		var heads := {}   # ((다음 버전) the zombies this one shot has struck in the head: [where, the way it went])
 		for k in int(W.pellets):   # (shot spreads evenly over its circle; the toy flamethrower's fire is thickest in the middle of its cone)
 			var a := randf() * TAU; var rr := (randf() if W.get("flame", false) else sqrt(randf())) * spr
 			var d := (f + right * cos(a) * rr + up * sin(a) * rr).normalized()
@@ -465,6 +466,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 					if enemies.damage(eh.enemy, dmg, at, d, eh.weak): killed = true
 					if W.has("pierce") and _pierce(o, d, eh.t, s_t, W, eh.enemy): killed = true
 					enemies.cause = ""; enemies.yours = false; enemies.sure = false
+					if eh.weak and eh.enemy.zb != null: heads[eh.enemy] = [at, d]
 				if (W.get("flame", false) or amp > 1.0) and eh.enemy.alive: enemies.ignite(eh.enemy)   # and sets it alight: it burns on for a while
 				hit_any = true
 				if eh.weak or int(eh.part.get("skull", -1)) >= 0: head = true   # (2-2: one of the giant's two hundred burst)
@@ -496,6 +498,8 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 					if not W.get("flame", false): hit_snd = _toy_hit(muz, at, k, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
 				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))
+		for z: Enemies.Foe in heads:   # (some of the shot in its head, and the pellet that felled it in its body: that is its head shot off all the same, and it does not get up again)
+			if z.alive and z.downed: enemies.yours = true; killed = enemies.damage(z, 1.0, heads[z][0], heads[z][1], true) or killed; enemies.yours = false
 		if toy and cur == "shotgun": _water_jet(muz, o, f, W)
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
 	_kick(W)

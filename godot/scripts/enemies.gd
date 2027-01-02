@@ -336,6 +336,7 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 		var reach: float = e.k.get("reach", 0.0) if e.toy else 0.0   # (a living-room toy whose parts reach far from it: a marionette's strings, a bubble it blew)
 		var ex: float = e.pos.x - o.x; var ez: float = e.pos.z - o.z
 		if ex * d.x + ez * d.z < -2.0 * e.scale - reach or (e.mob != null and absf(ex * d.z - ez * d.x) > 2.6): continue   # (stage 2-1's two hundred: not those far to the side of it, 1.102.0)
+		var to_head := false; var graze := ZombieArt.GRAZE * e.scale
 		for p in (e.down_parts if e.downed else e.parts):
 			if p.get("off", false): continue
 			var pr: float = p.r * e.scale; var t := 0.0
@@ -348,6 +349,9 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 				if disc < 0.0: continue
 				t = -b - sqrt(disc)
 				if t < 0.0: t = -b + sqrt(disc)
+				if e.zb != null:   # ((다음 버전) a zombie, its head's ball first of all: a shot into the head is not stopped by the outside of the chest's ball before it, where nothing of it is drawn)
+					if p.weak: to_head = t > 0.0
+					elif to_head and pr * pr - disc > graze * graze: continue
 			if t > 0.0 and (t < best - 0.02 or (t < best + 0.02 and p.weak and hit == e and not r_weak)): best = t; hit = e; r_mult = p.mult; r_weak = p.weak; r_bomb = p.get("bomb", false); r_part = p
 	if hit == null: return null
 	hit.hit_part = r_part; hit.hit_at = Engine.get_process_frames()
@@ -526,7 +530,10 @@ func _damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet: 
 ## (1.102.0, the owner's: "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해") a shot to the head that takes the last of a zombie's
 ## health: its head bursts (ZombieArt.Rig.pop, HeadPop) and it is dead at once, for good: with no head it does not get up
 ## again after 3 seconds, as one shot in the body does (_down). The body stands a moment, blood pumping out of its neck, and
-## drops; one already lying on the ground stays as it lies
+## drops; one already lying on the ground stays as it lies.
+## (다음 버전) C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": the head that counts is the one you see (ZombieArt.Rig.balls), and
+## of a blast of shot one pellet in it is enough, whichever of them felled it (Guns.fire). Of a burst it is the round that fells it that counts,
+## however many went into its head before (C-ㅂ-18: the owner had a rule taken out that counted those)
 func _behead(e: Foe, dir: Vector3) -> void:
 	var lies := -1.0; var way := e.fall_dir
 	if e.downed:   # (how far down it is, as the dead fall: update_dying)
@@ -551,8 +558,14 @@ func _down(e: Foe, dir) -> void:
 	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 뒤 다시 일어납니다 · 그 안에 한 번 더 쏘거나, 머리를 맞혀 잡으면 끝")
 
 ## where the body is once it lies flat, for bullets: along the fall direction, just off the ground
+## ((다음 버전) a zombie's head is not there yet: it is where it is drawn, all the way down and up again, ZombieArt.Rig.balls)
 func lying(e: Foe) -> Array:
-	return e.parts.map(func(p): return {"o": Vector3(p.o.x, maxf(0.16, p.o.y * 0.12 + 0.08), e.fall_dir * p.o.y * 0.99), "r": p.r * 1.05, "mult": 1.0, "weak": p.weak, "bomb": false})
+	var l := []
+	for i in e.parts.size():
+		var p: Dictionary = e.parts[i]; var o: Vector3 = p.o if e.zb == null else ZombieArt.STAND[i]
+		l.push_back({"o": Vector3(o.x, maxf(0.16, o.y * 0.12 + 0.08), e.fall_dir * o.y * 0.99), "r": p.r * 1.05, "mult": 1.0, "weak": p.weak, "bomb": false})
+	if e.zb != null: l[0].o = e.parts[0].o; l[0].r = e.parts[0].r
+	return l
 
 func _update_downed(e: Foe, dt: float) -> void:
 	e.down_t += dt; var t := e.down_t

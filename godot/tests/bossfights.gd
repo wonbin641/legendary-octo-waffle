@@ -479,12 +479,26 @@ func _shocks(k: Dictionary) -> void:
 		b.hp = b.max_hp
 		if str(k.mv) == "": b.pos = room
 		if str(k.mv) in ["lean", "roll"]: k.mv = "", func(p: Vector3) -> bool: return KsMatryoshka._shocks.any(func(s: Dictionary) -> bool: var o := flat(p, s.at) - float(s.r); return o > 1.6 and o < 3.4)))); b.pos = room; k.mv = ""; k.rest = 0.0
-## her roll: as far as the page says it comes, and gone by beside you. (What it costs is held by the final check of it, which steps her alone: in
-## the game it stops at you and pushes, BUGS.md)
+## her roll: as far as the page says it comes, and gone by beside you; and what it costs one who stands in its way, left to be pushed before her as the game does
+## it (`run` would put you back where you stood each step): the page's 40, once, and shoved well back, at 60 frames a second and at 144 (다음 버전):
+## until then she stopped a hand's breadth short of striking and only pushed (C-ㅂ-17). Walking aside from when she leans, as the page says: nothing
 func _rolls(k: Dictionary) -> void:
-	var room: Vector3 = b.pos; b.pos = Vector3(0, 0.25, 0); var you := Vector3(0, 0.25, 14.0); k.mv = ""; k.rest = 0.0; b.yaw = 0.0; KsMatryoshka._begin_roll(b, you); you.x = 9.0; var from: Vector3 = b.pos
+	var room: Vector3 = b.pos; var r := row("구르기"); var you := Vector3(0, 0.25, 14.0); var begin := func(at: Vector3) -> void: b.pos = Vector3(0, 0.25, 0); k.mv = ""; k.rest = 0.0; b.yaw = 0.0; KsMatryoshka._begin_roll(b, at)
+	begin.call(you); you.x = 9.0; var from: Vector3 = b.pos
 	run(5.0, func() -> Vector3: b.hp = b.max_hp; return you, func() -> String: return str(k.mv))
-	same("so far she rolls", nums(row("구르기")[6])[0], flat(from, b.pos), 1.0); yes("and past you, nine metres aside", blows.is_empty(), blows); b.pos = room; k.mv = ""; k.rest = 0.0
+	same("so far she rolls", nums(r[6])[0], flat(from, b.pos), 1.0); yes("and past you, nine metres aside", blows.is_empty(), blows)
+	for q: Array in [[60.0, 0.0], [144.0, 0.0], [60.0, WALK]]:
+		pl.pos = Vector3(0, 0.25, 12.0); pl.vel = Vector3.ZERO; begin.call(pl.pos); var lost := []; var back := 0.0; var rolled := false
+		for i in int(4.6 * float(q[0])):
+			pl.max_hp = 1e6; pl.hp = 1e6; pl.invuln = 0.0; pl.stun_t = 0.0; b.hp = b.max_hp; rolled = rolled or str(k.mv) == "roll"
+			if float(q[1]) > 0.0 and pl.pos.x < 7.0: pl.pos.x += float(q[1]) / float(q[0])
+			main.tick(1.0 / float(q[0]))
+			if pl.hp < 1e6: lost.push_back(1e6 - pl.hp)
+			if str(k.mv) == "roll": back = maxf(back, pl.pos.z - 12.0)
+		if float(q[1]) > 0.0: yes("her roll, and you walk aside", rolled and lost.is_empty(), lost); continue
+		n += 1; if lost.size() != 1 or absf(float(lost[0]) - float(nums(r[4])[0])) > 0.06: bad.push_back(["her roll over you, %d frames a second" % int(q[0]), nums(r[4]), lost])
+		yes("and shoved well back", back > 4.0, back)
+	b.pos = room; k.mv = ""; k.rest = 0.0
 
 # ---------------- stage 6: on your own ----------------
 ## a run, and what each of his ways has cost you in it (Folk.dealt): {its name: [[when, how much], ...]}

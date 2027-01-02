@@ -939,9 +939,9 @@ static func _roll(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	np.x = clampf(np.x, -Phys.HALF + r, Phys.HALF - r); np.z = clampf(np.z, -Phys.HALF + r, Phys.HALF - r)
 	e.pos = np
 	var moved := _flat(p0, np); k.psi = float(k.psi) + moved / (0.345 * e.H)
-	if not bool(k.rhit):   # (rolled over: thrown)
+	if not bool(k.rhit):   # (rolled over: thrown. (다음 버전) In front of her that is as near as bodies are kept apart, Enemies._keep_out; before, it was KEEP_PAD nearer, which she never came, so she only pushed you before her: C-ㅂ-17, the owner's "어 그렇게 고치고". Brushing her side as she goes by costs nothing)
 		var me := t.en.body().pos; var lo := LivingFoes.local_of(e, me)
-		if absf(lo.x) <= 0.5 * e.H + Player.R and absf(lo.z) <= 0.345 * e.H + Player.R and me.y < e.pos.y + 0.69 * e.H:
+		if absf(lo.x) <= 0.5 * e.H + Player.R and absf(lo.z) <= 0.345 * e.H + Player.R + Enemies.KEEP_PAD and me.y < e.pos.y + 0.69 * e.H:
 			k.rhit = true; t.en.here(); LivingFoes.hit_you(e, float(ROLL.dmg), e.pos - dir, float(ROLL.kb))
 	var blocked := bool(res[1]) or moved < sp * dt * 0.25
 	if blocked:
