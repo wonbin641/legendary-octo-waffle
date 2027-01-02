@@ -27,6 +27,7 @@
 # (next version) and those of the 30 mm self-propelled anti-air gun of the final chapter
 !art/biho/*.import
 !art/k511/*.import
+!art/march/*.import
 # 1.102.0 and the two drones' likewise
 !art/saetbyol/*.import
 # (1.102.0) and stage 1-2's light-saber men's two
