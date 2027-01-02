@@ -2026,6 +2026,18 @@ func _worn_check() -> void:
 	var look := func(from: Vector3, to: Vector3) -> void:
 		var cam: Camera3D = main.cam; cam.fov = 75.0; cam.position = from; cam.look_at(to); main.player.pos = Vector3(from.x, 0.0, from.z)
 		for i in 5: w.update_world(0.2, 1.0, 0, 9.0)
+	# ((다음 버전)) the number on the ground from where one stands, 7 m before it: how much darker (on snow; on the wet asphalt lighter) each part of its
+	# two figures is than the ground beside it, ten parts round the 0 and five down the 1, as a share of the lighter one: [the least, the mean, all of them]
+	var mask := (load("res://art/stage1/stencil_01.webp") as Texture2D).get_image(); var read := {}
+	var figures := func(dark: bool) -> Array:
+		look.call(Vector3(0, 1.7, 8.0), Vector3(0, 0, 0.6)); var p: Image = await shot.call(); var px := float(p.get_width()) / get_viewport().get_visible_rect().size.x; var into := {}; var by := {}; var out := {}
+		for i in 101 * 63:
+			var at := Vector2(-2.5 + 0.05 * (i % 101), -1.55 + 0.05 * (i / 101)); var v := mask.get_pixel(int((at.x + 5.0) / 10.0 * mask.get_width()), int((at.y + 2.5) / 5.0 * mask.get_height())).r
+			if v > 0.05 and v < 0.6: continue
+			var k := "0 %d" % posmod(int(floor((at - Vector2(-1.165, 0)).angle() / TAU * 10.0)), 10) if at.x < 0.06 else "1 %d" % int((at.y + 1.56) / 0.63); var c := p.get_pixelv(Vector2i((main.cam as Camera3D).unproject_position(Vector3(at.x, 0, at.y + 1.0)) * px)); var d: Dictionary = into if v >= 0.6 else by
+			d[k] = (d.get(k, Vector2.ZERO) as Vector2) + Vector2(c.get_luminance(), 1.0)
+		for k: String in into: var a: float = into[k].x / into[k].y; var b: float = by[k].x / by[k].y; out[k] = snappedf((b - a if dark else a - b) / maxf(maxf(a, b), 0.001), 0.01)
+		var l := out.values(); return [l.min(), snappedf(l.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / l.size(), 0.01), out]
 	for st: int in WORN_VIEWS:
 		seed(7100 + st); main.set_process(true); main.command("start %d" % st); await _frames(3); main.set_process(false); main.view.visible = false; main.ui.visible = false; main.hud.visible = false
 		for e in main.enemies.list: e.g.visible = false; e.bar.visible = false
@@ -2043,12 +2055,14 @@ func _worn_check() -> void:
 		var q: Array = await measure.call(them, a, b)
 		seen[Store.STAGE_TAG[st]] = q.slice(0, 4); ok = ok and q[0] > 0.15 and q[5] and q[1] < 0.33 and q[2] < 0.06 and q[3] < 0.02
 		if b != null: wear = q[4]
-		for what: String in WORN_YARD_VIEWS.get(st, {}):   # (the cranes are found by how big they are, so that any look of theirs can be put to this)
-			var those := [w.crate_mmi] if what == "crate" else w.group.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).mesh.get_aabb().size.is_equal_approx(Vector3(19.0, 23.6, 14.5)))
+		for what: String in WORN_YARD_VIEWS.get(st, {}):   # (the cranes by their names, so that any look of theirs can be put to this: till (다음 버전) by how big they were, and each is bent now)
+			var those := [w.crate_mmi] if what == "crate" else w.group.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.name.begins_with("Crane_"))
 			look.call(WORN_YARD_VIEWS[st][what][0], WORN_YARD_VIEWS[st][what][1]); var y: Array = await measure.call(those, await shot.call(), null)
 			yard["%s, %s" % [Store.STAGE_TAG[st], what]] = y.slice(0, 4); yard_ok = yard_ok and y[0] > 0.10 and y[5] and y[1] < 0.42 and y[2] < 0.06 and y[3] < 0.08
+		if st == 1 or st == 5: read[Store.STAGE_TAG[st]] = await figures.call(st == 1)
 	get_window().size = size; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.hud.visible = true
 	check("1.107.0: the docks' containers (%s) are faded and dull in the finished picture of 1, 1-1, 1-2 and 1-3 (the owner's: \"너무 새것같고 반짝거리고 채도가 너무 높아\"): their colour a third of the strongest at most, hardly any of it strong (0.6), hardly any of them glaring white (the share of the picture, the mean strength, the share that is strong, the share that glares)" % how, ok and seen.size() == 4, seen)
 	check("1.107.0: and old (%s): rust, dirt, scrapes and patches change what is seen on a fifth of them and more in stage 1's view" % how, wear > 0.2, wear)
 	check("1.107.0: the yellow cranes and the wooden crates beside them (%s) are as faded and dull (the owner's \"어\" to \"이것도 같은 느낌으로 낡게 만들까요?\"): their colour's strength 0.42 at most, hardly any of it strong, next to none glaring (measured as the containers are, in 1 and 1-2)" % how, yard_ok and yard.size() == 4, yard)
+	check("(다음 버전): the number painted on the ground (%s) is worn and still reads 01 in the finished picture, from where one stands before it: every part of both figures stands out from the ground beside it, on the snow of 1 and on the wet asphalt of 1-2 (the owner's \"낡게 해 … 바닥 숫자는01로\")" % how, read.size() == 2 and read.values().all(func(q: Array) -> bool: return (q[2] as Dictionary).size() == 15 and q[0] > 0.03 and q[1] > 0.10), read)
 	main.to_menu(); await _frames(2)

@@ -108,55 +108,55 @@ static func jersey(snow: bool) -> ShaderMaterial:
 	m.set_shader_parameter("albedo", World.lin(Color("eef3fa" if snow else "dedad2"))); m.set_shader_parameter("tex", tex("concrete_color.webp"))
 	m.set_shader_parameter("bump", normal("concrete_bump.png", 0.04 * 512.0))
 	return m
-static func paint() -> StandardMaterial3D: return Gfx.std(World.lin("d4a02e"), 0.72, 0.05)
-## the 07 on the ground: the file's stencil, worn. three.js lights the paint and mixes it over the ground as the screen
-## shows both; Godot mixes light, and over snow lit past white that left the paint about half as strong (the 07 faded).
-## On Forward+ Godot still lights the paint (its shine as well), but how much of it goes on is chosen so that the mix
-## shows what three.js's does: the paint as it will be lit, near enough (the light the ground under it has over the
-## ground's own colour, times the paint's: the light falls on both alike), mixed with the ground as the screen shows both
-## (Gfx SHOWN_GLSL); then the alpha whose mix of light shows nearest that (searched: the ground's light can be far past
-## what the screen shows, so it is not worked back from the screen). The ground's picture is the snow's or, in the moods
-## without snow (1.83.0), the wet asphalt's. The compatibility renderer has the plain material
-const STENCIL_SHADER := """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_back, diffuse_lambert, specular_schlick_ggx;
-uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
-uniform sampler2D ground : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform float ground_size = 240.0; uniform float ground_rep = 16.0;
-%s
-varying float dist; varying float depth; varying vec3 wpos;
+## The yellow lines and the number on the ground, worn as the owner asked, and the number a 01 ((다음 버전), C-ㅁ-15, "하지만 스테이지1이니까
+## 바닥 숫자는01로 바꾸고"). The file's lines were freshly painted and its number, a 07, had a few specks gone. Where they lie and how big they are
+## is the file's still; the paint has years of wheels and weather on it now: faded, cracked, gone in flakes and along the wheels' tracks, dirty,
+## and under the snow in places (line_worn.webp, stencil_01.webp: tools/stage1_ultra/worn_lines.py). It is solid, not mixed over the picture as the
+## file's stencil was: what is bare shows the ground's own picture, bumps and shine (ground()'s: they are handed over), so nothing tells where
+## a line's rectangle ends, and the same shader does for both renderers. A line's wear is where it lies, so no two are alike
+const LINE := ["776849", "574c31", "6a5e41"]   # (faded; on the snow, where what lies under the lamps is lit past white, darker ones: a line's, the number's)
+const LINE_SHADER := """
+uniform sampler2D ground : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D dull : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float times = 22.0; uniform float rough = 0.93; uniform float metal = 0.08; uniform float spec = 0.5;   // (how many times the ground's pictures go into its 240 m, and how it shines)
+uniform sampler2D worn : filter_linear_mipmap_anisotropic, repeat_enable;   // (no colours: how long the paint holds, how light its face is, how dirty)
+uniform sampler2D stencil : filter_linear_mipmap_anisotropic, repeat_disable;   // (how far inside the number's outline: a half on it, 0 and 1 at 0.1 m)
+uniform float number = 0.0; uniform float snow = 0.0; uniform vec3 paint = vec3(0.49, 0.42, 0.25);
+varying vec3 at; varying vec2 on; varying flat float own;
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; dist = length(vp); depth = -vp.z;
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; on = VERTEX.xz; own = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9898, 78.233))) * 4375.8545);
+	// it lies in the ground's own plane and is only a hair nearer to the eye: a step of a few millimetres and the layers that work from the depth
+	// (the moon's shadow, the occlusion) drew a line round every dash
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); float s = 1.0 - 1e-4 - 1.5e-5 * length(v.xyz); POSITION = PROJECTION_MATRIX * v; POSITION.z = (PROJECTION_MATRIX * vec4(v.xyz * s, 1.0)).z / s;
 }
+// two wheels' tracks across the number, 1.9 m apart
+float wheels(vec2 p, vec2 dir, float off) { float d = abs(abs(dot(p, vec2(-dir.y, dir.x)) - off) - 0.95); return smoothstep(0.21, 0.08, d); }
 void fragment() {
-	vec4 st = texture(paint, UV);
-	if (st.a <= 0.002) discard;
-	vec3 lit_ground = texture(sh_screen, SCREEN_UV).rgb;   // (the ground as lit, before the layers: the shadow, the fog)
-	vec3 ground_col = texture(ground, (wpos.xz + ground_size * 0.5) / ground_size * ground_rep).rgb;   // (the ground plane's own picture there)
-	vec3 p = sh_fog(st.rgb * lit_ground / max(ground_col, vec3(0.02)), dist);   // (the paint as Godot will light and fog it)
-	vec3 B = sh_under(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
-	vec3 F = lit_ground + sh_unshow(B) - sh_unshow(sh_show(lit_ground));   // (the light under it: the ground's, the fog layer's part added)
-	vec3 T = mix(B, sh_show_fog(st.rgb * lit_ground / max(ground_col, vec3(0.02)), dist, depth), st.a);
-	float lo = 0.0, hi = 1.0;
-	for (int i = 0; i < 12; i++) {
-		float m1 = mix(lo, hi, 0.381966), m2 = mix(lo, hi, 0.618034);
-		vec3 d1 = sh_show(mix(F, p, m1)) - T, d2 = sh_show(mix(F, p, m2)) - T;
-		if (dot(d1, d1) < dot(d2, d2)) hi = m2; else lo = m1;
-	}
-	ALBEDO = st.rgb; ROUGHNESS = 0.78; METALLIC = 0.0; ALPHA = 0.5 * (lo + hi);
+	vec2 ax = dFdx(at.xz), ay = dFdy(at.xz); float la = length(ax), lb = length(ay), px = max(min(la, lb), 0.25 * max(la, lb));   // (how much ground a dot of the screen covers, m)
+	vec2 uv = at.xz / 2.7 + number * vec2(0.467, 0.0), gv = (at.xz + 120.0) / 240.0 * times; vec3 w = texture(worn, uv).rgb; float big = texture(worn, uv.yx * 0.29 + 0.37).r;   // (the number from where on the picture it can still be read from afar: no stroke of it all gone anywhere)
+	float in_ = number > 0.5 ? (texture(stencil, UV).r - 0.5) * 0.2 : min(1.1 - abs(on.x), 0.085 - abs(on.y));   // (how far in from the paint's edge, m)
+	float inside = number > 0.5 ? smoothstep(-0.5, 0.5, in_ / max(px, 0.004)) : 1.0; if (inside < 0.01) discard;
+	// how much is gone: a line its own share, the number more where the wheels went, both from their edges in
+	float gone = number > 0.5 ? 0.34 + 0.22 * max(wheels(at.xz, vec2(0.94, 0.342), 0.55), 0.8 * wheels(at.xz, vec2(0.259, 0.966), -0.75)) : mix(0.30, 0.66, own) - 0.12 * snow;
+	gone += 0.30 * exp(-max(in_, 0.0) / (number > 0.5 ? 0.030 : 0.012));
+	float soft = mix(0.035, 0.5, smoothstep(0.012, 0.16, px)), hold = 0.74 * w.r + 0.26 * big, k = smoothstep(gone - soft, gone + soft, hold);
+	// the flakes' edges stand 2 mm up from the ground (seen from near only)
+	float e = max(0.003, px), kx = smoothstep(gone - soft, gone + soft, 0.74 * texture(worn, uv + vec2(e / 2.7, 0.0)).r + 0.26 * big), kz = smoothstep(gone - soft, gone + soft, 0.74 * texture(worn, uv + vec2(0.0, e / 2.7)).r + 0.26 * big);
+	vec2 lip = clamp(vec2(kx - k, kz - k) * 0.002 / e, -0.7, 0.7) * (1.0 - smoothstep(0.004, 0.02, px));
+	vec3 g = texture(ground, gv).rgb; float lies = snow * smoothstep(0.68, 0.84, dot(g, vec3(0.30, 0.59, 0.11)) + 0.20 * (w.g - 0.5));   // (the snow over it)
+	vec3 p = paint * mix(0.66, 1.30, w.g); p = mix(p, vec3(dot(p, vec3(0.30, 0.59, 0.11))) * 1.06, 0.12 + 0.30 * big); p *= 1.0 - 0.46 * w.b * w.b; p *= 1.0 - 1.1 * k * (1.0 - k);   // (its face, faded here more than there, the dirt on it, the dirt along its edges)
+	k = max(k * mix(0.70, 1.0, smoothstep(gone, gone + 0.26, hold)), 0.13) * inside * (1.0 - (number > 0.5 ? 0.75 : 0.45) * lies);   // (thin before it goes; a trace of it stays in the ground)
+	vec3 b = texture(bumps, gv).xyz * 2.0 - 1.0; vec2 slope = b.xy * (1.0 - 0.55 * k);   // (the ground's own tilt, half filled by the paint)
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(slope.x - lip.x, sqrt(max(1.0 - dot(b.xy, b.xy), 0.05)), -slope.y - lip.y)), 0.0)).xyz);
+	ALBEDO = LIT(mix(g, p, k)); ROUGHNESS = mix(rough * texture(dull, gv).r, mix(0.30, 0.92, rough), k); METALLIC = mix(metal, 0.0, k); SPECULAR = mix(spec, 0.30, k);
 }
 """
-static var _stencil_sh: Shader = null
-static func stencil(snow: bool) -> Material:
-	var m := Gfx.std(Color.WHITE, 0.78, 0.0, tex("stencil_07.webp") as Texture2D)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	if not Gfx.fplus: return m
-	if _stencil_sh == null: _stencil_sh = Shader.new(); _stencil_sh.code = STENCIL_SHADER % Gfx.SHOWN_GLSL
-	var sm := ShaderMaterial.new(); sm.shader = _stencil_sh
-	sm.set_shader_parameter("paint", m.albedo_texture)
-	sm.set_shader_parameter("ground", tex("snow_color.webp" if snow else "asphalt_color.webp")); sm.set_shader_parameter("ground_rep", 16.0 if snow else 22.0)   # (as ground())
-	return sm
+## the lines' material (or the number's), on the ground it is given
+static func line(g: StandardMaterial3D, snow: bool, number := false) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = Gfx.shader(OLD_GLSL.replace("specular_disabled, ", "") + LINE_SHADER)   # (it shines as the ground does)
+	for q: Array in [["ground", g.albedo_texture], ["bumps", g.normal_texture], ["dull", g.roughness_texture], ["times", g.uv1_scale.x], ["rough", g.roughness], ["metal", g.metallic], ["spec", g.metallic_specular],
+			["worn", tex("line_worn.webp")], ["paint", _written(LINE[(2 if number else 1) if snow else 0])], ["snow", 1.0 if snow else 0.0], ["number", 1.0 if number else 0.0]]: m.set_shader_parameter(q[0], q[1])
+	if number: m.set_shader_parameter("stencil", tex("stencil_01.webp"))
+	return m
 
 # ---------------- the containers, grown old ----------------
 ## (1.107.0, C-ㅁ-11, the owner's "스테이지 1,1-1,1-2 모두 컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무 높아. 고쳐")
@@ -298,24 +298,54 @@ render_mode diffuse_lambert, fog_disabled;
 #endif
 const vec3 MUD = vec3(0.220, 0.192, 0.161);
 """
-## What the cranes' yellow has faded to. Their steel is a beam at a time (crane_mesh tells each face where its edges are): plates
-## bolted over the joints, rust from the edges, the plates, the bolts and the foot, and in patches where crane_worn.webp has it
-## (tools/stage1_ultra/worn_yard.py), what ran down from all of it, soot from under the top, mud on the foot
+## What the cranes' yellow has faded to. Their steel is a beam at a time (each point says which sheet it is of, where on it, how big it is:
+## tools/stage1_ultra/crane_wreck.py): plates bolted over the joints, rust from the edges, the plates, the bolts and the foot, and in patches
+## where crane_worn.webp has it (tools/stage1_ultra/worn_yard.py), what ran down from all of it, soot from under the top, mud on the foot.
+## ((다음 버전), C-ㅁ-15, the owner's "크레인은 곳곳이 심각하게 찌그러지고 휘어서 곧 쓰러질것처럼 보이게해") And the sheets are bent now (CraneWreck):
+## each point says too how shut in it is, how badly the steel was wrenched there, whether it stands out or was driven in, and how freely it
+## hangs. Where it was wrenched the paint is off in flakes and it rusts, its ridges are scraped bare, dirt lies in its hollows; what hangs
+## swings, and the whole of it stirs a little, more the higher (by the game's clock, as the sea and the snow)
 const CRANE := "7a715d"
 const CRANE_SHADER := OLD_GLSL + """
+stencil_mode write, compare_always, 5;   // (MoonShadow.FUR: it takes the moon's shadow, not the screen's occlusion, which made black holes of its dents; how shut in each of its points is, it knows itself)
 uniform sampler2D steel : filter_linear_mipmap_anisotropic, repeat_enable;   // (three measures, no colours: where rust begins first, its torn edge, what ran down)
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 paint = vec3(0.5, 0.45, 0.3);
+uniform float time = 0.0;
 const vec3 DEEP = vec3(0.200, 0.157, 0.122); const vec3 RUST = vec3(0.290, 0.227, 0.180); const vec3 THIN = vec3(0.357, 0.290, 0.235);   // (the containers')
-const vec3 RUN = vec3(0.333, 0.255, 0.184); const vec3 SOOT = vec3(0.125, 0.122, 0.114);
-varying flat vec4 own;    // this beam's: where on the picture each of its faces lies (two), how rusty, how pale
-varying flat vec3 face;   // this face's: how far across and how far up, in metres, and 1 if it stands upright
+const vec3 RUN = vec3(0.333, 0.255, 0.184); const vec3 SOOT = vec3(0.125, 0.122, 0.114); const vec3 SCRAPED = vec3(0.470, 0.440, 0.405);
+varying flat vec4 own;    // this beam's: where on the picture each of its sheets lies (two), how rusty, how pale
+varying flat vec4 face;   // this sheet's: how far across and how far up, in metres, 1 if it stands upright, and what it is of (0 painted, 1 rope, 2 glass, 3 bare)
+varying vec4 gone;        // how open to the air, how torn, whether in (0) or out (1), how freely it hangs
 varying float high;       // over the ground, m
-void vertex() { own = COLOR; own.xy += vec2(dot(NORMAL, vec3(0.31, 0.17, 0.43)), dot(NORMAL, vec3(0.23, 0.57, 0.11))); face = vec3(UV2, abs(NORMAL.y) < 0.5 ? 1.0 : 0.0); high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
+void vertex() {
+	float id = floor(UV2.x * 0.125); float two = abs(UV2.y); float kind = floor(two / 64.0);
+	face = vec4(UV2.x - id * 8.0, two - kind * 64.0, UV2.y > 0.0 ? 1.0 : 0.0, kind); gone = COLOR;
+	ivec2 at = ivec2(round(MODEL_MATRIX[3].xz)) + 4096; uint h = (uint(id) / 8u) * 73856093u ^ uint(at.x) * 19349663u ^ uint(at.y) * 83492791u;
+	h = (h ^ (h >> 13u)) * 1274126177u; h ^= h >> 16u;
+	own = vec4(float(h & 255u), float((h >> 8u) & 255u), float((h >> 16u) & 255u), float(h >> 24u)) / 255.0;
+	float up = max(0.0, VERTEX.y - 2.3) / 18.7; float w = float(at.x + at.y);
+	VERTEX.xz += vec2(sin(time * 0.67 + w), sin(time * 0.49 + w * 1.7)) * 0.020 * up * up + vec2(sin(time * 1.31 + own.x * 6.3), sin(time * 1.07 + own.y * 6.3)) * 0.28 * COLOR.a;
+	own.xy += vec2(0.31, 0.57) * mod(id, 8.0); high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
 void fragment() {
-	vec2 p = UV; float len = max(face.x, face.y); float wide = min(face.x, face.y); bool tall = face.y >= face.x; float off = length(VERTEX);
+	vec2 p = UV; float len = max(face.x, face.y); float wide = min(face.x, face.y); bool tall = face.y >= face.x; float off = length(VERTEX); float near = 1.0 - smoothstep(5.0, 13.0, off);
+	float torn = gone.y; float out_ = gone.z * 2.0 - 1.0; vec3 g = vec3(0.5); vec3 c; vec2 w = vec2(0.0); float on = 1.0; float rough = 0.96;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	g = mix(g, texture(grain, p * 2.4 + own.xy * 7.0).rgb, near);
+#endif
+	if (face.w > 0.5 && face.w < 1.5) {   // a rope of steel wire: its strands run round it
+		float k = p.y * 16.0 + p.x / face.x * 2.0; float s = mix(0.5, abs(fract(k) * 2.0 - 1.0), clamp(1.5 - fwidth(k) * 2.0, 0.0, 1.0)); float r = texture(steel, vec2(own.x, p.y * 0.21 + own.y)).r;
+		c = mix(vec3(0.155, 0.145, 0.137), RUST, 0.75 * smoothstep(0.45, 0.8, r)) * (0.55 + 0.75 * s);
+	} else if (face.w > 1.5 && face.w < 2.5) {   // a pane of the cab: dusty, cracked from where it was hit, some of it out
+		vec2 v = p - face.xy * (0.3 + 0.4 * own.zw); float a = atan(v.y, v.x) / 6.2832 * (7.0 + floor(own.z * 5.0)); float r = length(v); vec2 rim = min(p, face.xy - p);
+		float ray = fract(a + 0.35 * sin(r * 9.0 + own.w * 6.0)); float line = min(ray, 1.0 - ray) * r; float ring = abs(fract(r * 3.3 + 0.25 * sin(floor(a) * 2.4)) - 0.5) / 3.3; float px = fwidth(p.x) + fwidth(p.y);
+		float hole = step(0.42 + 0.5 * fract(sin(floor(a) * 12.99 + floor(r * 3.3) * 78.2) * 437.5), torn * (1.25 - r)); float dust = texture(steel, p * 0.5 + own.xy).g;
+		c = mix(vec3(0.085, 0.090, 0.092), vec3(0.265, 0.258, 0.240), 0.25 + 0.5 * dust); c = mix(c, vec3(0.42), 0.6 * (1.0 - smoothstep(0.004, 0.006 + px, min(line, ring + 0.02 * step(r, 0.12))))); c = mix(c, vec3(0.030), hole);
+		c = mix(c, vec3(0.10, 0.095, 0.09), 1.0 - smoothstep(0.035, 0.04 + px, min(rim.x, rim.y))); rough = mix(0.38, 0.9, max(hole, dust)); on = 0.0;
+	} else {
 	float q = tall ? p.y : p.x; float u = (tall ? p.x : p.y) - wide * 0.5; float px = fwidth(q) + fwidth(u);
-	vec2 rim = min(p, face.xy - p); float e = min(rim.x, rim.y);   // (to its nearest edge)
+	vec2 rim = min(p, face.xy - p); float e = max(0.0, min(rim.x, rim.y));   // (to its nearest edge)
 	// the lengths it is made of, a plate over each joint between two of them, bolts through the plate in four rows
 	float n = max(1.0, round(len / 4.4)); float k = q / len * n; float j = (k - round(k)) * len / n;
 	float at = round(k) > 0.5 && round(k) < n - 0.5 ? 1.0 : 0.0;
@@ -326,14 +356,12 @@ void fragment() {
 	// how old it is here
 	vec2 t = p * 0.36 + own.xy; vec3 f = texture(steel, t).rgb; float slow = texture(steel, t * 0.23 + own.yx).r;
 	float foot = 1.0 - smoothstep(0.0, 1.9, high);
-	float rust = f.r + 0.24 * (f.g - 0.5) - 0.965 + 0.34 * exp(-e * 22.0) + 0.24 * at * close * exp(-abs(past) * 55.0) + 0.20 * plate * close * exp(-bd * bd * 900.0)
-		+ 0.27 * foot * foot + 0.22 * (slow - 0.5) + 0.12 * (own.z - 0.5);
-	vec3 g = vec3(0.5);
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	g = mix(g, texture(grain, p * 2.4 + own.xy * 7.0).rgb, 1.0 - smoothstep(5.0, 13.0, off)); rust += 0.16 * (g.r - 0.5);
-#endif
+	float rust = f.r + 0.24 * (f.g - 0.5) - (tall ? 0.975 : 1.05) + 0.34 * exp(-e * 22.0) + (tall ? 0.04 : 0.17) * exp(-e * 5.0)   // (a girder's more from its edges in than in patches of its own)
+		+ 0.24 * at * close * exp(-abs(past) * 55.0) + 0.20 * plate * close * exp(-bd * bd * 900.0)
+		+ 0.27 * foot * foot + 0.22 * (slow - 0.5) + 0.12 * (own.z - 0.5) + 0.16 * (g.r - 0.5);
+	float old = rust; rust += torn * (0.52 + 0.75 * f.g) + (face.w > 2.5 ? 1.0 : 0.0);   // (off where it was wrenched: that rust is young, not as dark)
 	// its paint: each length its own, paler where the sun had it longest
-	vec3 c = paint * (0.86 + 0.24 * slow + 0.08 * fract((floor(k) + own.w * 7.0) * 0.618)) * (0.92 + 0.16 * g.r);
+	c = paint * (0.86 + 0.24 * slow + 0.08 * fract((floor(k) + own.w * 7.0) * 0.618)) * (0.92 + 0.16 * g.r);
 	c = mix(c, vec3(dot(c, vec3(0.30, 0.59, 0.11)) * 1.08), 0.34 * smoothstep(0.40, 0.95, slow) + 0.14 * own.w);
 	c *= 1.0 + 0.07 * plate - 0.34 * at * close * exp(-past * past * 9000.0) - 0.30 * plate * close * exp(-abs(bd - 0.027) * 260.0);
 	// what ran down it: soot from under its top, rust from there, from the plates and from the patches
@@ -344,18 +372,25 @@ void fragment() {
 		c = mix(c, RUN, 0.86 * max(max(below, exp(-p.y / (0.06 + 0.9 * far.g * far.g))) * smoothstep(0.42, 0.85, col), f.b) * (0.6 + 0.4 * f.g));
 	}
 	// the rust, thin and light at its rim, dark in the middle, its stain in the paint round it
-	float on = smoothstep(0.0, 0.045, rust); float deep = smoothstep(0.03, 0.26, rust + 0.10 * (f.g - 0.5));
+	on = smoothstep(0.0, 0.045, rust); float deep = smoothstep(0.04, 0.36, old + 0.10 * torn + 0.14 * (f.g - 0.5));
 	c = mix(c, RUN, 0.40 * smoothstep(-0.13, 0.02, rust) * (0.55 + 0.45 * f.g));
 	c = mix(c, mix(mix(THIN, RUST, smoothstep(0.0, 0.35, deep)), DEEP, smoothstep(0.35, 1.0, deep)) * (0.74 + 0.52 * f.g), on * (0.80 + 0.16 * deep));
+	// where it was folded and hit: its ridges scraped to the metal, dirt in its hollows
+	c = mix(c, SCRAPED * (0.72 + 0.56 * f.g), 0.78 * on * smoothstep(0.30, 0.80, torn) * smoothstep(0.15, 0.75, out_ + 0.5 * (f.r - 0.5)));
+	c *= 1.0 - 0.20 * smoothstep(0.05, 0.9, -out_) * smoothstep(0.05, 0.6, torn + 0.3);
 	c = mix(c, MUD, 0.55 * (1.0 - smoothstep(0.05, 0.5 + 0.9 * f.g, high)));
 	// its edges and the plates' not quite sharp, the bolts round
-	vec2 w = vec2((1.0 - smoothstep(0.0, 0.03, face.x - p.x)) - (1.0 - smoothstep(0.0, 0.03, p.x)), (1.0 - smoothstep(0.0, 0.03, p.y)) - (1.0 - smoothstep(0.0, 0.03, face.y - p.y))) * 0.5;
-	vec2 out_ = plate * b / 0.024 * (1.0 - smoothstep(0.016, 0.025, bd)) * 0.75; float lip = at * exp(-past * past * 14000.0) * 0.5;
-	if (abs(j) - 0.26 > abs(u) - (wide * 0.5 - 0.05)) out_.y += sign(j) * lip; else out_.x += sign(u) * lip;
-	w += tall ? vec2(out_.x, -out_.y) : vec2(out_.y, -out_.x);
-	w = w * close + (g.gb - 0.5) * (0.12 + 0.14 * on);
+	w = vec2((1.0 - smoothstep(0.0, 0.03, face.x - p.x)) - (1.0 - smoothstep(0.0, 0.03, p.x)), (1.0 - smoothstep(0.0, 0.03, p.y)) - (1.0 - smoothstep(0.0, 0.03, face.y - p.y))) * 0.5;
+	vec2 lie = plate * b / 0.024 * (1.0 - smoothstep(0.016, 0.025, bd)) * 0.75; float lip = at * exp(-past * past * 14000.0) * 0.5;
+	if (abs(j) - 0.26 > abs(u) - (wide * 0.5 - 0.05)) lie.y += sign(j) * lip; else lie.x += sign(u) * lip;
+	w += tall ? vec2(lie.x, -lie.y) : vec2(lie.y, -lie.x); w *= close * step(0.12, wide);
+	}
+	vec3 flat_ = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); if (dot(flat_, VERTEX) > 0.0) flat_ = -flat_;
+	NORMAL = normalize(mix(NORMAL, flat_, 0.6 * smoothstep(0.08, 0.45, torn) * step(face.w, 0.5)));   // (wrenched steel lies in flats with creases between them)
+	c *= sqrt(mix(0.20, 1.0, gone.x));   // (shut in: under a plate, in a fold, inside a tear; the root, as these are colours as they are written)
+	w += (g.gb - 0.5) * (0.12 + 0.14 * on);
 	ALBEDO = LIT(clamp(c, 0.0, 1.0)); NORMAL_MAP = vec3(clamp(w, -0.9, 0.9) * 0.5 + 0.5, 1.0); NORMAL_MAP_DEPTH = 1.0;
-	ROUGHNESS = 0.86 + 0.10 * on; METALLIC = 0.0; SPECULAR = 0.18;
+	ROUGHNESS = min(rough, 0.86 + 0.10 * on); METALLIC = 0.0; SPECULAR = 0.18;
 }
 """
 ## The crates' boards gone grey, cracked and shrunk: one of crate_worn.webp's four sides on each face, either way about, some
@@ -399,25 +434,6 @@ static func crate(snow: bool) -> ShaderMaterial:
 		m.set_shader_parameter("wood", tex("crate_worn.webp")); m.set_shader_parameter("shape", tex("crate_worn_n.webp"))
 		if snow: m.set_shader_parameter("over", _written("e6eef8"))
 	return _old[k]
-## a crane's boxes ([across, up, along, x, y, z] each, as Gfx.merge_boxes takes them) in one mesh, laid out for its shader: UV how
-## far a point is from its face's top left corner and UV2 how big the face is, in metres; the colour each beam's own four numbers,
-## drawn from where the crane stands (at), so always the same, and none of the game's own numbers used
-static func crane_mesh(parts: Array, at: Vector2) -> ArrayMesh:
-	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var cs := PackedColorArray(); var idx := PackedInt32Array()
-	var r := RandomNumberGenerator.new(); r.seed = 7001 + int(at.x * 10.0) * 7919 + int(at.y * 10.0) * 104729
-	for p: Array in parts:
-		var a := Gfx.box(Vector3(p[0], p[1], p[2])).surface_get_arrays(0); var off := vs.size(); var c := Color(r.randf(), r.randf(), r.randf(), r.randf()); var mid := Vector3(p[3], p[4], p[5])
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-		for i in v.size():
-			var s := Vector2(v[i / 4 * 4].distance_to(v[i / 4 * 4 + 1]), v[i / 4 * 4].distance_to(v[i / 4 * 4 + 2]))   # (Gfx.box: a face's four corners, the first its top left, then along it and down it)
-			vs.push_back(v[i] + mid); uv.push_back(q[i] * s); uv2.push_back(s); cs.push_back(c)
-		ns.append_array(a[Mesh.ARRAY_NORMAL])
-		for i: int in a[Mesh.ARRAY_INDEX]: idx.push_back(i + off)
-	var arr := []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return tangents(m)
-
 ## the jersey barrier as three.js's ExtrudeGeometry makes it from the browser game's profile: 3 m long with a bevel 0.02 m
 ## deep and 0.015 m out in two steps at each end, flat-shaded, textured in metres (its WorldUVGenerator), centred
 static func jersey_mesh() -> ArrayMesh:
@@ -845,6 +861,6 @@ func tune(S: Dictionary) -> void:
 ## clock, as the beacons blink by)
 func update(t: float, air: Array) -> void:
 	_t = fmod(t, 36000.0)
-	sky.set_shader_parameter("time", _t); water.set_shader_parameter("time", _t)
+	sky.set_shader_parameter("time", _t); water.set_shader_parameter("time", _t); crane().set_shader_parameter("time", _t)
 	for s in air:
 		if is_instance_valid(s): ((s as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("time", _t)

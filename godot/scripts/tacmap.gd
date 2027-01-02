@@ -229,10 +229,10 @@ func draw(ci, size: Vector2) -> void:
 		list.sort_custom(func(a: Phys.Box, b: Phys.Box) -> bool: return a.maxy < b.maxy)
 	for b: Phys.Box in list:
 		if b.kind == "wood" and b.ref != null: continue
-		if not toy and (b.grate or b.tower or b.door or b.step or b.miny > 3.0): continue
+		if not toy and (b.grate or b.tower or b.door or b.step or b.miny > (3.0 if b.fine == null else 1.0)): continue   # (a broken crane's legs: their feet, not the bends over them, (다음 버전))
 		var bw := b.maxx - b.minx; var bd := b.maxz - b.minz
 		if bw * bd < 0.5: continue
-		var col: String = T.blockHi if b.maxy > 5.0 else T.block
+		var col: String = T.blockHi if b.maxy > 5.0 or b.fine != null else T.block
 		if toy: col = T.wall if b.maxy > 12.0 else col
 		elif b.maxy >= 10.0 and (bw > 40.0 or bd > 40.0): col = T.wall   # the perimeter
 		var br := Rect2(X.call(b.minx), Z.call(b.minz), maxf(1.5 * kb, bw * k), maxf(1.5 * kb, bd * k))

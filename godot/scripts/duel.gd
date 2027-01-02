@@ -7,10 +7,14 @@ extends RefCounted
 ## You: the fire button cuts (three cuts, one after the other, the third the hardest; held it goes on), the aim button holds
 ## your blade up before you (a guard: a tenth of a blow gets through, and it wears your guard down), and pressed just before a
 ## blow lands it throws his blades aside (받아치기: he reels, wide open). Jump is a quick step the way you walk, or back.
-## He: walks round you with his blades crossed (a cut at him then is mostly caught), and then does one of four things, each
-## told in time and for as long as it takes to answer it: two cuts, the right blade and the left; both blades at once with a
-## leap; a rush past you; from half his health a whirl. Yellow can be held off with your blade, red can not: step out of it.
-## After all but the first he has to find his feet again, and a cut then goes deepest.
+## He: walks round you with his two blades ready to cross, and then does one of four things, each told in time and for as long
+## as it takes to answer it: two cuts, the right blade and the left; both blades at once with a leap; a rush past you; from
+## half his health a whirl. Yellow can be held off with your blade, red can not: step out of it. After all but the first he
+## has to find his feet again, and a cut then goes deepest.
+## A cut at him while he walks he catches on his crossed blades: nothing of it reaches him, and yours is thrown back (튕김):
+## for a moment you can neither cut nor guard nor step (다음 버전, C-ㅁ-14: the owner would have a cut at him while he guards cost
+## you a delay and him nothing; till then a third of it got through and nothing befell you). One you begin further off than WARD
+## and carry in to him at a run he never catches (C-ㅁ-16, the owner's: "멀리서 휘두르기 시작해 뛰어들며 벤 칼은 … 막지 못하게 해").
 ##
 ## It is made with the stage (Game.begin) and takes over what Guns would do with your buttons (Guns.update) and what Enemies
 ## would do with him (Enemies.update). His body is Duelist, your hand and blade SaberHand, what shows on the ground DuelMarks,
@@ -25,8 +29,9 @@ const PARRY := 0.22; const PARRY_EASY := 0.32; const PARRY_GAP := 0.35   # (how 
 const STEP := {"v": 13.0, "t": 0.22, "safe": 0.28, "wait": 0.55}
 const EASY := {"hurt": 0.5, "cut": 1.3}               # (이지모드: how much of a blow of his is left, how much harder yours lands)
 const DEEP := 1.5                                     # (a cut while he is open)
+const BOUNCE := 0.7; const BOUNCE_EASY := 0.45        # (튕김, 다음 버전: a cut caught on his crossed blades: for so long you do nothing)
+const BOUNCE_LAST := 0.15                             # (he begins nothing of his own while more of it than this is left: no blow of his lands before you can answer it)
 # ---- him ----
-const CAUGHT := 0.34; const CAUGHT_EASY := 0.6        # (what of your cut gets past his crossed blades)
 const MOVES := {
 	"twin": {"tell": 0.55, "gap": 0.45, "reach": 2.9, "wide": 1.05, "in": 0.95, "dmg": 170.0, "rest": 0.8, "red": false},
 	"cross": {"tell": 0.95, "reach": 3.0, "wide": 0.95, "in": 2.5, "dmg": 300.0, "rest": 1.05, "red": true},
@@ -41,7 +46,8 @@ const EASY_HIM := {"cool": [1.4, 2.2], "tell": 1.3, "rest": 1.15}   # (이지모
 const RUN := {"from": 6.2, "speed": 5.4}              # (further off than this he runs to you)
 const NEARS := [4.0, 5.6, 8.5]                        # (up to here cuts, the leap or a whirl; up to here the leap or a rush; up to here now and then a rush)
 const FAR := {"from": 9.0, "secs": 3.0, "to": 13.0}   # (kept so far off for so long he rushes, once within the last)
-const TIRED_OF := {"cuts": 3, "easy": 5, "quick": 0.82}   # (so many cuts caught one after another and he answers with two of his, told in so much of their time)
+const WARD := {"near": 1.0, "wide": 1.4}               # (he crosses his blades before a cut begun up to so much further off than it reaches (m), as far to the side of where he looks as this (rad); before one begun further off he does not, though you bring it in to him)
+const TIRED_OF := {"cuts": 3, "easy": 5, "quick": 0.82}   # (each time he has caught so many cuts he answers with two of his, told in so much of their time)
 const REEL := 1.4                                     # (thrown back: how long he stands open)
 const SAYS := {"start": "총은 내려놔라. 정정당당하게, 검으로 싸우자!", "half": "제법이군… 이제부터 진심이다!", "end": "훌륭한… 승부였다…", "again": "일어나라. 아직 끝나지 않았다."}
 const STOP_K := 0.06                                  # (how fast time goes as blades meet)
@@ -57,11 +63,14 @@ var cut := -1; var cut_t := 0.0; var landed := false; var want := 0.0; var combo
 var guard := false; var up_t := 9.0; var down_t := 9.0; var meter := 100.0; var rest_t := 9.0; var broken := 0.0; var fresh := false   # (up_t, down_t: how long your blade has been up, or down; fresh: it may still throw a blow back)
 var step_t := 9.0; var ask_step := 0.0; var step_way := Vector3.ZERO
 var jolt := 0.0; var caught_t := 9.0; var parry_t := 9.0; var draw := 0.0   # (jolt: a blow on your blade, dying away; how much of your blade is out)
+var bounced := 0.0; var bounce_for := BOUNCE; var off := 0   # (튕김: what is left of it and how long it is in all (s); which of the three cuts was thrown back)
 var up := false                   # (your saber is in your hand, and you may use it)
 var _my := Vector2.INF; var _turning := 0.0; var _was_up := false
 # him
 var mode := "wait"; var t := 0.0; var move := ""; var mt := 0.0; var bi := 0; var blows: Array = []; var lead0 := 0.0; var gap := 9.0; var way := Vector2(0, 1)
 var v := Vector2.ZERO; var vel := Vector2.ZERO; var push := Vector2.ZERO; var sharp := 7.0; var room := -1.0; var hit_n := 0; var hit_at := -9.0
+var seen := false                 # (your cut began where he heeds it, wards(): not from behind him, nor while he was open or busy with his own, nor from further off than WARD)
+var shove := 0.0                  # (his blades pushed out against yours for so long as they catch it)
 var begun := 0; var cool := 1.0; var side := 1.0; var side_t := 0.0; var far_t := 0.0; var guard_t := 0.0; var blocks := 0; var open := false; var rest_for := 0.0; var angry := false; var last := ["", ""]; var lane := Vector3.ZERO; var long_ := 0.0; var gone_ := 0.0; var spun := 0.0; var spin_to := 0.0
 var mark := {}                    # what he is about to do, for the ground and the screen: {shape, at, yaw, r, w, u (0..1 of its time gone), left (s), red, me (it would reach you)}
 var blow := ""                     # (which of his blows struck you last: the line on the sheet when you have fallen, Ui.DUEL_TIP)
@@ -129,7 +138,7 @@ func before(dt: float) -> void:
 	step_t += dt; ask_step = maxf(0.0, ask_step - dt)
 	if pl.jump_buf > 0.0: pl.jump_buf = 0.0; ask_step = 0.2
 	if pl.hp <= 0.0 or not live: return
-	if ask_step > 0.0 and step_t >= float(STEP.wait) and broken <= 0.0 and not (cut >= 0 and cut_t < float(CUTS[cut].at)): _step()
+	if ask_step > 0.0 and step_t >= float(STEP.wait) and not stuck() and not (cut >= 0 and cut_t < float(CUTS[cut].at)): _step()
 	_help(dt)
 
 func _step() -> void:
@@ -139,6 +148,8 @@ func _step() -> void:
 	var d := (Vector3(-sin(pl.yaw), 0.0, -cos(pl.yaw)) * f + Vector3(cos(pl.yaw), 0.0, -sin(pl.yaw)) * s).normalized()
 	step_way = d; pl.dash_v = d * float(STEP.v); pl.dash_t = float(STEP.t); Snd.play("swoosh", 0.8, Snd.listener); Snd.buzz(12)
 	if fx != null: fx.puff(pl.pos + Vector3(0, 0.08, 0), 3, 0.5, 0.35)
+## whether you can do nothing just now: your guard broken, or your blade thrown back from his
+func stuck() -> bool: return broken > 0.0 or bounced > 0.0
 ## whether nothing reaches you just now
 func safe() -> bool: return step_t < float(STEP.safe) or pl.invuln > 0.0
 
@@ -163,13 +174,14 @@ var soft := false   # (Main: a touch screen, a pad in your hands, or 이지모�
 ## your blade, each frame in the place of Guns.update
 func you(dt: float) -> void:
 	up = pl.hp > 0.0 and not game.ended and live; var h := dt * slowed(); stop = maxf(0.0, stop - dt)
-	want = maxf(0.0, want - dt); jolt *= exp(-dt * 9.0); caught_t += dt; parry_t += dt; broken = maxf(0.0, broken - h); draw = move_toward(draw, 1.0 if mine else 0.0, dt / 0.28)
+	want = maxf(0.0, want - dt); jolt *= exp(-dt * 9.0); caught_t += dt; parry_t += dt; broken = maxf(0.0, broken - h); bounced = maxf(0.0, bounced - h); draw = move_toward(draw, 1.0 if mine else 0.0, dt / 0.28)
 	if guns.trigger_edge: guns.trigger_edge = false; press()
 	if guns.trigger and want <= 0.0: want = 0.02
-	# in 이지모드 it cuts by itself while he is in reach (as the guns fire by themselves there), not into a blow that is about to fall
-	if guns.auto_fire and up and want <= 0.0 and not guns.ads_held and gap < REACH - 0.15 and off_look() < 0.6 and (mark.is_empty() or float(mark.left) > 0.5): want = 0.02
+	# in 이지모드 it cuts by itself while he is in reach (as the guns fire by themselves there), not into a blow that is about to fall, nor
+	# (다음 버전) into his crossed blades: it would only be thrown back
+	if guns.auto_fire and up and want <= 0.0 and not guns.ads_held and gap < REACH - 0.15 and off_look() < 0.6 and not wards() and (mark.is_empty() or float(mark.left) > 0.5): want = 0.001   # (now, or not: he may have closed by the next frame)
 	# the guard
-	var g := up and guns.ads_held and broken <= 0.0 and step_t >= float(STEP.t) and not (cut >= 0 and cut_t < float(CUTS[cut].at) + 0.05)
+	var g := up and guns.ads_held and not stuck() and step_t >= float(STEP.t) and not (cut >= 0 and cut_t < float(CUTS[cut].at) + 0.05)
 	if g and not guard: fresh = down_t >= PARRY_GAP; up_t = 0.0; cut = -1; Snd.play("duel_up", 0.6, Snd.listener)
 	if not g and guard: down_t = 0.0
 	guard = g; up_t += h; down_t += h; rest_t += h
@@ -181,10 +193,10 @@ func you(dt: float) -> void:
 		if cut_t >= float(C.end): cut = -1; idle = 0.0
 	else: idle += h
 	if idle > 0.45 and cut < 0: combo = 0
-	if up and want > 0.0 and not guard and broken <= 0.0 and step_t >= float(STEP.t) * 0.8 and (cut < 0 or cut_t >= float(CUTS[cut].next)): _cut()
+	if up and want > 0.0 and not guard and not stuck() and step_t >= float(STEP.t) * 0.8 and (cut < 0 or cut_t >= float(CUTS[cut].next)): _cut()
 	# what your legs, your eyes and the camera take from it
-	pl.move_mul = 0.45 if broken > 0.0 else 0.55 if guard else 0.7 if cut >= 0 and cut_t < 0.34 else 1.0
-	pl.ads = 0.0; pl.ads_slow = 1.0; pl.sens_mul = 1.0; pl.no_sprint = guard or cut >= 0 or broken > 0.0; guns.ads = 0.0; guns.trigger_edge = false
+	pl.move_mul = 0.45 if stuck() else 0.55 if guard else 0.7 if cut >= 0 and cut_t < 0.34 else 1.0
+	pl.ads = 0.0; pl.ads_slow = 1.0; pl.sens_mul = 1.0; pl.no_sprint = guard or cut >= 0 or stuck(); guns.ads = 0.0; guns.trigger_edge = false
 	if guns.cam: guns.cam.fov = guns.base_fov + pl.fov_kick
 
 func _cut() -> void:
@@ -193,24 +205,31 @@ func _cut() -> void:
 	if not e.alive: return
 	if off_look() < 0.7 and gap > 1.75 and gap < REACH + 1.2:   # (a small step in to him)
 		var d := -way; pl.vel.x += d.x * 5.2; pl.vel.z += d.y * 5.2
-	_sees_cut()
+	seen = wards(); _sees_cut()
 
 func _cut_lands(C: Dictionary) -> void:
 	if not e.alive or gap > REACH + 0.25 or off_look() > WIDE: return
+	if seen and (mode == "stalk" or mode == "talk"): _caught(); return   # (his crossed blades are in its way)
 	var d := Vector3(-way.x, 0.0, -way.y); var at := his_chest() - d * 0.24 * e.scale + Vector3(0.0, [0.12, -0.05, 0.22][cut], 0.0); var dmg: float = float(C.dmg) * (float(EASY.cut) if easy() else 1.0)
 	guns.hits += 1; en.cause = "saber"; en.yours = true
-	if guard_t > 0.0 and (mode == "stalk" or mode == "talk"):   # his crossed blades catch it
-		tally.caught += 1; blocks += 1; _clash(between(), 0.7); stop = 0.05; push += Vector2(d.x, d.z) * 1.6; el.sv[SaberArt.S_HANDS] += 3.0; el.sv[SaberArt.S_BACK] -= 1.6
-		en.damage(e, dmg * (CAUGHT_EASY if easy() else CAUGHT), at, d, false); en.yours = false; pl.shake = maxf(pl.shake, 0.08)
-		guns._say(guns.hitmark, [false, false])
-	else:
-		var deep := open; var dead := en.damage(e, dmg * (DEEP if deep else 1.0), at, d, false); en.yours = false; stop = 0.075 if cut == 2 or deep else 0.045
-		Snd.play("saber_hit", 1.0, e.pos); guns._say(guns.hitmark, [dead, deep]); pl.shake = maxf(pl.shake, 0.16 if cut == 2 else 0.11); Snd.buzz(30)
-		if fx != null: fx.sparks(at, 16 if deep else 9, [1.0, 0.62, 0.35], 4.6); fx.glow(at, Vector3.ZERO, 0.12, 0.16, 0.42, Color(1.0, 0.45, 0.32, 0.85))
-		if e != null and e.alive: el.sv[SaberArt.S_TURN] += [2.6, -2.6, 0.0][cut]; el.sv[SaberArt.S_BACK] -= [1.2, 1.2, 3.2][cut]
-		if dead: _won()
+	var deep := open; var dead := en.damage(e, dmg * (DEEP if deep else 1.0), at, d, false); en.yours = false; stop = 0.075 if cut == 2 or deep else 0.045
+	Snd.play("saber_hit", 1.0, e.pos); guns._say(guns.hitmark, [dead, deep]); pl.shake = maxf(pl.shake, 0.16 if cut == 2 else 0.11); Snd.buzz(30)
+	if fx != null: fx.sparks(at, 16 if deep else 9, [1.0, 0.62, 0.35], 4.6); fx.glow(at, Vector3.ZERO, 0.12, 0.16, 0.42, Color(1.0, 0.45, 0.32, 0.85))
+	if e != null and e.alive: el.sv[SaberArt.S_TURN] += [2.6, -2.6, 0.0][cut]; el.sv[SaberArt.S_BACK] -= [1.2, 1.2, 3.2][cut]
+	if dead: _won()
 	en.cause = ""
 	if e != null and e.alive and not angry and e.hp <= e.max_hp * HALF and mode != "move": _talk()
+
+## 튕김 (다음 버전): his crossed blades catch your cut. Nothing of it reaches him: he stands as he stood and pushes it off; yours is
+## thrown back the way it came, you with it half a step, and for a while you neither cut nor guard nor step. (No cross in the
+## middle of the screen for it, nor a hit in the count of them: it was none.) What was pressed before is forgotten; what is
+## pressed or held in the last of it is done as it ends
+func _caught() -> void:
+	tally.caught += 1; blocks += 1; off = cut; bounce_for = BOUNCE_EASY if easy() else BOUNCE; bounced = bounce_for; cut = -1; combo = 0; idle = 0.0; want = 0.0; jolt = 0.6; stop = 0.06
+	_clash(between(), 1.0, "duel_thrown"); pl.shake = maxf(pl.shake, 0.15); pl.kick_v += Vector3(0.2, 0.0, [0.4, -0.4, 0.0][off]) * pl.calm_k; Snd.buzz(45); pl.vel.x += way.x * 3.2; pl.vel.z += way.y * 3.2
+	guard_t = maxf(guard_t, bounced + 0.05); push -= way * 0.5; el.hold_as("shove"); shove = 0.17; el.sv[SaberArt.S_BACK] -= 0.6; el.flare = maxf(el.flare, 0.5)
+	if not taught: taught = true; game.say_hint("막고 있을 때 베면 내 칼이 튕겨 납니다 · 공격이 끝난 틈에 베세요", 2.8)
+var taught := false   # (said once in a duel, the first time)
 
 ## a blow of his at you: what comes of it ("miss", "parry", "guard", "hit")
 func _at_you(dmg: float, red: bool) -> String:
@@ -247,11 +266,15 @@ func _clash(at: Vector3, k: float, snd := "duel_clash") -> void:
 # =====================================================================================================================
 # him
 # =====================================================================================================================
-## a cut of yours is on its way: on his feet and facing you he brings his blades up before him
+## whether a cut of yours begun now would be caught: he walks round you with both blades free and has you before him, or has leapt
+## back to speak, and you are near (WARD). In the middle of a thing of his, getting his breath after it or reeling he can not
+func wards() -> bool: return _heeds() and gap <= REACH + float(WARD.near)
+func _heeds() -> bool: return e != null and e.alive and pl.hp > 0.0 and (mode == "talk" or (mode == "stalk" and fwd().angle_to(Vector3(way.x, 0.0, way.y)) <= float(WARD.wide)))
+## a cut of yours is on its way, and he had an eye on it as it began: on his feet he brings his blades up before him and holds them there
+## till it has come. One begun behind him, while he was open or busy with his own, or further off than WARD, he does not catch, though he
+## be round, or done with it, or you be right before him by the time it lands
 func _sees_cut() -> void:
-	if mode != "stalk" or gap > REACH + 1.0: return
-	if fwd().angle_to(Vector3(way.x, 0.0, way.y)) > 1.4: return
-	guard_t = 0.6; el.hold_as("cross")
+	if seen and mode == "stalk" and guard_t <= 0.0: guard_t = 0.6; el.hold_as("cross")
 
 ## his whole mind, each frame (Enemies.update): he is moved and turned here alone
 func tick(dt: float) -> void:
@@ -263,6 +286,8 @@ func tick(dt: float) -> void:
 	var h := dt * slowed(); el.flow = slowed(); clock += h; t += h; mark = {}
 	var to := Vector2(pl.pos.x - e.pos.x, pl.pos.z - e.pos.z); gap = to.length(); way = to / maxf(gap, 0.001); e.dist = gap
 	el.out = move_toward(el.out, 1.0 if _lit else 0.0, dt / 0.34); el.flare = move_toward(el.flare, 0.0, dt * 1.2); el.yell = move_toward(el.yell, 0.0, dt * 1.4)
+	shove = maxf(0.0, shove - h)
+	if shove <= 0.0 and el.stance == "shove": el.hold_as("cross")
 	if e.hold_t > 0.0:   # (a coin's burst, Enemies.coin_push: he stands off till it is over)
 		e.hold_t = maxf(0.0, e.hold_t - dt); v = Vector2.ZERO
 	else:
@@ -292,6 +317,7 @@ func _calm(sec: float) -> void:
 ## walking round you, near enough to come in
 func _stalk(h: float) -> void:
 	cool -= h; side_t -= h; guard_t = maxf(0.0, guard_t - h); far_t = far_t + h if gap > float(FAR.from) else 0.0; sharp = 7.0
+	if cut >= 0 and not landed: _sees_cut()
 	if guard_t <= 0.0 and el.stance == "cross": el.hold_as("")
 	var best: float = TEMPER.stand[int(angry)]; var runs := gap > float(RUN.from); el.aim = move_toward(el.aim, 0.0 if runs else 1.0, h * 5.0)
 	if side_t <= 0.0 or DuelRing.kept(e.pos + Vector3(way.y, 0.0, -way.x) * side * 1.2, 1.2) != e.pos + Vector3(way.y, 0.0, -way.x) * side * 1.2 and side_t < 0.8: side = -side; side_t = _rnd(1.3, 2.9)
@@ -299,8 +325,9 @@ func _stalk(h: float) -> void:
 	v = way * f * sp + Vector2(way.y, -way.x) * side * sp * 0.75 * (0.25 if runs else 1.0 - absf(f) * 0.5)
 	if guard_t > 0.0: v *= 0.25
 	_turn(6.0, h)
-	if blocks >= int(TIRED_OF.easy if easy() else TIRED_OF.cuts) and guard_t < 0.42 and guard_t > 0.0: blocks = 0; _begin("twin", true); return
-	if cool > 0.0 or pl.hp <= 0.0 or game.ended or guard_t > 0.0: return
+	if bounced > BOUNCE_LAST or pl.hp <= 0.0 or game.ended: return   # (your blade is thrown back: his next thing begins only as that ends, so that you can answer it as ever)
+	if blocks >= int(TIRED_OF.easy if easy() else TIRED_OF.cuts) and bounced > 0.0: blocks = 0; _begin("twin", true); return
+	if cool > 0.0 or (guard_t > 0.0 and bounced <= 0.0): return   # (a cut of yours is on its way to his blades)
 	var nm := _choose()
 	if nm != "": _begin(nm)
 
@@ -451,7 +478,7 @@ func _won() -> void:
 
 ## up again with a coin (Game.revive): he has stood back and lets you find your feet
 func again() -> void:
-	cut = -1; guard = false; meter = float(GUARD.full); broken = 0.0; want = 0.0; ask_step = 0.0; stop = 0.0; step_t = 9.0; _my = Vector2.INF
+	cut = -1; guard = false; meter = float(GUARD.full); broken = 0.0; bounced = 0.0; want = 0.0; ask_step = 0.0; stop = 0.0; step_t = 9.0; _my = Vector2.INF
 	if e == null or not e.alive: return
 	el.leave(); el.glide = ""; e.hold_t = 0.0; e.ghost_t = 0.0; _calm(2.0); push = -way * 9.0; blocks = 0
 	_says("again", 2.4)

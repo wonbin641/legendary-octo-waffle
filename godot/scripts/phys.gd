@@ -9,6 +9,7 @@ class Box:
 	var ref = null
 	var q: int = 0
 	var door := false; var step := false; var grate := false; var glass := false; var tower := false
+	var fine: CraneWreck = null   # only the room a bent thing takes up: a shot and a look are stopped by its own steel, a camera by all of it (a broken crane's leg, (다음 버전))
 	var air := false   # a grate with nothing to be seen (stage 2-1: the air over the wall, for nobody to jump out): it stops a body, not 3인칭's camera either (1.102.0)
 
 var HALF := 66.0
@@ -232,6 +233,10 @@ func raycast_static(o: Vector3, d: Vector3, max_t: float, bars := false) -> bool
 			if tb < t1: t1 = tb
 			if t0 > t1: continue
 		if t0 < best:
+			if b.fine != null and not bars:   # (a camera keeps out of all the room it takes up, dents and all: what `bars` are asked for)
+				var q := b.fine.meet(o, d, t0, t1)
+				if not q.is_empty() and q[0] < best: best = q[0]; hit = true; rh_box = b; rh_n = q[1]
+				continue
 			best = t0; hit = true; rh_box = b
 			rh_n = Vector3(sg if ax == 0 else 0.0, sg if ax == 1 else 0.0, sg if ax == 2 else 0.0)
 	rh_t = best

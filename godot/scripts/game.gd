@@ -41,7 +41,7 @@ const MEN := {1: "elder", 6: "elder", 5: "saber", 24: "saber"}
 const HERO := "봉준서"
 const BOSS := {
 	1: {"type": "thug", "name": "조직 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},
-	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.11, "hp": 1600, "dmgMul": 1.0, "helmet": true, "look": "saber", "kit": "saber"},   # (1.107.0, the owner's: the man with one light-saber, about 2 m tall; one cut of it is the 300 every light-saber's is)
+	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.11, "hp": 3200, "dmgMul": 1.0, "helmet": true, "look": "saber", "kit": "saber"},   # (1.107.0, the owner's: the man with one light-saber, about 2 m tall; one cut of it is the 300 every light-saber's is; 다음 버전, the owner's: twice the health it had, 1,600)
 	2: {"type": "zombie", "name": "거대 좀비", "josa": "가", "scale": 1.7, "hp": 2200, "dmgMul": 1.0},
 	3: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
@@ -49,7 +49,7 @@ const BOSS := {
 	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 30000, "dmgMul": 1.0},   # (2-2: Colossus, 1.102.0)
 	28: {"type": "thug", "name": "김정은", "josa": "이", "scale": 1.0, "hp": 6000, "dmgMul": 1.0, "kit": "deagle"},   # (8-1, 1.117.0: on his throne, Palace.populate)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
-	24: {"type": "thug", "name": "쌍검 두목", "josa": "이", "scale": 1.2, "hp": 5000, "dmgMul": 1.0, "look": "saber", "kit": "duel"},   # (1-3, 1.107.0: fought with the light-saber alone, Duel; about 2.2 m)
+	24: {"type": "thug", "name": "쌍검 두목", "josa": "이", "scale": 1.2, "hp": 50000, "dmgMul": 1.0, "look": "saber", "kit": "duel"},   # (1-3, 1.107.0: fought with the light-saber alone, Duel; about 2.2 m; 다음 버전, the owner's: ten times the health it had, 5,000)
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
 }
