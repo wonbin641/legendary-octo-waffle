@@ -48,7 +48,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "coopgive", "trust", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "coopgive", "trust", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "gorilla", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -270,6 +270,7 @@ func _only(names: String) -> void:
 			"law": await _law()   # (stage 6's law)
 			"queen": _queen_bee()   # (stage 4-2's queen bee)
 			"lion": _lion103()   # (stage 3's lion)
+			"gorilla": _gorilla_art()   # (stage 3's gorillas)
 			"closing": await _closing()   # (nothing left out of the picture is on no layer at all: the game closed on a computer; and a stage begun again leaves nothing of the last)
 			"saucer": _mite_saucer()   # (응애's saucer in 4-3: its rifle, its stars)
 			"vulcan": _vulcan()   # (the final chapter's Vulcan)
@@ -1253,12 +1254,12 @@ func _ready() -> void:
 	var ts3: Dictionary = Animals.quad_spec("tiger"); var hs3: Dictionary = Animals.quad_spec("hippo")   # (its zebra is a sculpted one since 1.99.0: _zebra199)
 	final_check("stage 3: cats open their jaws (a jaw on its own pivot), the hippo tips its head and drops its jaw",
 		ts3.subs.size() == 1 and ts3.subs[0].name == "jaw" and hs3.subs.map(func(sb): return sb.name) == ["head", "jaw"] and lab.cages[6].animals[0].jaw != null and lab.cages[2].animals[0].head != null and lab.cages[2].animals[0].jaw != null)
-	# the gorillas: KongKit's rig, the head and chest hit spheres riding on it (D7)
-	final_check("stage 3: the giant gorilla is the browser game's rig (hips, torso, head, arms and forearms, legs and shins)",
-		gb3.rig.has("torso") and gb3.rig.has("foreL") and gb3.rig.has("shinR") and gb3.legs.is_empty() and gb3.parts[0].has("node") and gb3.parts[1].has("node"))
+	# the gorillas: KongKit's rig, kept for the fight's code with nothing hung on it ((다음 버전): GorillaArt's body is what is seen), the head and chest hit spheres riding on the body (D7)
+	final_check("stage 3: the giant gorilla has the browser game's rig (hips, torso, head, arms and forearms, legs and shins), its joints bare, and a sculpted body over it",
+		gb3.rig.has("torso") and gb3.rig.has("foreL") and gb3.rig.has("shinR") and gb3.legs.is_empty() and gb3.art is GorillaArt.Rig and gb3.parts.size() == 4 and (gb3.rig.hips as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty())
 	var g3_o0: Vector3 = gb3.parts[0].o
 	gb3.k = {"mode": "beat", "t": 0.3, "combo": 0, "arm": 1, "hit": true, "chargeCd": 9.0, "jumpCd": 9.0, "summonCd": 9.0, "summons": 0, "engaged": 0.0, "called": true}
-	for i in 30: en.animals._kong(gb3, 0.02, 0.0, 10.0, 0.0)
+	for i in 30: en.animals._kong(gb3, 0.02, 0.0, 10.0, 0.0); gb3.art.sync(0.02, _rhino_eye(gb3))
 	final_check("stage 3: rearing up to beat its chest, its head's hit sphere goes up with it (it follows the pose)", gb3.parts[0].o.y > g3_o0.y + 0.15, [g3_o0, gb3.parts[0].o])
 	var mb3 := Gfx.merge_boxes([[1, 1, 1, 0, 0, 0, "ffffff", [0.5, 0.5, 0]]]).surface_get_arrays(0)[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var want3 := (Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.5)) * Vector3(0, 1, 0)
@@ -5803,6 +5804,7 @@ func _ready() -> void:
 	await _co_guns()   # (1.119.0: 협동 with everybody's own guns)
 	await _co_give()   # (1.120.0: 협동, handing over by the account's server)
 	await _trust()   # (1.119.1: the account server and the relay are reached on a PC that has never met their authority)
+	_gorilla_art()   # ((다음 버전): stage 3's gorillas, sculpted from the owner's photographs and films)
 	_finish()
 
 # ---------------- whom the game takes for its own servers (1.119.1, C-41: "지금 윈도우버전 다운받았는데 로그인이 안돼") ----------------
@@ -16913,7 +16915,7 @@ func _rhino198() -> void:
 		gm.begin(st); var rs: Array = en.list.filter(func(e): return e.type == "rhino"); who[Store.STAGE_TAG[st]] = rs.size()
 		for e in en.list:
 			if e.type != "rhino":
-				if e.art != null and not e.type in ["zebra", "lionM"]: odd.push_back([st, e.type, "a sculpted body"])   # (the zebras' are their own since 1.99.0, the lions' since 1.103.0)
+				if e.art != null and not e.type in ["zebra", "lionM", "gorilla"]: odd.push_back([st, e.type, "a sculpted body"])   # (the zebras' are their own since 1.99.0, the lions' since 1.103.0, the gorillas' since (다음 버전))
 				continue
 			var r = e.art
 			if r == null or r.mi.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != RhinoArt.shader() or not e.no_far or e.far != null or r.lab != (st != 7): odd.push_back([st, "its body"]); break
@@ -16949,24 +16951,26 @@ func _in_turn(land: Array, want: Array) -> bool:
 ## a zebra, a rhino or a lion through what a fight has it do, by each of STARTS: the most (m) a leg was short of its foot on the
 ## ground, the share of the time one was by more than 3 cm, and what it was at then
 func _beast_ways(en: Enemies, kind: String) -> Array:
-	var top: float = {"zebra": 15.0, "rhino": 13.5, "lion": 14.0}[kind]; var mid: float = {"zebra": 3.5, "rhino": 4.0, "lion": 5.2}[kind]; var most := 0.0; var where := ""; var over := 0; var all := 0
+	var top: float = {"zebra": 15.0, "rhino": 13.5, "lion": 14.0, "gorilla": 6.0}[kind]; var mid: float = {"zebra": 3.5, "rhino": 4.0, "lion": 5.2, "gorilla": 2.2}[kind]; var most := 0.0; var where := ""; var over := 0; var all := 0
 	var ways := [["setting off at a walk", 1.3, 0.0, 1.2], ["bolting", top, 0.0, 1.4], ["down to a trot", mid, 0.0, 1.0], ["turning at a trot", mid, 1.6, 1.2], ["stopping", 0.0, 0.0, 0.8], ["turning on the spot", 0.0, 2.4, 0.7],
 		["bolting from a stand", top, 0.0, 1.2], ["turning at a gallop", top, 1.2, 1.2], ["down to a walk", 1.3, 0.0, 1.4], ["stopping again", 0.0, 0.0, 0.8]]
 	for n: int in STARTS:
 		match kind:
 			"zebra": ZebraArt._made = n
 			"lion": LionArt._made = n
+			"gorilla": GorillaArt._made = n
 			_: RhinoArt._made = n
-		var e := _zebra_new(en) if kind == "zebra" else (_lion_new(en) if kind == "lion" else _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25)); var r = e.art; var v := 0.0; var big: float = e.scale
+		var e := _zebra_new(en) if kind == "zebra" else (_lion_new(en) if kind == "lion" else (_ape_new(en) if kind == "gorilla" else _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25))); var r = e.art; var v := 0.0; var big: float = e.scale
 		var ends: Array = [ZebraArt.PAST, ZebraArt.PAST + ZebraArt.RIGHT, ZebraArt.HPAST, ZebraArt.HPAST + ZebraArt.RIGHT] if kind == "zebra" else ([LionArt.TOE, LionArt.TOE + LionArt.RIGHT, LionArt.HTOE, LionArt.HTOE + LionArt.RIGHT] if kind == "lion" else [RhinoArt.FFOOT, RhinoArt.FFOOT + RhinoArt.RIGHT, RhinoArt.HFOOT, RhinoArt.HFOOT + RhinoArt.RIGHT])
 		for l: Array in ways:
 			if kind == "lion": _lion_as(e, l[1])
+			elif kind == "gorilla": _ape_as(e, l[1])
 			else: e.bs = ("flee" if float(l[1]) > 5.0 else "graze") if kind == "zebra" else ("rush" if float(l[1]) > 6.0 else "seek")
 			for i in roundi(float(l[3]) * 60.0):
 				v = move_toward(v, float(l[1]), 0.6); e.yaw += float(l[2]) / 60.0; _rhino_run(e, v, 1.0 / 60.0, func(_t: float) -> void: pass)
 				for f in 4:
 					if r.air[f] > 0.0: continue
-					var short: float = (r.g[ends[f]] as Transform3D).origin.distance_to(r.foot[f]) * big; all += 1
+					var short: float = (_ape_end(r, f) if kind == "gorilla" else (r.g[ends[f]] as Transform3D).origin).distance_to(r.foot[f]) * big; all += 1
 					if short > 0.03: over += 1
 					if short > most: most = short; where = "%s, start %d" % [l[0], n]
 		_rhino_gone(en, e)
@@ -17530,7 +17534,7 @@ func _zebra199() -> void:
 		gm.begin(st); var zs: Array = en.list.filter(func(e): return e.type == "zebra"); who[Store.STAGE_TAG[st]] = zs.size()
 		for e in en.list:
 			if e.type != "zebra":
-				if e.art != null and not e.type in ["rhino", "lionM"]: odd.push_back([st, e.type, "a sculpted body"])   # (the lions' are their own since 1.103.0)
+				if e.art != null and not e.type in ["rhino", "lionM", "gorilla"]: odd.push_back([st, e.type, "a sculpted body"])   # (the lions' are their own since 1.103.0, the gorillas' since (다음 버전))
 				continue
 			var r = e.art
 			if not (r is ZebraArt.Rig) or r.hull.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != ZebraArt.shader() or not e.no_far or e.far != null or r.lab != (st != 7) or (r.tack != null and r.tack.visible): odd.push_back([st, "its body"]); break
@@ -17942,14 +17946,14 @@ func _lion103() -> void:
 			if W.shadow_mat.get_shader_parameter(k) == null or W.shadow_mat.get_shader_parameter(k) != W.shadow_fur.get_shader_parameter(k): two.push_back([st, k])
 		for e in en.list:
 			if e.type != "lionM":
-				if e.art != null and not e.type in ["rhino", "zebra"]: odd.push_back([st, e.type, "a sculpted body"])
+				if e.art != null and not e.type in ["rhino", "zebra", "gorilla"]: odd.push_back([st, e.type, "a sculpted body"])   # (the gorillas have one since (다음 버전))
 				continue
 			var r = e.art
 			if not (r is LionArt.Rig) or r.hull.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != LionArt.shader() or r.hair.material_override != r.hmat or r.hmat.shader != LionArt.fur() or not r.mane or not e.no_far or e.far != null or r.lab != (st != 7): odd.push_back([st, "its body"]); break
 			if not (e.body as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty() or not e.legs.is_empty(): odd.push_back([st, "some of the old body"]); break
 			if e.max_hp != 340.0 or e.scale != 1.5 or absf(e.R - 0.96) > 1e-6 or absf(e.H - 2.025) > 1e-6 or LION_FOOT.keys().any(func(k: String) -> bool: return absf(float(e.foot[k]) - float(LION_FOOT[k])) > 1e-6) or absf(e.mass - LION_MASS) > 1e-6: odd.push_back([st, "its numbers", e.max_hp, e.R, e.H, e.foot, e.mass]); break
 	var T: Dictionary = Animals.ANIMALS.lionM; var ball: Array = Animals._balls("lionM").map(func(b: Dictionary) -> Array: return [snappedf(b.r, 0.001), b.mult, b.weak])
-	check(LION + "the owner's \"스테이지3의 사자이다. 최고화질3d 모델링으로 만들어.\": every lion of stages 3, 3-1 and 3-2 is one sculpted male of the owner's photographs with his mane, on bones of his own (LionArt), none of the old boxes left and no baked mesh for far off; 340 strong, 3.5 and 15 m/s, his bite, his footprint, his weight and the balls the bullets meet as they were; no other animal but the rhino and the zebra has such a body",
+	check(LION + "the owner's \"스테이지3의 사자이다. 최고화질3d 모델링으로 만들어.\": every lion of stages 3, 3-1 and 3-2 is one sculpted male of the owner's photographs with his mane, on bones of his own (LionArt), none of the old boxes left and no baked mesh for far off; 340 strong, 3.5 and 15 m/s, his bite, his footprint, his weight and the balls the bullets meet as they were; no other animal but the rhino, the zebra and the gorillas has such a body",
 		who == {"3": 6, "3-2": 6, "3-1": 7} and odd.is_empty() and T.speed == 3.5 and T.run == 15.0 and T.dmg == 50.0 and T.reach == 2.1 and ball == [[0.281, 1.0, true], [0.432, 1.0, false], [0.432, 1.0, false], [0.378, 0.7, false]], [who, odd, ball])
 	var mark := "stencil_mode write, compare_always, %d;" % MoonShadow.FUR; var marked: Array = [LionArt.shader(), LionArt.fur(), RhinoArt.shader()].map(func(q: Shader) -> bool: return q.code.contains(mark))
 	check(LION + "a tree's shade falls across his back, as across the rhino's, and the occlusion that a computer's top quality lays between near things passes both by (it made two black holes of his eyes, an edge of soot round each tuft and black bands of the rhino's folds): their own mark (MoonShadow.FUR), and in these three stages alone the shadow layer's second pass over it, with the first one's numbers",
@@ -18226,6 +18230,371 @@ func _lion_dies(en: Enemies) -> void:
 		if e.alive or absf(t - 4.8) > 0.1 or up > 0.2 or lay.x < -0.05 or lay.x > 0.05 or low < -0.04 or lay.y < 0.35 or lay.y > 0.85 or signf(way) != signf((q[1] as Vector3).x) or Snd.played.count("lion_fall") != 1: bad.push_back(q)
 	check(LION + "shot down it goes over on its side, away from the shot (at the gallop it slides on first), its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it. Going down no part of it goes through the ground, its head neither when it was roaring",
 		bad.is_empty() and float(said[1].slid) > 1.5 and absf(float(said[0].slid)) < 0.3 and en.dying.is_empty(), [bad, said])
+
+# ---------------- (다음 버전): stage 3's gorillas, sculpted from the owner's photographs, moving and heard as in the films (GorillaArt) ----------------
+## The owner's (C-ㅁ-16): "고릴라 최고화질3d 모델로 만들어. 울음소리, 포효소리, 스킬동작 만들어.", five photographs of a silverback and two films
+## of eight seconds (a gallop over the savanna; both fists on its breast, roaring). Its files, that only its looks and its voice changed
+## (what it is hit by, how fast and how strong it is, the fights' random numbers), how it goes on its knuckles, each thing it does in the
+## fight's own time, its voice in its open mouth, and how it goes down. Alone too ("-- --only=gorilla")
+const APE := "stage 3's gorillas (다음 버전): "
+const APE_FOOT := [-0.93, 0.93, -0.528778, 1.198176]   # (as before: metres at scale 1)
+const APE_PICS := [[2048, 2048, true], [2048, 2048, true], [1024, 512, true]]
+func _gorilla_art() -> void:
+	reset_test_state(); seed(1616); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var fxn: Fx = S.fx; var pl: Player = S.pl
+	_ape_mesh()
+	# ---- in all three stages of the kind; as strong, as fast and as big as they were
+	var who := {}; var odd := []; var big := {}
+	gm.begin(1); var bare := _bare(fxn)
+	for st: int in [3, 8, 7]:
+		gm.begin(st); var ls: Array = en.list.filter(func(e): return e.type == "gorilla"); who[Store.STAGE_TAG[st]] = ls.size(); big[Store.STAGE_TAG[st]] = ls.filter(func(e) -> bool: return e.boss).size()
+		if st == 3: en.animals._kong(ls[0], 0.0, 0.0, 30.0, 0.0); en.animals._summon(ls[0]); var called: Array = en.list.filter(func(e): return e.minion); ls.append_array(called); who["called"] = called.size()   # (those he calls down from the roof)
+		for e in ls:
+			var r = e.art; var sc: float = e.scale
+			if not (r is GorillaArt.Rig) or r.hull.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != GorillaArt.shader() or r.hair.material_override != r.hmat or r.hmat.shader != GorillaArt.fur() or r.big != e.boss or not e.no_far or e.far != null or r.lab != (st != 7): odd.push_back([st, "its body"]); break
+			if not (e.body as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty() or not e.legs.is_empty() or ["hips", "torso", "head", "chest", "armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR"].any(func(k: String) -> bool: return not e.rig.has(k)): odd.push_back([st, "some of the old body", e.rig.keys()]); break
+			var f: Array = ["x0", "x1", "z0", "z1"].map(func(k: String) -> float: return float(e.foot[k]) / sc)
+			if e.max_hp != (5200.0 if e.boss else (1300.0 if e.minion else 1000.0)) or sc != (3.0 if e.boss else 1.15) or e.mass != (40.0 if e.boss else 3.0 * 1.15) or absf(e.R - 0.7 * sc) > 1e-5 or absf(e.H - 1.75 * sc) > 1e-5 or range(4).any(func(i: int) -> bool: return absf(float(f[i]) - float(APE_FOOT[i])) > 1e-5): odd.push_back([st, "its numbers", e.boss, e.max_hp, sc, e.R / sc, e.H / sc, f, e.mass])
+	var B: Dictionary = Animals.KONG.boss; var M: Dictionary = Animals.KONG.minion; var ball: Array = Animals._balls("gorilla").map(func(b: Dictionary) -> Array: return [snappedf(b.r, 0.001), b.mult, b.weak])
+	check(APE + "the owner's \"고릴라 최고화질3d 모델로 만들어.\": the giant of stages 3 and 3-2, those he calls down and every gorilla of 3-1 are one sculpted body of the owner's photographs on bones of its own (GorillaArt), the old rig's joints left empty for the fight to lead and no box of it drawn, no baked mesh for far off; as strong, as big and as fast as they were, their blows, their footprint and the balls the bullets meet too",
+		who == {"3": 1, "called": 7, "3-2": 1, "3-1": 6} and big == {"3": 1, "3-2": 1, "3-1": 0} and odd.is_empty() and B.run == 7.6 and B.charge == 24.0 and B.punch == 500.0 and B.swing == 0.62 and M.run == 6.0 and M.charge == 12.0 and M.punch == 125.0 and M.swing == 0.72 and ball == [[0.27, 1.0, true], [0.6, 1.0, false], [0.5, 1.0, false], [0.38, 0.7, false]], [who, big, odd, ball])
+	_ape_ready(fxn, fxn._unseen.get_children() if fxn._unseen != null else [], bare, en.list.filter(func(e): return e.type == "gorilla")[0].art)
+	# (from here in 3-1, out in the open: one gorilla led about by hand)
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); Snd.keep_log = true
+	_ape_steps(en); GorillaArt._made = 0; _ape_ground(en, fxn); _ape_beats(en); _ape_strikes(S); _ape_far(en); _ape_heard(S); _ape_dies(en); _ape_blinks(en)
+	Snd.keep_log = false; Snd.played.clear(); _beast_free(S)
+
+## a gorilla of its own to be led about by hand: out in the open, 6 m off (big: the giant)
+func _ape_new(en: Enemies, big := false, at := Vector3(-30.0, 0, -60.0), yaw := 0.25) -> Enemies.Foe:
+	var e: Enemies.Foe = en.spawn("gorilla", at.x, at.z, {"kong": true, "yaw": yaw, "boss": big, "hp": 5200.0 if big else 1300.0, "scale": 3.0 if big else 1.15}); e.fury = false; e.angry = false; e.caged = false; e.wild = false; e.release_t = 0.0; e.state = "wander"; e.dist = 6.0; e.pos = at; e.g.position = at; e.roar_t = 1e9
+	e.k = {"mode": "chase", "t": 0.0, "combo": 0, "arm": 1, "hit": false, "chargeCd": 1e9, "jumpCd": 1e9, "summonCd": 1e9, "summons": 0, "engaged": 0.0, "called": true, "sit": 0.0}; e.art.last = at; e.art.next_blink = 999.0; e.art._afresh(); return e
+## its left eye in a blink: how low the edge of the upper lid comes and how high the lower one's (degrees over the eye's middle), and how far
+## before the eye they are then (m; the eyeball itself reaches 0.0236)
+func _ape_blinks(en: Enemies) -> void:
+	var e := _ape_new(en); var r = e.art; var M: Array = GorillaArt.meshes()[0].surface_get_arrays(0); var V: PackedVector3Array = M[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = M[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = M[Mesh.ARRAY_CUSTOM1]
+	var c: Vector3 = GorillaArt.REST[GorillaArt.LIDU]; var X := GorillaArt.LID_AX; var Z := X.cross(Vector3.UP); var rim := []
+	for i in V.size():
+		if V[i].distance_to(c) < 0.0228 or V[i].distance_to(c) > 0.04: continue
+		for j in 4: if wt[i * 4 + j] > 0.95 and int(bn[i * 4 + j]) in [GorillaArt.LIDU, GorillaArt.LIDL]: rim.push_back([i, int(bn[i * 4 + j]) == GorillaArt.LIDU])
+	var see := func() -> Array:   # [the upper edge's highest point, the lower edge's lowest, how near the eye's middle either comes]
+		var hi: Transform3D = (r.g[GorillaArt.HEAD] as Transform3D).affine_inverse(); var o := [-99.0, 99.0, 9.0]
+		for q: Array in rim:
+			var v := Vector4(V[q[0]].x, V[q[0]].y, V[q[0]].z, 1.0); var p := Vector3.ZERO
+			for j in 4: var k := int(bn[q[0] * 4 + j]) * 3; p += wt[q[0] * 4 + j] * Vector3(r.rows[k].dot(v), r.rows[k + 1].dot(v), r.rows[k + 2].dot(v))
+			var d := hi * p + (GorillaArt.REST[GorillaArt.HEAD] as Vector3) - c; var el := rad_to_deg(atan2(d.y, d.dot(Z))); o[2] = minf(o[2], d.length())
+			if q[1]: o[0] = maxf(o[0], el)
+			else: o[1] = minf(o[1], el)
+		return o
+	_ape_as(e, 0.0); for i in 30: r.sync(1.0 / 60.0, _rhino_eye(e))
+	var open: Array = see.call(); var shut := open; r.next_blink = 0.0; var gone := -1
+	for i in 30:
+		r.sync(1.0 / 60.0, _rhino_eye(e)); var o: Array = see.call()
+		if o[0] < shut[0]: shut = o
+		if gone < 0 and i > 6 and r.blink < 0.0: gone = i
+	var after: Array = see.call(); var all := [open, shut, after].map(func(o: Array) -> Array: return [roundi(o[0]), roundi(o[1]), snappedf(o[2] * 1000.0, 0.1)])
+	check(APE + "a blink shuts its eyes: the edge of the upper lid comes down upon the lower one's, before the eyeball and not into it, and is up again a quarter of a second after", rim.filter(func(q: Array) -> bool: return q[1]).size() >= 2 and rim.size() >= 5 and open[0] > 8.0 and open[1] < -40.0
+		and shut[0] < -18.0 and absf(shut[0] - shut[1]) < 12.0 and shut[2] > 0.0240 and gone > 8 and gone < 18 and absf(after[0] - open[0]) < 3.0, [all, gone, rim.size()])
+	en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+## what the fight has it at while it goes this fast (m/s, its own size)
+func _ape_as(e: Enemies.Foe, v: float) -> void: e.fury = v > 1.6; e.k.mode = "charge" if v > 7.0 else ("chase" if e.fury else "wander")
+## a hand's knuckles or the ball of a foot (0 the left hand, 1 the right, 2 the left foot, 3 the right), its own metres
+func _ape_end(r, i: int) -> Vector3:
+	var s := 1.0 - 2.0 * (i % 2); return r.g[GorillaArt.HAND + GorillaArt.RIGHT * (i % 2)] * (GorillaArt.KNUCKLES * Vector3(s, 1, 1)) if i < 2 else (r.g[GorillaArt.TOES + GorillaArt.RIGHT * (i % 2)] as Transform3D).origin
+## it does what the fight has it at (mode) for so long, by the fight's clock; each: called every frame with that clock
+func _ape_do(e: Enemies.Foe, mode: String, sec: float, each: Callable) -> void:
+	e.k.mode = mode; e.k.t = 0.0
+	for i in roundi(sec * 60.0): e.k.t += 1.0 / 60.0; e.art.sync(1.0 / 60.0, _rhino_eye(e)); each.call(float(e.k.t))
+
+## the three meshes of its body, the three of its hair and the three pictures (tools/gorilla makes them)
+func _ape_mesh() -> void:
+	var said := []; var bad := []; var P: Array = GorillaArt.PARENT; var NB: int = GorillaArt.NB
+	if P.size() != NB or GorillaArt.REST.size() != NB or range(NB).any(func(b: int) -> bool: return int(P[b]) >= b): bad.push_back("a bone before the one it hangs from")
+	for k in 6:
+		var m: ArrayMesh = GorillaArt.meshes()[k] if k < 3 else GorillaArt.hairs()[k - 3]; var a := m.surface_get_arrays(0); var f: int = m.surface_get_format(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var off := 0; var has := {}; var uv_off := 0; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var one_sided := 0; var middle := 0
+		for i in vs.size():
+			var s := 0.0; var left := 0.0
+			for j in 4:
+				var b := c0[i * 4 + j]; var q := c1[i * 4 + j]; s += q
+				if b != roundf(b) or b < 0.0 or b >= NB or q < 0.0: off += 1
+				elif q > 0.0: has[int(b)] = true; left += q * (0.0 if b < GorillaArt.LIDU else (1.0 if b < GorillaArt.LIDU + GorillaArt.RIGHT else -1.0))
+			if absf(s - 1.0) > 1e-3: off += 1
+			if (uv[i] - Vector2(0.5, 0.5)).abs()[(uv[i] - Vector2(0.5, 0.5)).abs().max_axis_index()] > (0.501 if k < 3 else 0.51): uv_off += 1   # (a tuft reads its colour a hair's breadth beside its root)
+			if k < 3 and absf(vs[i].x) < 1e-5: middle += 1; one_sided += int(absf(left) > 0.006)
+		var float_v: bool = (f >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT and (f >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT
+		var box := m.get_aabb(); var span := [snappedf(box.position.y, 0.001), snappedf(box.end.y, 0.01), snappedf(box.size.z, 0.01), snappedf(box.size.x, 0.01)]
+		if off > 0 or uv_off > 0 or not float_v or m.get_surface_count() != 1 or one_sided > 0 or (k == 0 and has.size() != NB): bad.push_back([k, off, uv_off, float_v, has.size(), one_sided, middle])
+		if k < 3 and (absf(box.position.y) > 0.006 or absf(box.end.y - 1.66) > 0.02 or absf(box.size.z - 1.76) > 0.03 or absf(box.size.x - 1.25) > 0.03 or absf(box.get_center().x) > 0.01): bad.push_back([k, "its size", span])
+		said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, vs.size(), span, middle])
+	var pics := []
+	for q: String in ["coat", "bump", "strands"]: var t: Texture2D = load("res://art/gorilla/gorilla_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(APE + "its three meshes by distance: the near one of some 45,000 triangles and hair of some 120,000 more, tuft by tuft, each next one a quarter of that or less, all on the same 71 bones (every corner on bones that are there, its weights 1 in all, kept as floats), one surface each (two calls a gorilla); its back 1.66 m high on its knuckles, 1.76 m from its heels to its hands, both on the ground; the points down its middle hang on its left bones as much as on its right ones, so that nothing opens there as it straddles; its coat, how its hide and its folds stand, the strands of a tuft",
+		bad.is_empty() and int(said[0][0]) > 40000 and int(said[0][0]) < 50000 and int(said[3][0]) > 110000 and int(said[3][0]) < 130000 and [[0, 1], [1, 2], [3, 4], [4, 5]].all(func(q: Array) -> bool: return int(said[q[1]][0]) * 3.4 < int(said[q[0]][0])) and int(said[0][3]) > 200 and pics == APE_PICS
+		and GorillaArt.shader().code.contains("uniform vec4 bones[%d];" % (NB * 3)) and GorillaArt.fur().code.contains("uniform vec4 bones[%d];" % (NB * 3)), [bad, said, pics])
+
+## its knuckles and its feet, from the walk to the giant's charge: each stands where it came down, the limbs reach them, and they fall in a gorilla's order
+func _ape_steps(en: Enemies) -> void:
+	var said := []; var bad := []; var GA := GorillaArt; var far: Array = GA.meshes()[2].surface_get_arrays(0); var lost := []; var fly := []
+	for q: Array in [[1.2, false], [2.53, true], [5.2, false], [8.0, true], [10.4, false]]:   # (m/s at its own size: wandering; the giant after you; the others after you; the giant's charge; the others')
+		var v: float = q[0]
+		for n: int in STARTS:
+			GA._made = n; var e := _ape_new(en, q[1]); _ape_as(e, v); var r = e.art; var sc: float = e.scale; var S := {"slip": 0.0, "gap": 0.0, "reach": 0.0, "lo": 9.0, "air": 0, "pair": 0, "n": 0, "odd": 0, "land": [], "top": -9.0, "low": 9.0}; var held: Array = [null, null, null, null]; var up := [0.0, 0.0, 0.0, 0.0]; var first := n == STARTS[0]; var i0 := [0]
+			_rhino_run(e, v * sc, 1.8, func(_t: float) -> void: pass)   # (into its stride)
+			var each := func(_t: float) -> void:
+				S.n += 1; i0[0] += 1; var n_air := 0
+				for i in 4:
+					var at := _ape_end(r, i); var short: float = at.distance_to(r.foot[i]); var k_s := "gap" if r.air[i] <= 0.0 else "reach"; S[k_s] = maxf(S[k_s], short)
+					if r.air[i] > 0.0: n_air += 1; held[i] = null; up[i] = r.air[i]; continue
+					if float(up[i]) > 0.0: S.land.push_back(i); up[i] = 0.0
+					var there: Vector3 = r._to_world(at) / sc
+					if held[i] == null: held[i] = there
+					S.slip = maxf(S.slip, Vector2(there.x - held[i].x, there.z - held[i].z).length())
+				if n_air == 4: S.air += 1
+				if (r.air[2] > 0.0) == (r.air[3] > 0.0): S.pair += 1   # (both hind feet up or down together)
+				for b in GA.NB:
+					var x: Transform3D = r.g[b]
+					if not x.origin.is_finite() or absf(x.basis.determinant() - 1.0) > 0.002: S.odd += 1
+				var h: float = (r.g[GA.HEAD] as Transform3D).origin.y; S.top = maxf(S.top, h); S.low = minf(S.low, h)
+				if first and i0[0] % 5 == 0: S.lo = minf(S.lo, _rhino_span(r, far).x)
+			_rhino_run(e, v * sc, 4.0 if v < 2.0 else 2.6, each)
+			var told := "slip %.1f cm, short %.1f cm (%.1f in the air), lowest %.1f cm, its head goes up and down %.0f cm" % [S.slip * 100.0, S.gap * 100.0, S.reach * 100.0, S.lo * 100.0, (S.top - S.low) * 100.0]; var air := snappedf(float(S.air) / S.n, 0.01); var two := snappedf(float(S.pair) / S.n, 0.01)
+			if S.slip > 0.03 or S.gap > 0.05 or S.reach > 0.17 or (first and (S.lo < -0.035 or S.lo > 0.03)) or S.odd > 0: bad.push_back([v, n, told, S.odd])
+			var right := true
+			if v < 2.0: right = _in_turn(S.land, [2, 1, 3, 0]) and air == 0.0
+			else: right = _in_turn(S.land, [2, 3, 0, 1]) and two > 0.75 and (v < 5.0 or air > 0.05) and air < 0.5
+			if not right: lost.push_back([v, n, S.land, air, two])
+			if first: said.push_back([v, told]); fly.push_back([v, air, two])
+			_rhino_gone(en, e)
+	check(APE + "going: its knuckles and its feet stand where they come down (each within 3 cm of its print till it lifts), its arms and its legs reach them (never more than 5 cm short), and no part of it is in the ground, from its walk of 1.2 m/s to the others' charge of 10.4",
+		bad.is_empty(), [bad, said])
+	check(APE + "its hands and feet fall as in the owner's film and in life: walking, a foot and a moment later the hand across from it, never all in the air; at a run both hind feet as one, then one hand and the other, and off the ground between",
+		lost.is_empty(), [lost, fly])
+	var w := _beast_ways(en, "gorilla")
+	check(APE + "through a fight's changes of pace (setting off, bolting, slowing, turning, pulling up; by eight different starts) no hand or foot on the ground is left more than 8 cm short of by its limb, nor more than 3 cm for more than a hundredth of the time",
+		float(w[0]) < 0.08 and float(w[1]) < 0.01, w)
+
+## at everything the fight has it at: nothing of it in the ground and its bones whole; the balls for its head and its breast go where
+## those are, a wound stays on the hide it went into; nothing from the fights' numbers
+func _ape_ground(en: Enemies, fxn: Fx) -> void:
+	var GA := GorillaArt; var far: Array = GA.meshes()[2].surface_get_arrays(0); var said := {}; var bad := []; var ball := 0.0; var at := {}; var jaw := {}; seed(4242); var want := randi(); var drew := 0   # (drew: how many of them took a number of the fight's)
+	for big: bool in [false, true]:
+		var e := _ape_new(en, big); var r = e.art; seed(4242)
+		for q: Array in [["wander", 2.0, "", false], ["sit", 3.0, "sit", false], ["chase", 1.5, "angry", true], ["roar", 1.4, "roar", true], ["beat", 1.8, "beat", true], ["windup", 0.32 if big else 0.8, "windup", true], ["punch", 0.62 if big else 0.72, "punch", true], ["stagger", 1.6, "flinch" if big else "dazed", true], ["recover", 1.7, "stride" if big else "winded", true], ["crouch", 0.5, "crouch", true], ["land", 0.6, "land", true]]:
+			var k: String = q[0]; e.fury = q[3]; e.k.sit = 99.0 if k == "sit" else 0.0; var o := {"lo": 9.0, "off": 0, "jaw": 0.0, "n": 0, "did": "", "hi": -9.0}
+			_ape_do(e, "wander" if k == "sit" else k, q[1], func(_t: float) -> void:
+				o.n += 1; ball = maxf(ball, (e.parts[0].o as Vector3).distance_to((r.g[GA.HEAD] * (GA.SKULL - (GA.REST[GA.HEAD] as Vector3))) * r.size + Vector3(0, 0, GA.OFF))); ball = maxf(ball, (e.parts[1].o as Vector3).distance_to((r.g[GA.CHEST] * (GA.BREAST - (GA.REST[GA.CHEST] as Vector3))) * r.size + Vector3(0, 0, GA.OFF)))
+				if o.n % 6 == 0: o.lo = minf(o.lo, _rhino_span(r, far).x)
+				o.jaw = maxf(o.jaw, r.gape); o.did = r.doing; o.hi = maxf(o.hi, (e.parts[0].o as Vector3).y)
+				for b in GA.NB: if not (r.g[b] as Transform3D).origin.is_finite(): o.off += 1)
+			var name_ := ("the giant " if big else "") + k; said[name_] = snappedf(o.lo, 0.001); at[name_] = snappedf(o.hi, 0.01); jaw[name_] = roundi(rad_to_deg(o.jaw))
+			if o.lo < -0.04 or o.lo > 0.03 or o.off > 0 or (q[2] != "" and o.did != q[2]): bad.push_back([name_, o])
+			for i in 70: _ape_do(e, "wander", 1.0 / 60.0, func(_t: float) -> void: pass)
+		drew += int(randi() != want); _rhino_gone(en, e)
+	# a shot into its flank, from its left: the wound on the ribs, wherever they are
+	var e2 := _ape_new(en); var r2 = e2.art; seed(4242)
+	for i in 40: r2.sync(1.0 / 60.0, _rhino_eye(e2))
+	var side := Vector3(cos(e2.yaw), 0, -sin(e2.yaw)); var hd: Transform3D = r2.g[GA.BACK]; var aim: Vector3 = r2._to_world(hd * (Vector3(0.0, 0.95, 0.12) - (GA.REST[GA.BACK] as Vector3))); var on: Vector3 = r2.hit(aim + side * 1.2, -side, false, 30.0, fxn); var w: Vector4 = r2.wound.at[0]; var there := Vector3(w.x, w.y, w.z)
+	r2.hit(e2.pos + Vector3(0, 1.6, 0) + side * 0.6, -side, true, 30.0, fxn); e2.fury = true; _rhino_run(e2, 6.0, 1.0, func(_t: float) -> void: pass); drew += int(randi() != want)
+	check(APE + "standing about, sat down on the grass, angry, roaring, beating its breast, low before a charge, striking, dazed, out of breath, gathered for the leap and down from it, the giant as the others: no part of it under the ground, and the balls the bullets meet for its head and its breast are wherever those are, up as it rears",
+		bad.is_empty() and ball < 0.001 and at.roar > at.chase + 0.3 and at["the giant roar"] > at["the giant chase"] + 0.3 and at.sit > 1.0, [bad, said, at, jaw, ball])
+	check(APE + "a wound is where the shot's line meets its hide and stays there: one in the ribs lies on the ribs at rest, and the blood leaves it there",
+		there.distance_to(Vector3(0.31, 0.95, 0.12)) < 0.10 and on.distance_to(aim) < 0.5 and r2.wound.n == 2, [there, on.distance_to(aim), r2.wound.n])
+	check(APE + "how it moves, looks about, starts at a hit, raises the dust and is heard draws nothing from the fight's random numbers: the same fight, shot for shot, as before it had them", drew == 0, [drew])
+	_rhino_gone(en, e2)
+
+## both fists on its breast, and the roar, held against the owner's film (gorilla-chest-beat-roar): both at once, not in turn; its head far
+## back and its mouth wide open all along; the voice comes out of the open mouth
+func _ape_beats(en: Enemies) -> void:
+	var GA := GorillaArt; var told := []; var bad := []
+	for big: bool in [false, true]:
+		var e := _ape_new(en, big); var r = e.art; e.fury = true; var row := []; e.dist = 6.0
+		for i in 60: r.sync(1.0 / 60.0, _rhino_eye(e))
+		Snd.played.clear()
+		_ape_do(e, "beat", 1.8, func(t: float) -> void:
+			var C: Transform3D = r.g[GA.CHEST]; var L: Vector3 = C.affine_inverse() * (r.g[GA.FING + 2] as Transform3D).origin + (GA.REST[GA.CHEST] as Vector3); var R: Vector3 = C.affine_inverse() * (r.g[GA.FING + 2 + GA.RIGHT] as Transform3D).origin + (GA.REST[GA.CHEST] as Vector3); var H: Vector3 = (r.g[GA.HEAD] as Transform3D).basis.z
+			row.push_back({"t": t, "apart": L.distance_to(Vector3(-R.x, R.y, R.z)), "l": L, "jaw": rad_to_deg(r.gape), "up": rad_to_deg(asin(clampf(H.y, -1.0, 1.0))), "loud": r.loud, "out": absf(L.x)}))
+		var at := func(t: float, k: String) -> float: return row[clampi(roundi(t * 60.0) - 1, 0, row.size() - 1)][k]
+		var beats: Array = GA.BLOWS.map(func(t: float) -> Array: return [snappedf(at.call(t, "out"), 0.01), snappedf(at.call(t + 0.16, "out"), 0.01)]); var apart := 0.0; var jaw := 99.0; var up := 99.0
+		for q: Dictionary in row:
+			if q.t > 0.45 and q.t < 1.5: apart = maxf(apart, q.apart); jaw = minf(jaw, q.jaw); up = minf(up, q.up)
+		var drums := Snd.played.count("gorilla_big_chest" if big else "gorilla_chest"); told.push_back({"fists from the middle at each blow and between": beats, "one against the other": snappedf(apart, 0.001), "mouth": roundi(jaw), "head up": roundi(up), "drums": drums})
+		if apart > 0.03 or jaw < 28.0 or up < 25.0 or drums != 4 or beats.slice(0, 3).any(func(b: Array) -> bool: return b[1] < b[0] + 0.12): bad.push_back(big)
+		_rhino_gone(en, e)
+	check(APE + "beating its breast goes by the owner's film: reared up, its head far back and its mouth wide open all along, both fists meet on its breast together (not in turn) and swing out wide again, four times, the hollow of its breast heard at each",
+		bad.is_empty(), [bad, told])
+	# its voices, held against its mouth from moment to moment (the fight sounds the roar 0.1 s into it, the beating 0.15 s)
+	var wrong := []; var long := {}
+	for q: Array in [["roar", "gorilla_roar", false, 1.4, 0.1], ["roar", "gorilla_big_roar", true, 1.4, 0.1], ["beat", "gorilla_beat", false, 1.8, 0.15], ["beat", "gorilla_big_beat", true, 1.8, 0.15]]:
+		var e := _ape_new(en, q[2]); var r = e.art; e.fury = true; var row := []; var cried := [false]
+		for i in 60: r.sync(1.0 / 60.0, _rhino_eye(e))
+		_ape_do(e, q[0], q[3], func(t: float) -> void:
+			row.push_back([rad_to_deg(r.gape), r.loud])
+			if not cried[0] and t >= float(q[4]) - 1e-3: cried[0] = true; r.cry(q[0]))   # (as the fight tells it: Animals.kong_say)
+		_ape_do(e, "chase", 1.0, func(_t: float) -> void: row.push_back([rad_to_deg(r.gape), r.loud]))
+		for take in Snd.takes(q[1]).size():
+			var pcm := _da_wav(q[1] + ("" if take == 0 else "__%d" % take)); var env := []; var top := 0.0
+			for i in pcm.size() / 2205:
+				var s := 0.0
+				for j in range(i * 2205, (i + 1) * 2205, 7): s += pcm[j] * pcm[j]
+				env.push_back(sqrt(s / 315.0)); top = maxf(top, env[-1])
+			var gone := 0.0
+			for i in env.size():
+				var t: float = float(q[4]) + (i + 0.5) * 0.05; var a: Array = row[clampi(roundi(t * 60.0) - 1, 0, row.size() - 1)]
+				if float(env[i]) > top * 0.1: gone = t
+				if float(env[i]) > top * 0.4 and float(a[0]) < 12.0: wrong.push_back([q[1], take, snappedf(t, 0.01), "heard with its mouth shut", roundi(a[0]), snappedf(a[1], 0.01)])
+			long[q[1] + str(take)] = [snappedf(gone, 0.01), snappedf(top, 0.01)]
+			if top < 0.12: wrong.push_back([q[1], take, "how loud", top])
+		_rhino_gone(en, e)
+	check(APE + "its voice comes out of its open mouth: wherever a roar or the cry of its beating is loud, its jaws are open, every take of it, the giant's and the others'", wrong.is_empty(), [wrong, long])
+
+## its skills: a fist as it lands is at your head, left and right in turn; the charge at a gallop, its teeth bared; the leap, off the ground
+## with its fists over its head and both of them down on it as it lands; down from the roof
+func _ape_strikes(S: Dictionary) -> void:
+	var en: Enemies = S.en; var GA := GorillaArt; var said := {}; var bad := []; var far: Array = GA.meshes()[2].surface_get_arrays(0)
+	for big: bool in [false, true]:
+		var K: Dictionary = Animals.KONG.boss if big else Animals.KONG.minion; var e := _ape_new(en, big, Vector3(-30.0, 0, -60.0), 0.0); var r = e.art; e.fury = true; var sc: float = e.scale; var who := "the giant" if big else "the others"
+		var you := e.pos + Vector3(0.0, 1.62, e.R + Player.R + float(K.reach) * 0.55); var eye := Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.0, 0) - you), you)
+		for i in 40: r.sync(1.0 / 60.0, eye)
+		var fists := []
+		for arm: int in [1, -1, 1]:
+			e.k.mode = "punch"; e.k.t = 0.0; e.k.arm = arm; var near := 9.0; var when := 0.0; var o := GA.HAND + (0 if arm > 0 else GA.RIGHT); var rest := 0.0; var other := GA.HAND + (GA.RIGHT if arm > 0 else 0); var y0: float = (r.g[other] as Transform3D).origin.y
+			for i in roundi(float(K.swing) * 60.0):
+				e.k.t += 1.0 / 60.0; r.sync(1.0 / 60.0, eye); var d: float = r._to_world((r.g[o] as Transform3D) * Vector3(0, -0.15, 0.03)).distance_to(you) / sc; rest = maxf(rest, absf((r.g[other] as Transform3D).origin.y - y0))
+				if d < near: near = d; when = float(e.k.t) / float(K.swing)
+			fists.push_back([snappedf(near, 0.01), snappedf(when, 0.01), snappedf(rest, 0.01)])
+		said[who] = {"fists": fists}
+		if fists.any(func(q: Array) -> bool: return q[0] > (0.34 if big else 0.30) or absf(q[1] - 0.5) > 0.08): bad.push_back([who, "its fists"])
+		for i in 40: e.k.mode = "chase"; r.sync(1.0 / 60.0, eye)
+		# the charge
+		e.k.mode = "windup"; e.k.t = 0.0; var y1: float = (r.g[GA.CHEST] as Transform3D).origin.y
+		for i in roundi(float(K.windup) * 60.0): e.k.t += 1.0 / 60.0; r.sync(1.0 / 60.0, _rhino_eye(e))
+		var low: float = y1 - (r.g[GA.CHEST] as Transform3D).origin.y; e.k.mode = "charge"; e.k.t = 0.0; var gape := 9.0; _rhino_run(e, float(K.charge), 0.8, func(t: float) -> void: if t > 0.35: gape = minf(gape, r.gape))
+		said[who].charge = [snappedf(low, 0.02), roundi(rad_to_deg(gape)), snappedf(r.pace, 0.1)]
+		if low < 0.05 or gape < deg_to_rad(18.0) or absf(r.pace - float(K.charge) / sc) > 0.6: bad.push_back([who, "its charge"])
+		if big:   # the leap, by the fight itself
+			for i in 60: e.k.mode = "chase"; r.sync(1.0 / 60.0, _rhino_eye(e))
+			var L: Dictionary = Animals.LEAP; e.k.mode = "crouch"; e.k.t = 0.0; e.k.tgx = e.pos.x; e.k.tgz = e.pos.z + 16.0; en.animals._leaps(e); var o := {"high": 0.0, "over": -9.0, "low": 9.0, "fists": 9.0, "at": 0.0, "left": 0.0, "stands": -9.0, "modes": []}; S.pl.pos = Vector3(0, 0, 60.0); Snd.played.clear(); var t := 0.0
+			while t < 4.0:
+				t += 1.0 / 60.0; var d := Vector2(S.pl.pos.x - e.pos.x, S.pl.pos.z - e.pos.z).length(); en.animals._kong(e, 1.0 / 60.0, t, d, e.yaw); e.g.position = e.pos; r.sync(1.0 / 60.0, _rhino_eye(e)); var md: String = e.k.mode
+				if o.modes.is_empty() or o.modes[-1] != md: o.modes.push_back(md); if md == "land": o.at = snappedf(t, 0.01)
+				var fy: float = minf((r.g[GA.HAND] as Transform3D).origin.y, (r.g[GA.HAND + GA.RIGHT] as Transform3D).origin.y)
+				if md == "air": o.high = maxf(o.high, e.pos.y / sc); o.over = maxf(o.over, fy - (r.g[GA.HEAD] as Transform3D).origin.y); o.left = maxf(o.left, r.aloft)
+				if md == "land": o.fists = minf(o.fists, fy)
+				if md == "land" and e.k.t > 0.1 and roundi(e.k.t * 60.0) % 4 == 0:
+					for h in 2: if r.air[h] <= 0.0: o.stands = maxf(o.stands, _ape_rests(r, far, GA.HAND + GA.RIGHT * h, GA.THUMB + 1 + GA.RIGHT * h))
+				if md in ["air", "land"]: o.low = minf(o.low, _rhino_span(r, far).x + e.pos.y / sc)
+				if md == "chase": break
+			said[who].leap = o; said[who].heard = Snd.played.duplicate()
+			if o.modes != ["crouch", "air", "land", "chase"] or o.high < 1.5 or o.over < 0.2 or o.fists > 0.30 or o.stands > 1.5 or o.low < -0.06 or o.left < 0.95 or Snd.played.count("gorilla_big_slam") != 1 or Snd.played.count("gorilla_big_bark") != 1: bad.push_back([who, "its leap"])
+		else:   # down from the roof
+			var p := _ape_new(en, false, Vector3(-30.0, 0, -60.0), 0.0); p.k = en.animals.dropping(); p.fury = true; p.pos.y = 10.0; p.vy = 0.0; Snd.played.clear(); var o := {"low": 9.0, "legs": 0.0, "t": 0.0, "last": 0.0}
+			while o.t < 3.0 and p.k.mode == "drop":
+				o.t += 1.0 / 60.0; en.animals._kong(p, 1.0 / 60.0, o.t, 30.0, p.yaw); p.g.position = p.pos; p.art.sync(1.0 / 60.0, _rhino_eye(p)); o.legs = maxf(o.legs, p.art.aloft); o.last = p.pos.y
+			for i in 40: p.k.mode = "chase"; p.art.sync(1.0 / 60.0, _rhino_eye(p)); o.low = minf(o.low, _rhino_span(p.art, far).x)
+			said[who].drop = o; said[who].heard = Snd.played.duplicate()
+			if o.legs < 0.95 or o.last > 0.02 or o.low < -0.05 or o.t < 0.5 or Snd.played.count("gorilla_land") != 1: bad.push_back([who, "down from the roof"])
+			_rhino_gone(en, p)
+		_rhino_gone(en, e)
+	S.pl.pos = Vector3(0, 0, 60.0); S.pl.vel = Vector3.ZERO
+	check(APE + "the owner's \"스킬동작 만들어.\": its fist is at your head the moment the fight lands it, left and right in turn, the giant's from over you; it sinks low before its charge and comes at a gallop with its teeth bared; the giant leaps with both fists over its head and brings them down on the ground as he lands, once heard, and stands on them (not a hand's breadth over it); those he calls hang loose from the roof and come down on all fours; and in none of it is any part in the ground",
+		bad.is_empty(), [bad, said])
+
+## drawn by distance, its shadow, the shade under it, a hit's glow; no two alike
+func _ape_far(en: Enemies) -> void:
+	var GA := GorillaArt; var e := _ape_new(en); var r = e.art; var M := GA.meshes(); var H := GA.hairs(); var got := []; var k: float = e.scale
+	for d: float in [7.8 * k, 8.2 * k, 26.5 * k]:
+		e.dist = d
+		for i in 6: r.sync(1.0 / 60.0, _rhino_eye(e))
+		got.push_back([r.lod, r.mi.mesh == M[r.lod], r.hair.mesh == H[r.lod], r.stand.mesh == M[1 if r.lod == 0 else 2], r.stand2.mesh == H[2], r.under.visible])
+	e.dist = 5.0; en.cast_shadow(e, true); r.sync(1.0 / 60.0, _rhino_eye(e)); var sh := [r.stand.visible, r.stand2.visible, r.mi.layers, r.hair.layers, r.under.layers]; en.cast_shadow(e, false); r.sync(1.0 / 60.0, _rhino_eye(e)); sh.append_array([r.stand.visible, r.stand2.visible])
+	en._glow(e, "flash"); var gl := [float(r.mat.get_shader_parameter("flash")) > 0.5, float(r.hmat.get_shader_parameter("flash")) > 0.5]; en._glow(e, ""); gl.append_array([float(r.mat.get_shader_parameter("flash")), float(r.hmat.get_shader_parameter("flash"))])
+	r.phone = true
+	for i in 4: r.sync(1.0 / 60.0, _rhino_eye(e))
+	var ph := [r.lod, r.mi.mesh == M[1], r.hair.mesh == H[1]]; r.phone = false; r.sync(1.0 / 60.0, _rhino_eye(e)); ph.push_back(r.lod); var st := Gfx.step; Gfx.step = 0; r.sync(1.0 / 60.0, _rhino_eye(e)); ph.append_array([r.lod, r.mi.mesh == M[1], r.hair.mesh == H[1]]); Gfx.step = st; r.sync(1.0 / 60.0, _rhino_eye(e)); ph.push_back(r.lod)
+	var same: bool = r.mat.get_shader_parameter("bones") == r.hmat.get_shader_parameter("bones"); _rhino_gone(en, e)
+	check(APE + "drawn by distance: the finest meshes within 8 m (for one of its size: 9; the giant's 24), the middle ones to 26 m (30, 78), the plainest beyond, its hair on the very bones of its body; the shade under it only as near as it can be told; its shadow cast by plainer meshes in the same pose (by nothing else of it), and only when the quality gives the animals shadows; a hit's glow in its own shaders; on a phone and at the lowest quality (낮음) never the finest",
+		got == [[0, true, true, true, true, true], [1, true, true, true, true, true], [2, true, true, true, true, false]] and sh == [true, true, 1, 1, 1, false, false] and gl == [true, true, 0.0, 0.0] and r.mi.material_overlay == null and ph == [1, true, true, 0, 1, true, true, 0] and same, [got, sh, gl, ph, same])
+	var size := []; var old := []
+	for i in 12: var o := _ape_new(en); size.push_back(o.art.size); old.push_back(float(o.art.mat.get_shader_parameter("silver"))); _rhino_gone(en, o)
+	var g := _ape_new(en, true); var giant := [g.art.size, float(g.art.mat.get_shader_parameter("silver"))]; _rhino_gone(en, g)
+	check(APE + "the giant is a silverback in his prime; of the others some have a silver back and most a dark one, and no two are of one size", giant == [1.0, 1.0] and old.count(old.max()) == 1 and old.filter(func(x: float) -> bool: return x > 0.5).size() in range(1, 9) and size.min() >= 0.93 and size.max() <= 1.03 and size.max() - size.min() > 0.04, [giant, size.min(), size.max(), old])
+
+## made ready as the stage begins (un: what Fx draws unseen just after Game.begin; bare: nothing of it in a stage without animals)
+func _ape_ready(fxn: Fx, un: Array, bare: bool, one: GorillaArt.Rig) -> void:
+	var M: Array = GorillaArt.meshes() + GorillaArt.hairs() + [GorillaArt._patch]; var names := ["near", "middle", "far", "hair", "middle hair", "far hair", "shade"]; var said := func(l: Array) -> Array:
+		var o := []
+		for m: MeshInstance3D in l:
+			if M.has(m.mesh): o.push_back([names[M.find(m.mesh)], m.layers != 1])   # (what it is; whether for the shadow)
+		return o
+	var one_set := [["near", false], ["hair", false], ["middle", false], ["middle hair", false], ["far", false], ["far hair", false], ["middle", true], ["far hair", true], ["far", true], ["far hair", true], ["shade", false]]
+	var got: Array = said.call(un); var small: bool = un.all(func(m: MeshInstance3D): return m.scale.x < 0.0011); one.phone = true; var tn := GorillaArt.warm(one); var ph: Array = said.call(tn); one.phone = false
+	for m: MeshInstance3D in tn: m.free()
+	var ph_set := [["middle", false], ["middle hair", false], ["far", false], ["far hair", false], ["shade", false]]
+	check(APE + "made ready as its stage begins, so the game does not stop at the first sight of one: its body and its hair at each distance, what casts its shadow and the shade under it, drawn too small to see for the first frames, lit and unlit (a phone: only what it draws); nothing in a stage without animals",
+		got == one_set + one_set and small and bare and ph == ph_set + ph_set, [got, small, bare, ph])
+
+## heard: a voice and blows of its own (tools/make_gorilla_sounds.py), its mouth going with it; its steps never at a shot's cost
+func _ape_heard(S: Dictionary) -> void:
+	var en: Enemies = S.en; var an: Animals = en.animals; var n := {}; var list: Array = Snd._players
+	for q: String in ["roar", "beat", "chest", "bark", "hurt", "die", "swing", "step", "land", "fall"]: n[q] = [Snd.takes("gorilla_" + q).size(), Snd.takes("gorilla_big_" + q).size()]
+	n.others = ["grunt", "hoot", "fist"].map(func(q: String) -> int: return Snd.takes("gorilla_" + q).size()); n.giant = ["growl", "slam"].map(func(q: String) -> int: return Snd.takes("gorilla_big_" + q).size())
+	var mouth := {}; var name_ := []
+	for big: bool in [false, true]:
+		var e := _ape_new(en, big); var r = e.art
+		for how: String in (["growl", "bark"] if big else ["grunt", "hoot", "bark"]):
+			Snd.played.clear(); Animals.kong_say(e, how); name_.append_array(Snd.played.duplicate()); var wide := 0.0; var out := 0.0; var lip0: float = ((r.g[GorillaArt.HEAD] as Transform3D).affine_inverse() * (r.g[GorillaArt.LIPU] as Transform3D)).origin.z
+			for i in 130: r.sync(1.0 / 60.0, _rhino_eye(e)); wide = maxf(wide, r.gape); out = maxf(out, ((r.g[GorillaArt.HEAD] as Transform3D).affine_inverse() * (r.g[GorillaArt.LIPU] as Transform3D)).origin.z - lip0)
+			mouth[("the giant's " if big else "") + how] = [roundi(rad_to_deg(wide)), roundi(out * 1000.0)]
+		Snd.played.clear(); Animals.cry(e); name_.append_array(Snd.played.duplicate()); if r.call != "bark": name_.push_back("its mouth shut")   # (the stage's own call for a beast to be heard: 3's opening, 3-1's stampede)
+		_rhino_gone(en, e)
+	# what it says now and then: left alone it grunts and hoots, after you it barks, the giant growls (out of a number the fight had drawn already)
+	var e1 := _ape_new(en); var words := {}
+	for hot: bool in [false, true]:
+		e1.fury = hot
+		for i in 20: e1.roar_t = 7.0 + (i + 0.5) / 20.0; var word := Animals.kong_word(e1); words[[hot, word]] = int(words.get([hot, word], 0)) + 1
+	e1.boss = true; words["giant"] = Animals.kong_word(e1); e1.boss = false; _rhino_gone(en, e1)
+	for p: AudioStreamPlayer in list: p.stop()
+	GorillaArt._step_at = 0.0; Snd.played.clear(); GorillaArt.tread("gorilla_step", 1.0, Vector3.ZERO); GorillaArt.tread("gorilla_step", 1.0, Vector3.ZERO); var once := Snd.played.count("gorilla_step")
+	for p: AudioStreamPlayer in list: p.stop()
+	var keep: float = Snd.volume; Snd.volume = 0.0001
+	for i in 7: var p7: AudioStreamPlayer = list[i]; p7.stream = Snd.takes("roar_grunt")[0]; p7.play()   # (seven of the twelve taken)
+	GorillaArt._step_at = 0.0; Snd.played.clear(); var left := Snd.spare(); GorillaArt.tread("gorilla_step", 1.0, Vector3.ZERO); var crowded := Snd.played.size()
+	for p: AudioStreamPlayer in list: p.stop()
+	Snd.volume = keep
+	check(APE + "the owner's \"울음소리, 포효소리, 스킬동작 만들어.\": a voice of its own for each thing it does, in several takes, the giant's deeper ones his own: the roar, the cry and the drum of its breast, the bark before a charge, a hit's grunt, its last breath; grunts and hoots left alone, his growl; the swing and the blow of a fist, the slam, its knuckles and feet, its landing and its fall. Its mouth goes with it (a bark opens it, for a hoot it puts its lips forward), also where the stage calls on a beast to be heard, and however many run, a step is never heard at the cost of a shot",
+		n == {"roar": [2, 2], "beat": [2, 2], "chest": [3, 3], "bark": [3, 2], "hurt": [3, 2], "die": [2, 1], "swing": [3, 2], "step": [4, 4], "land": [1, 0], "fall": [1, 1], "others": [4, 2, 2], "giant": [2, 2]} and name_ == ["gorilla_grunt", "gorilla_hoot", "gorilla_bark", "gorilla_bark", "gorilla_big_growl", "gorilla_big_bark", "gorilla_big_bark"]
+		and mouth.bark[0] > 18 and mouth.hoot[1] > 9 and mouth.grunt[0] < 12 and mouth["the giant's growl"][0] > 6 and words == {[false, "hoot"]: 6, [false, "grunt"]: 14, [true, "bark"]: 12, [true, "grunt"]: 8, "giant": "growl"} and once == 1 and left < 6 and crowded == 0, [n, name_, mouth, words, once, left, crowded])
+
+## how high over the ground the lowest of its hide on these bones is, cm of one of its size
+func _ape_rests(r, far: Array, from: int, to: int) -> float:
+	var V: PackedVector3Array = far[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = far[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = far[Mesh.ARRAY_CUSTOM1]; var M: PackedVector4Array = r.rows; var low := 9.0
+	for i in V.size():
+		var y := 0.0; var most := 0.0; var on := -1
+		for k in 4:
+			var w := wt[i * 4 + k]; var c := int(bn[i * 4 + k]); var m := M[c * 3 + 1]; y += w * (m.x * V[i].x + m.y * V[i].y + m.z * V[i].z + m.w)
+			if w > most: most = w; on = c
+		if on >= from and on <= to: low = minf(low, y)
+	return snappedf(low * 100.0, 0.1)
+
+## shot down: over on its side, away from the shot, and gone; the giant cut short in the middle of his roar
+func _ape_dies(en: Enemies) -> void:
+	var said := []; var bad := []; var GA := GorillaArt; var far: Array = GA.meshes()[2].surface_get_arrays(0); var list: Array = Snd._players
+	for q: Array in [["standing", 0.0, Vector3(1, 0, 0), false], ["at a run", 6.0, Vector3(-1, 0, 0), false], ["beating its breast", -1.0, Vector3(1, 0, 0), false], ["the giant roaring", -2.0, Vector3(-1, 0, 0), true]]:   # (what it was at; where the shot goes: from its right, from its left)
+		var e := _ape_new(en, q[3], Vector3(-30.0, 0, -60.0), 0.0); var r = e.art; var sc: float = e.scale; _ape_as(e, maxf(q[1], 0.0)); var vol: float = Snd.volume; var on := func() -> int: return list.filter(func(p: AudioStreamPlayer) -> bool: return p.playing and p.stream != null and p.stream.resource_path.get_file().begins_with("gorilla_big_roar")).size()
+		for p: AudioStreamPlayer in list: p.stop()
+		_rhino_run(e, maxf(q[1], 0.0) * 1.0, 1.0, func(_t: float) -> void: pass)
+		if q[1] < 0.0: e.fury = true; _ape_do(e, "roar" if q[3] else "beat", 0.6, func(_t: float) -> void: pass)
+		if q[3]: Snd.volume = 0.0001; Snd._frame_of.clear(); Snd.play("gorilla_big_roar", 1.0, e.pos)
+		var before: int = on.call(); Snd.played.clear(); var z0: float = e.pos.z; en.damage(e, 99999.0, e.pos + Vector3(0, sc, 0), q[2], false); var t := 0.0; var o := {"was": q[0], "lowest": 9.0}
+		while en.dying.has(e) and t < 9.0:
+			t += 1.0 / 60.0; en.update_dying(1.0 / 60.0)
+			if t < 2.4 and int(t * 60.0) % 4 == 0: o.lowest = minf(o.lowest, _rhino_span(r, far).x)
+			if absf(t - 2.4) < 0.009: var lay := _rhino_span(r, far); o.low = snappedf(lay.x, 0.01); o.high = snappedf(lay.y, 0.01); o.upright = snappedf(absf((r.g[GA.CHEST] as Transform3D).basis.y.y), 0.01); o.back = snappedf((r.g[GA.CHEST] as Transform3D).basis.y.x, 0.01); o.rests = [_ape_rests(r, far, GA.HEAD, GA.HEAD), _ape_rests(r, far, GA.HAND, GA.THUMB + 1), _ape_rests(r, far, GA.HAND + GA.RIGHT, GA.THUMB + 1 + GA.RIGHT), _ape_rests(r, far, GA.FOOT, GA.HALL), _ape_rests(r, far, GA.FOOT + GA.RIGHT, GA.HALL + GA.RIGHT)]
+		Snd.volume = vol; o.gone = snappedf(t, 0.01); o.slid = snappedf((e.pos.z - z0) / sc, 0.1); o.lowest = snappedf(o.lowest, 0.001); o.heard = Snd.played.duplicate(); o.cut = [before, on.call()]; said.push_back(o); var n_: String = "gorilla_big_" if q[3] else "gorilla_"
+		if e.alive or absf(t - 4.8) > 0.15 or o.upright > 0.25 or o.low < -0.05 or o.low > 0.05 or o.lowest < -0.05 or o.high < 0.4 or o.high > 1.05 or signf(o.back) != signf((q[2] as Vector3).x) or (o.rests as Array).slice(0, 3).any(func(h: float) -> bool: return h < -2.0 or h > 2.5) or (o.rests as Array).slice(3).any(func(h: float) -> bool: return h < -2.0 or h > 5.5) or Snd.played.count(n_ + "fall") != 1 or Snd.played.count(n_ + "die") != 1 or (q[3] and o.cut != [1, 0]): bad.push_back(q[0])
+		for p: AudioStreamPlayer in list: p.stop()
+	check(APE + "shot down its limbs go from under it and it goes over on its side, away from the shot (at a run it slides on first), its last breath and its fall heard once, and lies on the ground, its head, its hands and its feet too, till it sinks and is gone, 4.8 s on; nothing left of it. Going down no part of it goes through the ground, from a run, reared up or in the middle of a roar; and the giant's roar is cut short",
+		bad.is_empty() and float(said[1].slid) > 0.8 and absf(float(said[0].slid)) < 0.3 and en.dying.is_empty(), [bad, said])
 
 # ---------------- 1.100.0: stage 4's 드론 A, modelled from the owner's pictures and film (DroneArt, DroneBoom) ----------------
 ## The owner's (C-ㄱ-1): "이 드론A의 3D모델링을 만들어. 최고화질로. 윙윙거리는 소리와 폭파되는 모션과 사운드, 이펙트도 만들어." Its files,
@@ -24140,7 +24509,7 @@ func _packs() -> void:
 	# until then no build had them, as no stage showed them); in the other three builds they are in the game like the rest. 1.117.0: stage 8's and
 	# 2-2's giant too, each a pack of its own (PackList)
 	# (1.106.0: your own arms' fine meshes and pictures, which the web version goes without, ArmArt.fine; 1.107.0: the drone's, stage 4's robot's and the ship's pictures and the robot's finest mesh too, and the app as well)
-	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp",
+	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp", "art/gorilla/gorilla_coat.webp", "art/gorilla/gorilla_bump.webp",
 		"art/vulcan/vulcan.res", "art/vulcan/vulcan_mask.webp", "art/vulcan/vulcan_label.webp", "art/an2/an2.res", "art/an2/an2_mask.webp", "art/an2/an2_camo.webp", "art/an2/an2_mark.webp", "art/saetbyol/s4.res", "art/saetbyol/s9.res", "art/saetbyol/s4_mask.webp", "art/saetbyol/s9_mask.webp", "art/saetbyol/mark.webp", "art/singung/singung.res", "art/singung/gunner.res", "art/singung/helper.res", "art/singung/singung_mask.webp", "art/singung/singung_label.webp", "art/singung/gunner_mask.webp", "art/singung/gunner_skin.webp", "art/singung/helper_mask.webp", "art/singung/helper_skin.webp", "art/troops/airman.res", "art/troops/para.res", "art/troops/airman_mask.webp", "art/troops/airman_skin.webp", "art/troops/para_mask.webp", "art/troops/para_skin.webp", "art/airbase/sky.webp"]      # (the last twenty-eight: the final chapter's, 1.110.0)
 	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := {}; const REST := ["tests/*", "*.txt"]
 	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters[str(cfg.get_value(sec, "name"))] = Array(str(cfg.get_value(sec, "exclude_filter")).split(", "))
@@ -24549,7 +24918,7 @@ func _closing() -> void:
 		way.push_back(row); bare.free()
 	Gfx.fplus = was; hand.free(); body.free(); v.free(); var ih := 1 << (Gfx.IN_HAND - 1); var lamps: Array = S.w.lights.map(func(l: Light3D) -> bool: return l.light_cull_mask & own != 0)
 	check("the game closed on a computer (1.103.0; till then the engine stopped there in stage 4-2, and complained after stages 2, 3, 3-2 and 4-1 and in 3인칭): whatever is left out of the picture by its layers stays on one the lamps know and no camera sees: every kind of body's stand-in that casts no shadow just now, the first person's hands in 3인칭, a body before that camera; on the web, where nothing went wrong, on none, as before",
-		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5, "patrol": 4} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
+		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "gorilla": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5, "patrol": 4} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
 		and AoView.SOLID & own == 0 and FileAccess.get_file_as_string("res://scripts/main.gd").contains("cam.set_cull_mask_value(Gfx.STAND_IN, false)"), [seen, bad.slice(0, 6), way, lamps.size()])
 	# ---- 2-2's giant (1.105.0), whose body the lamps leave alone: as he was added he was put on the casters' layer too, which
 	# they light, and taken off it a frame later; closed then, the engine had ten lamps still holding him

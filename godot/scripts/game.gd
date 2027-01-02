@@ -259,6 +259,7 @@ func begin(stage_: int) -> void:
 		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
 		elif e.type == "gdrone": tiny.append_array(QueenArt.warm(e.art))
 		elif e.type == "patrol": tiny.append_array(PatrolArt.warm(e.art)); enemies.robots.kicks().warm(e.pos)
+		elif e.art is GorillaArt.Rig: tiny.append_array(GorillaArt.warm(e.art))   # (the ones he calls come down in the middle of the fight, (다음 버전))
 		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else (LionArt.warm(e.art) if e.art is LionArt.Rig else RhinoArt.warm(e.art)))
 	if duel != null: tiny.append_array(duel.marks.warm())
 	if enemies.colossus != null: tiny.append_array(enemies.colossus.warm())   # (2-2's giant: his other meshes, the road's wave and what he breaks, 1.102.0)

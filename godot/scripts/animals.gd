@@ -33,7 +33,7 @@ const HITS := {
 	"hippo": [[0, 1.0, 1.55, 0.45, true], [0, 1.05, 0.55, 0.72], [0, 1.0, -0.6, 0.72], [0, 0.4, 0, 0.5, false, 0.7]],
 	"rhino": [[0, 0.93, 1.48, 0.38, true], [0, 1.02, 0.5, 0.7], [0, 0.96, -0.6, 0.68], [0, 0.4, 0.62, 0.36, false, 0.7], [0, 0.4, -0.95, 0.36, false, 0.7]],   # (on the sculpted body, 1.98.0: as big as they were, the legs' one ball now two, one at each pair)
 	"elephant": [[0, 2.9, 1.9, 0.6, true], [0, 2.4, 0.7, 1.1], [0, 2.4, -0.8, 1.1], [0, 0.8, 0, 0.8, false, 0.7]],
-	"gorilla": [[0, 1.42, 0.55, 0.27, true], [0, 1.15, 0.25, 0.6], [0, 0.82, -0.12, 0.5], [0, 0.36, -0.1, 0.38, false, 0.7]],
+	"gorilla": [[0, 1.33, 0.956, 0.27, true], [0, 1.01, 0.484, 0.6], [0, 0.86, -0.1, 0.5], [0, 0.36, -0.27, 0.38, false, 0.7]],
 }
 const CAT_S := {"puma": 0.72, "lion": 1.0, "lionM": 1.08, "tiger": 1.06}
 # seat: where you sit, how fast it goes walking and running, how quickly it turns
@@ -201,44 +201,26 @@ static func quad_spec(type: String) -> Dictionary:
 	for sb in subs: sb.P = conv.call(sb.P)
 	return {"P": conv.call(P), "subs": subs, "legs": legs, "plain": plain, "hoof": "6f6c68" if type == "elephant" else "2a2420"}
 
-# ---------------- the browser game's KongKit: a gorilla on a rig of joints, posed every frame ----------------
+# ---------------- the gorillas: GorillaArt's body, and under it the browser game's KongKit: a rig of joints, posed every frame ----------------
 const KNUCKLE := {"lean": 0.6, "twist": 0.0, "head": -0.35, "aLx": -1.1, "aLy": 0.0, "aRx": -1.1, "aRy": 0.0, "fL": 0.15, "fR": 0.15, "lL": 0.0, "lR": 0.0, "sL": 0.0, "sR": 0.0, "y": 0.0}
 const KONG_HIP := 0.62
-var _kong_mat: StandardMaterial3D = null
-## a gorilla's build: a huge chest and shoulders, a silver saddle, long thick arms, short legs, the head sunk between the shoulders
+## a gorilla: one sculpted body ((다음 버전), the owner's five photographs and two films: GorillaArt) for the giant of 3 and 3-2, the ones
+## he calls and 3-1's troops, moving by where the fight takes it and what it is at. The old one's joints are kept, empty, for the
+## fight's code to turn. Its balls for the bullets (HITS) are as many and as big as they were, set on the new body: the head's and
+## the breast's go with them (GorillaArt.Rig)
 func kong_build(e: Enemies.Foe, boss: bool) -> void:
-	var fur := "1d1c1e"; var dark := "141315"; var skin := "37312e"; var silver := "9a9a9c" if boss else "4b4a4c"; var eye := "d33a1a" if boss else "c08a2a"
-	if _kong_mat == null: _kong_mat = StandardMaterial3D.new(); _kong_mat.vertex_color_use_as_albedo = true; _kong_mat.vertex_color_is_srgb = true; _kong_mat.roughness = 0.88
-	var key := "kong_" + ("boss" if boss else "small")
-	var mesh := func(parent: Node3D, k2: String, list: Array) -> void:
-		var mi := MeshInstance3D.new(); var kk := key + "_" + k2
-		if not en._meshes.has(kk): en._meshes[kk] = Gfx.kit_mesh(list)
-		mi.mesh = en._meshes[kk]; mi.material_override = _kong_mat; mi.set_meta("body", true); parent.add_child(mi)
 	var grp := func(parent: Node3D, at: Vector3, yxz := false) -> Node3D:
 		var n := Node3D.new(); n.position = at; parent.add_child(n)
 		if yxz: n.rotation_order = EULER_ORDER_YXZ
 		return n
 	var hips: Node3D = grp.call(e.g, Vector3(0, KONG_HIP, -0.1)); var torso: Node3D = grp.call(hips, Vector3.ZERO, true)
-	var body: Node3D = grp.call(torso, Vector3.ZERO)
-	mesh.call(body, "body", [[1.12, 0.86, 0.72, 0, 0.5, 0.05, fur], [0.86, 0.46, 0.62, 0, 0.1, 0.07, fur], [1.3, 0.38, 0.7, 0, 0.84, 0.02, fur],
-		[0.82, 0.56, 0.08, 0, 0.46, -0.33, silver], [0.66, 0.4, 0.06, 0, 0.54, 0.43, skin], [0.5, 0.3, 0.06, 0, 0.12, 0.39, skin]])
-	var chest: Node3D = grp.call(torso, Vector3(0, 0.5, 0.1))
-	var head: Node3D = grp.call(torso, Vector3(0, 0.95, 0.26))
-	mesh.call(head, "head", [[0.48, 0.46, 0.46, 0, 0.1, 0, fur], [0.22, 0.18, 0.34, 0, 0.37, -0.05, fur], [0.46, 0.1, 0.11, 0, 0.21, 0.22, dark],
-		[0.34, 0.26, 0.17, 0, -0.02, 0.24, skin], [0.32, 0.1, 0.19, 0, -0.16, 0.19, skin], [0.06, 0.04, 0.02, -0.1, 0.12, 0.282, eye], [0.06, 0.04, 0.02, 0.1, 0.12, 0.282, eye],
-		[0.12, 0.05, 0.03, 0, 0.0, 0.33, "201c1b"]])
-	var head_c: Node3D = grp.call(head, Vector3(0, 0.1, 0.05))
-	var rig := {"hips": hips, "torso": torso, "head": head, "chest": chest}
+	var rig := {"hips": hips, "torso": torso, "head": grp.call(torso, Vector3(0, 0.95, 0.26)), "chest": grp.call(torso, Vector3(0, 0.5, 0.1))}
 	for sx in [-1.0, 1.0]:
-		var a: Node3D = grp.call(torso, Vector3(sx * 0.68, 0.74, 0.08), true); mesh.call(a, "arm", [[0.38, 0.66, 0.38, 0, -0.3, 0, fur]])
-		var f: Node3D = grp.call(a, Vector3(0, -0.6, 0)); mesh.call(f, "fore", [[0.33, 0.6, 0.33, 0, -0.28, 0, fur], [0.4, 0.28, 0.42, 0, -0.62, 0.02, skin]])
-		var l: Node3D = grp.call(hips, Vector3(sx * 0.3, 0, -0.02)); mesh.call(l, "leg", [[0.36, 0.38, 0.38, 0, -0.16, 0.02, fur]])
-		var sh: Node3D = grp.call(l, Vector3(0, -0.32, 0.05)); mesh.call(sh, "shin", [[0.32, 0.26, 0.32, 0, -0.12, 0, fur], [0.36, 0.08, 0.48, 0, -0.27, 0.1, skin]])
-		var sd := "L" if sx < 0 else "R"; rig["arm" + sd] = a; rig["fore" + sd] = f; rig["leg" + sd] = l; rig["shin" + sd] = sh
-	e.rig = rig; e.body = body; e.legs.clear(); kong_pose(e, KNUCKLE, 1.0)   # (the footprint is taken in this pose)
-	# the head and chest hit spheres ride on the body (the browser game moves them with the pose every frame)
-	e.parts = [{"o": Vector3(0, 1.42, 0.55), "r": 0.27, "mult": 1.0, "weak": true, "bomb": false, "node": head_c}, {"o": Vector3(0, 1.15, 0.25), "r": 0.6, "mult": 1.0, "weak": false, "bomb": false, "node": chest},
-		{"o": Vector3(0, 0.82, -0.12), "r": 0.5, "mult": 1.0, "weak": false, "bomb": false}, {"o": Vector3(0, 0.36, -0.1), "r": 0.38, "mult": 0.7, "weak": false, "bomb": false}]
+		var sd := "L" if sx < 0 else "R"; var a: Node3D = grp.call(torso, Vector3(sx * 0.68, 0.74, 0.08), true); var l: Node3D = grp.call(hips, Vector3(sx * 0.3, 0, -0.02))
+		rig["arm" + sd] = a; rig["fore" + sd] = grp.call(a, Vector3(0, -0.6, 0)); rig["leg" + sd] = l; rig["shin" + sd] = grp.call(l, Vector3(0, -0.32, 0.05))
+	e.rig = rig; e.body = grp.call(torso, Vector3.ZERO); e.legs.clear(); kong_pose(e, KNUCKLE, 1.0)
+	e.parts = _balls("gorilla"); var lab := bool(World.STAGE_STYLE.get(en.stage, {}).get("lab", false))
+	e.art = GorillaArt.make(e, e.g, fx, lab, boss); e.art.phone = en.phone; e.art.shift = en.list.size(); e.no_far = true   # (its own three meshes by distance)
 
 ## ease the rig toward a pose (k: how far this frame)
 func kong_pose(e: Enemies.Foe, P: Dictionary, kk: float) -> void:
@@ -342,7 +324,7 @@ func provoke(e: Enemies.Foe) -> void:
 	if T.mode == "prey": e.state = "flee"; e.state_t = rnd(3, 5); return
 	if not e.angry:
 		e.angry = true
-		if T.mode == "gorilla": e.state = "roar"; e.state_t = 0.8; Snd.play("roar_beat", 1.0, e.pos); _feed("고릴라가 화났습니다!")
+		if T.mode == "gorilla": e.state = "roar"; e.state_t = 0.8; kong_say(e, "roar"); _feed("고릴라가 화났습니다!")
 		else: e.state = "chase"; cry(e, "growl")
 	if T.mode == "herd":
 		for o in en.list:
@@ -494,9 +476,11 @@ func strike(e: Enemies.Foe, dmg: float, kx: float, kz: float, kick: float) -> vo
 	player.vel.x += kx * kick; player.vel.z += kz * kick
 	if kick > 8.0: player.vel.y = 5.0; player.grounded = false
 
-## a beast's voice; the lions have their own (1.103.0), and their mouths go with it: a call, a growl, a snap (LionArt.Rig.cry)
+## a beast's voice; the lions have their own (1.103.0), and their mouths go with it: a call, a growl, a snap (LionArt.Rig.cry); so have
+## the gorillas ((다음 버전)): called on to be heard (stage 3's opening, 3-1's stampede) they bark
 static func cry(e: Enemies.Foe, how := "call") -> void:
 	if e.art is LionArt.Rig: Snd.play("lion_" + how, 1.0, e.pos); e.art.cry(how)
+	elif e.art is GorillaArt.Rig: kong_say(e, "bark")
 	else: Snd.play("roar_" + str(e.T.get("roar", "grunt")), 1.0, e.pos)
 
 ## the male lion's roar: every animal but the tigers kneels for a moment, gets back a third of its health, and from then on is faster
@@ -1131,7 +1115,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				var gx: float = slot.x + slot.nx * (en.stop_dist(e) + 0.25); var gz: float = slot.z + slot.nz * (en.stop_dist(e) + 0.25); var in_face := atan2(-slot.nx, -slot.nz)
 				if k.mode == "spunch":
 					var u: float = k.t / K.swing; move = false; _turn(e, in_face, 6.0, dt); lean = 0.32; rate = punch_pose(P, k.arm, u)
-					if not k.hit and u >= 0.5: k.hit = true; var at := Vector3(slot.x, 1.6, slot.z); tw.hurt(Safari.SIEGE.gorilla.dmg, at); Snd.play("thud", 1.0, at)
+					if not k.hit and u >= 0.5: k.hit = true; var at := Vector3(slot.x, 1.6, slot.z); tw.hurt(Safari.SIEGE.gorilla.dmg, at); Snd.play("gorilla_fist", 1.0, at)
 					if k.t >= K.swing:
 						k.combo -= 1; k.arm = -k.arm
 						if k.combo > 0: k.t = 0.0; k.hit = false
@@ -1155,7 +1139,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				var c: Dictionary = e.cage; var ix: float = c.w / 2 - 0.5 - e.R; var iz: float = c.d / 2 - 0.5 - e.R; k.wx = c.x + rnd(-ix, ix); k.wz = c.z + rnd(-iz, iz)
 		"cbeat":
 			move = false; lean = -0.1; beat_pose(P, k)
-			if not k.hit and k.t > 0.15: k.hit = true; Snd.play("roar_beat", 1.0, e.pos)
+			if not k.hit and k.t > 0.15: k.hit = true; kong_say(e, "beat")
 			if k.t > 1.8: set_mode.call("cidle")
 		"cpace":
 			var dx3 := float(k.wx) - e.pos.x; var dz3 := float(k.wz) - e.pos.z; var l3 := sqrt(dx3 * dx3 + dz3 * dz3)
@@ -1167,11 +1151,11 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 		"roar":
 			move = false; lean = -0.1; _turn(e, face_yaw, 4.0, dt)
 			P.lean = -0.1; P.aLx = -2.2; P.aLy = -0.8; P.aRx = -2.2; P.aRy = 0.8; P.head = -0.7; P.lL = -0.2; P.lR = -0.2; P.sL = 0.35; P.sR = 0.35; P.y = -0.05   # rears up and roars
-			if not k.hit and k.t > 0.1: k.hit = true; Snd.play("roar_beat", 1.0, e.pos); Snd.play("rage", 1.0, e.pos); player.shake = maxf(player.shake, 0.35)
+			if not k.hit and k.t > 0.1: k.hit = true; kong_say(e, "roar"); randi(); player.shake = maxf(player.shake, 0.35)
 			if k.t > 1.4: set_mode.call("chase"); k.engaged = 0.0
 		"drop":   # minions coming down from the roof
 			move = false; lean = 0.3; en._ground_move(e, 0.0, 0.0, dt); P.lean = 0.3; P.aLx = -2.4; P.aRx = -2.4; P.lL = -0.5; P.lR = -0.5; P.sL = 0.8; P.sR = 0.8
-			if e.pos.y <= Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R) + 0.01: Snd.play("thud", 1.0, e.pos); set_mode.call("chase"); _puff_at(e.pos, 6, 0.8, 0.8)
+			if e.pos.y <= Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R) + 0.01: kong_say(e, "land"); set_mode.call("chase"); _puff_at(e.pos, 6, 0.8, 0.8)
 		"chase":
 			var fd3 := Phys.flow_dir(e.pos.x, e.pos.z)
 			if dist < 40.0 and e.los: dirx = tx; dirz = tz
@@ -1179,18 +1163,18 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 			else: dirx = tx; dirz = tz
 			sp = K.run if dist > reach_p * 0.9 else 0.0; turn = 7.0
 			if dist < reach_p and (upright or m != null): set_mode.call("punch"); k.combo = randi_range(2, 4)
-			elif k.chargeCd <= 0.0 and dist > (float(CHARGE_FROM[0]) if e.boss else 5.0) and dist < float(CHARGE_FROM[1]) and e.los: set_mode.call("windup"); Snd.play("roar_grunt", 1.0, e.pos)
+			elif k.chargeCd <= 0.0 and dist > (float(CHARGE_FROM[0]) if e.boss else 5.0) and dist < float(CHARGE_FROM[1]) and e.los: set_mode.call("windup"); kong_say(e, "bark")
 			elif e.boss and k.jumpCd <= 0.0 and dist > float(LEAP.from[0]) and dist < float(LEAP.from[1]) and e.los: set_mode.call("crouch"); k.tgx = player.pos.x; k.tgz = player.pos.z; warn(k.tgx, k.tgz, SLAM_R); _leaps(e)
 			elif e.boss and k.summons < SUMMON_MAX and k.summonCd <= 0.0 and (e.hp < e.max_hp * float(CALL.under) or k.engaged > float(CALL.after)) and minions() < roundi(MINIONS_AT * (en.crew.more if en.crew != null else 1.0)): set_mode.call("beat")
 		"punch":   # big haymakers, left and right in turn
 			var S: float = K.swing; var u2: float = k.t / S; var side: int = k.arm
 			_turn(e, face_yaw, 5.0, dt); sp = 1.6 * sc if dist > reach_p * 0.7 else 0.0; dirx = tx; dirz = tz; lean = 0.2; rate = punch_pose(P, side, u2)
 			if u2 >= 0.38 and u2 < 0.62 and not k.hit and u2 >= 0.5:
-				k.hit = true; Snd.play("swoosh", 1.0, e.pos)
+				k.hit = true; kong_say(e, "swing")
 				var d := face_yaw - e.yaw; d = atan2(sin(d), cos(d))
-				if dist < reach_p + 0.5 and absf(d) < 1.3 and m != null and not (en.wind != null and en.wind.wide(e)): hurt_mount(K.punch * e.dmg_mul, e); Snd.play("thud", 1.0, player.pos)   # up on any animal: the one under you takes it
+				if dist < reach_p + 0.5 and absf(d) < 1.3 and m != null and not (en.wind != null and en.wind.wide(e)): hurt_mount(K.punch * e.dmg_mul, e); Snd.play("gorilla_fist", 1.0, player.pos)   # up on any animal: the one under you takes it
 				elif dist < reach_p + 0.5 and absf(d) < 1.3 and upright and not player.slip(e.pos):
-					player.hurt(K.punch * e.dmg_mul, e.pos, "head", true); Snd.play("thud", 1.0, player.pos)   # haymakers to the head
+					player.hurt(K.punch * e.dmg_mul, e.pos, "head", true); Snd.play("gorilla_fist", 1.0, player.pos)   # haymakers to the head
 					if not e.boss and not game.ended: bleed_add()   # a minion's blows open wounds; the boss's do not
 					var kv := 9.0 if e.boss else 5.0
 					player.vel.x += (cos(e.yaw) * -side + tx * 0.5) * kv; player.vel.z += (-sin(e.yaw) * -side + tz * 0.5) * kv; player.shake = maxf(player.shake, 0.55 if e.boss else 0.3)
@@ -1223,7 +1207,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 		"crouch":   # gathering for the leap
 			move = false; lean = 0.85; _turn(e, atan2(k.tgx - e.pos.x, k.tgz - e.pos.z), 8.0, dt)
 			P.lean = 0.85; P.lL = -1.0; P.lR = -1.0; P.sL = 1.5; P.sR = 1.5; P.y = -0.25; P.aLx = 0.3; P.aRx = 0.3; P.head = -0.6
-			if k.t >= float(LEAP.gather): var TT: float = LEAP.air; k.vx = (k.tgx - e.pos.x) / TT; k.vz = (k.tgz - e.pos.z) / TT; k.vy = 15.0 * TT / 2.0; k.air = TT; set_mode.call("air"); Snd.play("roar_grunt", 1.0, e.pos); _puff_at(e.pos, 8, 1.2 * e.scale, 1.0)
+			if k.t >= float(LEAP.gather): var TT: float = LEAP.air; k.vx = (k.tgx - e.pos.x) / TT; k.vz = (k.tgz - e.pos.z) / TT; k.vy = 15.0 * TT / 2.0; k.air = TT; set_mode.call("air"); kong_say(e, "bark"); _puff_at(e.pos, 8, 1.2 * e.scale, 1.0)
 		"air":
 			move = false; e.pos.x += k.vx * dt; e.pos.z += k.vz * dt; k.vy -= 15.0 * dt; e.pos.y = maxf(0.0, e.pos.y + k.vy * dt); lean = -0.1 if k.t / k.air < 0.62 else 0.5
 			var ua: float = k.t / k.air; P.lean = -0.1 if ua < 0.62 else 0.5; P.aLx = -2.9 if ua < 0.62 else -0.9; P.aRx = P.aLx; P.lL = -0.6; P.lR = -0.6; P.sL = 0.9; P.sR = 0.9; P.head = -0.4; rate = 8.0 if ua < 0.62 else 22.0
@@ -1231,7 +1215,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				# the slam: inside the ring you are dead, near it you are thrown
 				e.pos.y = 0.0; unwarn(); en.here()   # (whoever really is under it: WindWalk)
 				var dx4 := player.pos.x - e.pos.x; var dz4 := player.pos.z - e.pos.z; var d4 := maxf(sqrt(dx4 * dx4 + dz4 * dz4), 0.01)
-				Snd.play("quake", 1.0, e.pos); player.shake = maxf(player.shake, 0.25 + 0.6 * (1.0 - d4 / 30.0) if d4 < 30.0 else 0.0); Snd.buzz(200)
+				kong_say(e, "slam"); player.shake = maxf(player.shake, 0.25 + 0.6 * (1.0 - d4 / 30.0) if d4 < 30.0 else 0.0); Snd.buzz(200)
 				if fx:   # a ring of dust round the slam, and splinters
 					for i in 16: var a := i / 16.0 * TAU; fx.puff(Vector3(e.pos.x + cos(a) * SLAM_R * 0.8, 0.3, e.pos.z + sin(a) * SLAM_R * 0.8), 2, 1.2, 1.0)
 					fx.chunks(Vector3(e.pos.x, 0.3, e.pos.z), 10, 0.25, "wood")
@@ -1246,7 +1230,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 			if k.t >= float(LEAP.down): set_mode.call("chase")
 		"beat":   # chest-beating roar: seven gorillas come down
 			lean = -0.15; move = false; beat_pose(P, k); _turn(e, face_yaw, 3.0, dt)
-			if not k.hit and k.t > 0.15: k.hit = true; Snd.play("roar_beat", 1.0, e.pos)
+			if not k.hit and k.t > 0.15: k.hit = true; kong_say(e, "beat")
 			if k.t > 1.5 and not k.called: k.called = true; _summon(e)
 			if k.t > 1.8: set_mode.call("chase"); k.called = false; k.summonCd = rnd(CALL.every[0], CALL.every[1])
 	if ring_on and ring != null: ring.visible = fmod(k.t * 4.5, 1.0) < 0.75
@@ -1280,7 +1264,22 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 	e.roar_t -= dt
 	if e.roar_t <= 0.0:
 		e.roar_t = rnd(6, 12)
-		if dist < 40.0: Snd.play("roar_grunt", 1.0, e.pos)
+		if dist < 40.0:
+			if k.mode in ["roar", "beat", "cbeat"]: randi()   # (its mouth is busy)
+			else: kong_say(e, kong_word(e))
+
+## a gorilla's voice and the noise of what it does ((다음 버전): tools/make_gorilla_sounds.py, measured from the owner's two films), the
+## giant's its own takes; its mouth goes with what comes out of it (GorillaArt.Rig.cry). Where one sound was, one is: the fights'
+## random numbers go on as they did
+static func kong_say(e: Enemies.Foe, what: String) -> void:
+	Snd.play(("gorilla_big_" if e.boss else "gorilla_") + what, 1.0, e.pos)
+	if e.art is GorillaArt.Rig: e.art.cry(what)
+## what it has to say now and then: the giant growls; the others, left alone, grunt low and some of the times hoot to one another, and bark once they are after you
+static func kong_word(e: Enemies.Foe) -> String:
+	if e.boss: return "growl"
+	var some := fmod(e.roar_t, 1.0)   # (out of the time till the next one, drawn already)
+	if e.angry or e.fury: return "bark" if some < 0.6 else "grunt"
+	return "hoot" if some < 0.3 else "grunt"
 
 # ---------------- riding: a zebra from the floor, a giraffe from a zebra, an elephant from a giraffe ----------------
 func ride_ok(e: Enemies.Foe) -> bool:
