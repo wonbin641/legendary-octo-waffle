@@ -31,6 +31,7 @@ static func won_by() -> Dictionary:
 		if Store.save.best.has(k): out[r] = int(Store.save.best[k])
 	return out
 
+func rows() -> bool: return false   # (6-2's rows and the ring that mends are the plain's)
 func hall_at(race: String) -> Vector3: return Caldera.hall_at(race)
 func hall_front(race: String) -> Vector3: return Caldera.hall_front(race)
 func hall_spots(race: String) -> Array: return BannerPlain.spots_at(race, hall_at(race), hall_front(race))

@@ -44,11 +44,9 @@ func leads() -> bool: return c.host
 func tough() -> float: return c.more
 func many() -> int: return c.n
 func full(race: String) -> float: return float(Races.R[race].hp)
-func lives() -> int: return 0
 func won() -> void: pass
 func risen(_s: int) -> void: pass
 func seen() -> Realm.Fighter: return null
-func row(_s: int) -> String: return ""
 func swap(_s: int) -> void: pass
 func lying() -> bool: return rm != null and rm.me != null and not rm.me.alive
 func spent() -> bool: return lying() and rm.me.back_t <= 0.0

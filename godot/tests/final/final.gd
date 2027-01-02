@@ -1501,8 +1501,8 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	# ---- the stage and its map ----
 	var kinds := {}
 	for e in en.list: kinds[e.type] = int(kinds.get(e.type, 0)) + 1
-	final_check("stage 6-1 is the elves' Silverwood: a strip seven times as long as it is wide (308 m by 44), walked from the west end, where you start on a terrace facing east, to the Archmage's tower at the east end; a ravine across it; 60 elves at their posts (32 crossbows, 13 blade dancers, 9 longbows, 6 mages) and the Archmage",
-		World.stage_kind(10) == "wood" and W != null and absf((ElfWood.X1 - ElfWood.X0) / (2.0 * ElfWood.WZ) - 7.0) < 1e-6 and Phys.HALF == ElfWood.HALF and absf(pl.pos.x - (ElfWood.X0 + 8.0)) < 0.01 and absf(pl.pos.y - ElfWood.START_Y) < 0.01
+	final_check("stage 6-1 is the elves' Silverwood: a strip more than seven times as long as it is wide (338 m by 44; 308 until (다음 버전), when the owner had its crags made twice as long), walked from the west end, where you start on a terrace facing east, to the Archmage's tower at the east end; a ravine across it; 60 elves at their posts (32 crossbows, 13 blade dancers, 9 longbows, 6 mages) and the Archmage",
+		World.stage_kind(10) == "wood" and W != null and ElfWood.X1 - ElfWood.X0 == 338.0 and ElfWood.WZ == 22.0 and ElfWood.COURT - ElfWood.PIT_X1 == 60.0 and Phys.HALF == ElfWood.HALF and absf(pl.pos.x - (ElfWood.X0 + 8.0)) < 0.01 and absf(pl.pos.y - ElfWood.START_Y) < 0.01
 		and absf(-sin(pl.yaw) - 1.0) < 1e-6 and Phys.floor_y(67.0, 10.0) == ElfWood.PIT_Y and Phys.floor_y(40.0, 10.0) == 0.0 and gm.goal == 61 and en.list.size() == 61
 		and kinds == {"elf_ranger": 32, "elf_blade": 13, "elf_sniper": 9, "elf_mage": 6, "archmage": 1} and gm.boss != null and gm.boss.type == "archmage" and absf(gm.boss.pos.y - ElfWood.T_F3) < 0.01, [kinds, pl.pos])
 	final_check("no crate there holds a potion: the only things to break are the five gravity-spore puffballs, and nothing else on the map is a crate",
@@ -1519,14 +1519,14 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 		["the plank stair to the first deck", Vector3(-22, 0.5, 0), [[-13, 0], [-2, 13], [0.0, 13], [7.6, 13], [7.6, 15.4]], 8.0],
 		["the south decks and their bridges", Vector3(7.6, 8, 15.4), [[12.4, 15.4], [12.4, 13], [27.6, 13], [27.6, 15.4], [32.4, 15.4], [32.4, 13], [45.6, 13], [45.6, 15.4]], 8.0],
 		["the bridge across to the north decks", Vector3(27.6, 8, 15.4), [[27.6, 10.6], [30, 10.6], [30, -10.6], [32.4, -10.6]], 8.0],
-		["the north decks over the ravine to the crags", Vector3(32.4, 8, -10.6), [[32.4, -13], [45.6, -13], [45.6, -10.6], [50.4, -10.6], [50.4, -13], [64.6, -13], [64.6, -10.6], [69.4, -10.6], [69.4, -13], [83.6, -13], [83.6, -10.6], [88.4, -10.6], [88.4, -13], [92, -13]], 7.0],
-		["the crags' two tops", Vector3(92, 7, -13), [[94, -17], [101, -17], [104, -14]], 9.0],
-		["the gate, the crystal bridge, the gate", Vector3(20, 0, 1), [[46, 0], [53, 0], [81, 0], [88, 0], [100, -3]], 0.0],
+		["the north decks over the ravine to the crags", Vector3(32.4, 8, -10.6), [[32.4, -13], [45.6, -13], [45.6, -10.6], [50.4, -10.6], [50.4, -13], [64.6, -13], [64.6, -10.6], [69.4, -10.6], [69.4, -13], [83.6, -13], [83.6, -10.6], [88.4, -10.6], [88.4, -13], [100, -13]], 7.0],
+		["the crags' two tops", Vector3(100, 7, -13), [[106, -17], [112, -17], [122, -16]], 9.0],
+		["the gate, the crystal bridge, the gate", Vector3(20, 0, 1), [[46, 0], [53, 0], [81, 0], [88, 0], [109, -3], [121, -3], [133, 0], [143, 0]], 0.0],
 		["the west stair down into the ravine", Vector3(48, 0, 15), [[51.5, 15], [63, 15], [64, 8.5]], -6.0],
 		["the east stair up out of it", Vector3(64, -6, 10), [[70, -10], [71.5, -15], [83, -15], [86, -8]], 0.0],
-		["the hill of terraces to the round stone", Vector3(84, 0, 4), [[83, 9.5], [88.7, 9.5], [88.7, 13.3], [93.7, 13.3], [93.7, 16.9], [98.6, 16.9], [102, 16.5]], 10.42],
-		["the plank bridge to the library", Vector3(102, 10.42, 16.5), [[105, 10.8], [121, 10.8], [124.5, 9.0]], 10.0],
-		["the tower's first flight", Vector3(112, 0, 0), f1, 10.0],
+		["the hill of terraces to the round stone", Vector3(89.4, 0, 3), [[87.2, 9.5], [95.4, 9.5], [95.4, 13.3], [105.2, 13.3], [105.2, 16.9], [115, 16.9], [122, 16.5]], 10.42],
+		["the plank bridge to the library", Vector3(122, 10.42, 16.5), [[129, 10.8], [151, 10.8], [154.5, 9.0]], 10.0],
+		["the tower's first flight", Vector3(142, 0, 0), f1, 10.0],
 		["the gallery round to the east", Vector3(T.x - 12.0, 10, 0.5), ring.call(12.0, 180.0, 0.0, 36), 10.0],
 		["the second flight to the observatory", Vector3(T.x + 9.3, 10, 0), ring.call(9.3, 0.0, -355.0, 72), 20.0],
 		["round the great sphere", Vector3(T.x - 5.0, 20, 0), ring.call(5.0, 180.0, -180.0, 36), 20.0]]
@@ -1565,13 +1565,13 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	var air_in := w.air_k(); var air_d: float = float(w.fog_mat.get_shader_parameter("density")); var air_c: Vector3 = w.fog_mat.get_shader_parameter("disp")
 	g.shots += 1; _wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var hid_shot := W.hides(pl, 20.0)
 	_wood_tick(gm, en, pl, g, pr, w, cam, 2.2); var hid_again := W.hides(pl, 20.0)
-	var full_hp: float = pl.max_hp   # (6-1 on your own: one of the elf's warriors, its own 500)
+	var full_hp: float = pl.max_hp   # (6-1 on your own: the elf's 1000)
 	_wood_hp(gm, pl, full_hp - 5.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_full := pl.hp
 	pl.pos = Vector3(ElfWood.WELL.x + 9.0, 0.0, ElfWood.WELL.z); _wood_hp(gm, pl, 400.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_out := pl.hp; var hid_out := W.hides(pl, 20.0)
 	var air_out := w.air_k(); var mist_out := W.mist; var air_d0: float = float(w.fog_mat.get_shader_parameter("density"))
 	_wood_tick(gm, en, pl, g, pr, w, cam, 4.5); var mist_off := W.mist
-	final_check("the moonwell: its water mends you 30 a second (the owner's, 1.33.0: twice the 15 it was; never past full: the elf's 500 here, 1.36.0), nowhere else does anything; hold it five seconds and mist rises over the pavilion, in which nobody farther off than 9 m sees you until you fire (two seconds, then hidden again); out of the water the mist thins away",
-		absf(well_hp - 460.0) < 1.0 and is_equal_approx(ElfWood.WELL_HEAL, 30.0) and mist_2s == 0.0 and not hid_2s and mist_on == 1.0 and hid_far and not hid_near and not hid_shot and hid_again and full_hp == 500.0 and well_full == full_hp and well_out == 400.0 and not hid_out and mist_off == 0.0,
+	final_check("the moonwell: its water mends you 30 a second (the owner's, 1.33.0: twice the 15 it was; never past full: the elf's 1000 here, (다음 버전)), nowhere else does anything; hold it five seconds and mist rises over the pavilion, in which nobody farther off than 9 m sees you until you fire (two seconds, then hidden again); out of the water the mist thins away",
+		absf(well_hp - 460.0) < 1.0 and is_equal_approx(ElfWood.WELL_HEAL, 30.0) and mist_2s == 0.0 and not hid_2s and mist_on == 1.0 and hid_far and not hid_near and not hid_shot and hid_again and full_hp == 1000.0 and well_full == full_hp and well_out == 400.0 and not hid_out and mist_off == 0.0,
 		[well_hp, mist_2s, mist_on, hid_far, hid_near, hid_shot, hid_again, full_hp, well_full, well_out, mist_off])
 	final_check("inside the moonwell's mist the air itself thickens (the owner's, 1.33.0: so you cannot see ahead): the fog drawn to the mist's pale colour, half gone at 2.8 m and all at 5; a step out of its dome and the stage's own air again, though the mist itself still hangs there",
 		air_in == 1.0 and is_equal_approx(air_d, ElfWood.MIST_DENSITY) and air_c.is_equal_approx(ElfWood.MIST_FOG) and 1.0 - exp(-pow(ElfWood.MIST_DENSITY * 5.0, 2.0)) > 0.89
@@ -1645,8 +1645,8 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	la.sway = 0.05; pl.reset(lat.x, lat.z, -PI / 2.0); pl.pos.y = 0.0; g.reset(["pistol"]); g.cur = "pistol"; g.cooldown = 0.0; pl.yaw = 0.0; pl.pitch = 0.0; pl.pos = Vector3(lat.x, lat.y - Player.EYE - 0.3, lat.z + 8.0); pl.update(0.0, cam, 0.0)
 	g.fire(Vector3(0, 0, -1)); var lan_gun := float(la.sway)
 	la.sway = 0.05; pl.pos = Vector3(lat.x, lat.y - 1.2, lat.z + 1.0); pl.vel = Vector3(7.0, 0, 0); W.update(1.0 / 30.0, pl); var lan_run := float(la.sway) > 0.05
-	final_check("the lanterns on their threads (18): a shot that passes within a metre of one sets it swinging (a missed shot from your gun does), and so does running close by; one farther off hangs still",
-		W.lanterns.size() == 18 and absf(lan_shot[0] - 0.6) < 1e-6 and absf(lan_shot[1] - 0.05) < 1e-6 and absf(lan_gun - 0.6) < 1e-6 and lan_run, [lan_shot, lan_gun, lan_run])
+	final_check("the lanterns on their threads (20; 18 until the crags were made twice as long, (다음 버전)): a shot that passes within a metre of one sets it swinging (a missed shot from your gun does), and so does running close by; one farther off hangs still",
+		W.lanterns.size() == 20 and absf(lan_shot[0] - 0.6) < 1e-6 and absf(lan_shot[1] - 0.05) < 1e-6 and absf(lan_gun - 0.6) < 1e-6 and lan_run, [lan_shot, lan_gun, lan_run])
 	# the amplifying circle
 	pl.reset(-60.0, 0.0, 0.0); _wood_alone(en); fk.clear(); pr.clear()
 	var amp := ElfWood.AMP
@@ -1819,7 +1819,7 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	var west := TacMap.strip_at(Vector2.ZERO, k6, -100.0, 5.0); var west2 := TacMap.strip_at(Vector2.ZERO, k6, -20.0, 5.0); var east := TacMap.strip_at(Vector2.ZERO, k6, 100.0, 5.0); var edge_w := TacMap.strip_at(Vector2.ZERO, k6, ElfWood.X0, 0.0); var edge_e := TacMap.strip_at(Vector2.ZERO, k6, ElfWood.X1, 0.0)
 	var leg6: Array = tm6.legend(true).map(func(it): return str(it[1]))
 	final_check("its map: the strip folded once on the square, the west half the upper band and the east half the lower one, both the picture's full width; the four parts of the way named, the moonwell and the boss marked, a mark for each of the 61; the legend names the four kinds of elf, the boss, the moonwell, the portals, the puffballs and the planks in the boughs",
-		west.y < east.y and absf(west.y - west2.y) < 1e-6 and absf(west2.x - west.x - 80.0 * k6) < 1e-3 and absf(east.x - west.x - (100.0 - (-100.0 - ElfWood.X0)) * k6) < 1e-3 and edge_w.x >= 0.0 and edge_e.x <= 600.0 and east.y + (ElfWood.WZ - 5.0) * k6 < 600.0
+		west.y < east.y and absf(west.y - west2.y) < 1e-6 and absf(west2.x - west.x - 80.0 * k6) < 1e-3 and TacMap.STRIP_W == (ElfWood.X1 - ElfWood.X0) * 0.5 and absf(east.x - west.x - (100.0 - TacMap.FOLD - (-100.0 - ElfWood.X0)) * k6) < 1e-3 and edge_w.x >= 0.0 and edge_e.x <= 600.0 and east.y + (ElfWood.WZ - 5.0) * k6 < 600.0
 		and rc6.dots() == 61 and ["은빛 경계림", "달샘 회랑", "공명 수정 협곡", "대마법사의 탑", "달샘", "보스", "시작하는 곳", "N ↑", "20m"].all(func(t6): return rc6.texts.has(t6))
 		and ["석궁병", "바람검사", "저격수 · 나무 위", "비전술사", "보스 · 대마법사", "달샘 · 체력 회복", "포탈 · 점선 끝으로 이동", "포자 버섯 · 쏘면 상승 기류", "나무 위 발판과 다리"].all(func(t6): return leg6.has(t6)) and not leg6.has("나무 상자"), [west, east, rc6.dots(), leg6])
 	var snd_bad := []; var snd_used := {}; var snd_re := RegEx.new(); snd_re.compile("\"(elf_[a-z]+)\"")
@@ -2105,18 +2105,20 @@ func _plain_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: W
 	final_check("6-2's map: a square of grass 144 m a side inside cliffs (you are stopped at 72 m), a landmark in each corner 50 m out both ways (the elves' north-west, the dwarves' north-east, the orcs' south-west, the demons' south-east), each landmark's boxes carrying it, groves and boulders for cover, and waypoints over the open ground with a way across",
 		corners_ok and spots_ok and walled and boxed and rm.ai.nodes.size() > 150 and way.size() >= 2 and P.trees.size() > 20 and P.rocks.size() >= 20, [corners_ok, spots_ok, walled, boxed, rm.ai.nodes.size(), way.size(), P.trees.size(), P.rocks.size()])
 	# ---- who stands on it first ----
-	var lone: bool = rm.all.size() == 1 and me.race == "orc" and md.mine == "orc" and md.halls.orc.team == "us" and ["elf", "dwarf", "demon"].all(func(r): return md.halls[r].team == "them")
-	var at_home: bool = near_hall.call(me.pos, "orc", 12.0)
+	# (the four peoples' rows, (다음 버전): twelve of each; you behind yours. What the landmarks do is looked at with them off the field, for one calls nobody while three of its own stand)
+	var lone: bool = rm.all.size() == 49 and Races.ORDER.all(func(r): return md.row_of(r).size() == 12) and me.race == "orc" and md.mine == "orc" and md.halls.orc.team == "us" and ["elf", "dwarf", "demon"].all(func(r): return md.halls[r].team == "them")
+	var at_home: bool = me.pos.distance_to(-BannerPlain.front("orc") * (BannerPlain.ROW + ModePlain.BEHIND)) < 0.1
 	var prep0 := md.phase == "prep" and absf(md.phase_t - ModePlain.PREP) < 0.5 and md.altar_ok() and md.held(me)
 	step.call(ModePlain.PREP + 0.2)
 	var fighting := md.phase == "fight"
+	for f: Realm.Fighter in rm.all.duplicate(): if md.line.has(f.id): rm.drop(f)
 	step.call(8.0)
 	var first := {}
 	for r: String in Races.ORDER: first[r] = md.of(r).size()
 	var roles_first: Array = md.of("elf").map(func(f): return md.role[f.id])
 	var hardy: bool = md.of("dwarf").all(func(f): return absf(f.max_hp - float(Races.R.dwarf.hp) * ModePlain.HARDY) < 0.01)
 	var teams: bool = md.of("orc").all(func(f): return f.team == "us") and md.of("demon").all(func(f): return f.team == "them")
-	final_check("6-2 begins with you alone at your own people's landmark with ten seconds to get ready (the rune altar open, no blows), then each landmark summons one of its people before its door: yours an ally, the other three foes, each the first of his to keep watch at home; the summoned three quarters as hardy as in a battle of five",
+	final_check("6-2 begins with you behind your own people's row, twelve of each people in theirs, with ten seconds to get ready (the rune altar open, no blows); and with nobody of its own standing each landmark summons one of its people before its door: yours an ally, the other three foes, each the first of his to keep watch at home; the summoned three quarters as hardy as in a battle of five",
 		lone and at_home and prep0 and fighting and first == {"elf": 1, "dwarf": 1, "orc": 1, "demon": 1} and roles_first == ["guard"] and hardy and teams and rm.all.size() == 5, [lone, at_home, prep0, fighting, first, roles_first, hardy, teams, rm.all.size()])
 	# ---- the caps and the parts they play ----
 	for i in 5:
@@ -2179,8 +2181,8 @@ func _plain_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: W
 	# ---- the screens ----
 	var H := md.hud()
 	var hud_ok: bool = (H.halls as Array).size() == 4 and not bool(H.roster) and (H.halls as Array).filter(func(q): return bool(q.mine)).size() == 1 and str(H.title).begins_with("네 깃발 평원")
-	final_check("6-2's screen: the four landmarks at the top (yours marked, a broken one crossed out) with no rosters; the map's four marks (yours blue), the view's marks on theirs still standing; the battle's own music",
-		hud_ok and md.tac().size() == 4 and str(md.tac()[2].c) == "5f9cff" and md.marks().size() == 2 and TacMap.half_of(11) == BannerPlain.HALF, [H, md.marks().size()])
+	final_check("6-2's screen: the four landmarks at the top (yours marked, a broken one crossed out) with no rosters; the map's four marks (yours blue) and the ring in the middle that mends, the view's marks on theirs still standing; the battle's own music",
+		hud_ok and md.tac().size() == 5 and str(md.tac()[2].c) == "5f9cff" and str(md.tac()[4].label) == "회복의 원" and md.marks().size() == 2 and TacMap.half_of(11) == BannerPlain.HALF, [H, md.marks().size()])
 	# ---- falling, coming back, and the end of it ----
 	reset_test_state(); Store.settings.realmRace = "demon"; gm.begin(11); rm = gm.rm; md = rm.mode; kit = rm.kit; me = rm.me; P = w.plain; rm.ai_off = true; md.set_phase("fight")
 	for r: String in Races.ORDER: md.next[r] = 999.0
@@ -2844,7 +2846,7 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 	for f: Realm.Fighter in party: f.gauge = 0.0
 	put.call(you, ModeRaid.ALTAR_B); step.call(0.1)
 	var shards1 := rm.me.shards
-	var cored: bool = md.core_taken and party.all(func(f): return f.gauge >= float(Races.GAUGE.max)) and shards1 - shards0 == int(ModeRaid.SHARDS.core)
+	var cored: bool = md.core_taken and party.all(func(f): return f.gauge >= Races.full(f.race)) and shards1 - shards0 == int(ModeRaid.SHARDS.core)
 	put.call(you, ModeRaid.ALTAR_B + Vector3(1.8, 0, 2.2)); var altar_b := md.altar_ok()
 	final_check("Karnok down: the top floor's east door opens and he leaves the corrupted core there: whoever takes it fills every one of the party's ultimates and gives each 400 shards, and the rune altar beside it wakes",
 		md.cleared.has(3) and top_open and cored and altar_b, [md.cleared, top_open, cored, altar_b, shards0, shards1])

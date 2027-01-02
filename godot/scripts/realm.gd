@@ -315,7 +315,7 @@ func shield(f: Fighter, amount: float, cap: float, by: Fighter = null) -> float:
 
 func gain(f: Fighter, pts: float) -> void:
 	if f == null or f.ult_t > 0.0 or pts <= 0.0: return
-	var full := float(Races.GAUGE.max); var was := f.gauge
+	var full := Races.full(f.race); var was := f.gauge
 	f.gauge = minf(full, f.gauge + pts)
 	if f.me and was < full and f.gauge >= full: Snd.play("rm_ult_ready"); game.say_feed("비전 비기 준비 완료 · X")
 
@@ -403,9 +403,9 @@ func down(v: Fighter, by: Fighter, o := {}) -> void:
 		if by != null and by.me: game.say_feed(v.name + how); Snd.play("kill"); game.stats.kills += 1; game.kills += 1
 		elif v.me:
 			if not v.alive and not v.recap.is_empty() and mode.recap(): game.say_feed(recap_line(v.recap))   # (the siege: with what, and the blow's worth)
-			elif not v.alive: game.say_feed((by.name + "에게" if by != null else "전장에서") + " 쓰러졌습니다")   # (on your own in the wood, the next of your four up: the mode says who fell)
+			elif not v.alive: game.say_feed((by.name + "에게" if by != null else "전장에서") + " 쓰러졌습니다")   # (up again there and then, by a mode's own rule: nothing said of it)
 		elif by != null: game.say_feed(by.name + " → " + v.name)
-	if v.me and player != null and not v.alive:   # (on your own in the wood: the next of your four has stepped in, on your feet)
+	if v.me and player != null and not v.alive:   # (not up again there and then)
 		player.out = true; player.hp = 0.0; player.vel = Vector3.ZERO; player.dash_t = 0.0; guns.trigger = false; guns.ads_held = false
 		if game != null and not game.cont_on: game.say_banner("쓰러졌습니다", "" if not v.recap.is_empty() else mode.down_line(v), 2.0); Snd.play("thud")   # (the siege's card says when you are back; over the continue screen, 6-B on your own: nothing)
 

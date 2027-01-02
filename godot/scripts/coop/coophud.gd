@@ -122,7 +122,6 @@ func _list(c: Crew, a: float) -> void:
 		var f: Friend = c.pals[s]; var h := how(f); var r := Rect2(x, y, LIST_W, ROW - 4.0); var k := col(s); var off := h != "" and not lies(f)
 		draw_rect(r, Color(Ui.NIGHT, 0.62 * a)); draw_rect(Rect2(x, y, 3.0, r.size.y), Color(k, a * (0.4 if off else 1.0)))
 		var used := ("코인 %d" % f.coins) if f.coins > 0 else ""
-		if c.own is CrewRealm: used = c.own.row(s) + (" · " + used if used != "" else "")   # (the warriors he has left)
 		var right: String = h if h != "" else used; var w := 0.0
 		if right != "": w = m.hudd._w(m.f_bold, right, 11) + 8.0; _t(m.f_bold, right, Vector2(r.end.x - 7.0, y + 4.0), 11, Color(Ui.ALARM if lies(f) else Ui.STEEL, a), "right")
 		var nm := _cut(f.name, LIST_W - 20.0 - w, 13); _t(m.f_bold, nm, Vector2(x + 10.0, y + 2.0), 13, Color(Ui.STEEL if off else Ui.INK, a))

@@ -120,7 +120,7 @@ var rm: Realm = null                  # stage 6's team battles (the sanctum, the
 # 등도 회복되고. … 코인을 쓰면 이펙트와 함께 주위 적들에게 약간의 넉백, 중간보스나 보스에겐 약간의 경직(0.5초정도)를 줘." (and
 # 1.76.0's: "죽은 상태에서 사용하면 0.5초간 무적, 탄창 풀, 장전 풀, 체력 풀"). A fall on your own holds the stage over the continue
 # screen (main's "cont", CONT_T s): what the stage gave you stays till you give up or the count runs out. Not in a team mode (you
-# are back at your base there anyway) nor 6-1 on your own (its warriors are its lives): can_continue
+# are back at your base there anyway) nor 6-1 on your own (one fall is the end of it): can_continue
 const CONT_T := 10.0        # the continue screen's count
 const CONT_SAFE := 0.5      # out of harm's way once up again: no hurt, no bite, no poison
 const CONT_PUSH := 7.0      # how far round you the burst throws the enemies back (Enemies.coin_push)...
@@ -971,7 +971,7 @@ func _down_among(reason: String) -> void:
 	cont_on = true; cont_why = reason; enemies.crew.fall(reason); _say(on_down, [reason])
 
 ## whether a fall here is held over the continue screen: on your own (stages 1 to 4, stage 5's sweep, 6-B on your own; not
-## 6-1's, whose warriors are its lives)
+## 6-1's, where one fall is the end of it)
 func can_continue() -> bool: return tm == null and (rm == null or (lone() and stage == Store.ST_ALTAR))
 
 ## the continue screen given up (포기, Esc), or its count run out: the fall stands. What the stage gave is gone, rented guns go

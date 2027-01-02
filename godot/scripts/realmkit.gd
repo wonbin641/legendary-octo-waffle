@@ -656,7 +656,7 @@ func wave_reach(f: Realm.Fighter) -> float:
 	return 0.9 + (float(Races.RUNE.giant_range) if f.rune("orc_giant") else float(Races.SWORD.wave_range)) + float(Races.SWORD.wave_r)
 
 func ult(f: Realm.Fighter) -> bool:
-	if f.gauge < float(Races.GAUGE.max) or f.ult_t > 0.0 or f.cast_t > 0.0: return false
+	if f.gauge < Races.full(f.race) or f.ult_t > 0.0 or f.cast_t > 0.0: return false
 	var U: Dictionary = Races.ULT[f.race]
 	match f.race:
 		"elf":
@@ -665,7 +665,7 @@ func ult(f: Realm.Fighter) -> bool:
 			Snd.play("rm_ult_elf", 1.0, at); f.ult_t = float(U.warn) + float(U.t)
 		"dwarf":
 			var th := _build(f)
-			lay("dome", th.pos, f, float(U.r), float(U.t), {"thing": th, "bolt_t": float(U.every), "h": 7.0})
+			lay("dome", th.pos, f, float(U.r), float(U.t), {"thing": th, "bolt_t": float(U.every), "h": 7.0, "eye": RuneTower.Eye.new()})
 			Snd.play("rm_ult_dwarf", 1.0, th.pos); Snd.play("tw_build", 0.9, th.pos); f.ult_t = float(U.t)
 		"orc":
 			f.cast_t = float(U.cast); f.stacks = maxi(f.stacks, int(Races.LUST.max)); f.stack_t = float(Races.LUST.t); f.over = float(U.hp); f.ult_t = float(U.t) + float(U.cast); f.ult_more = 0; f.slows.clear(); f.stun_t = 0.0
@@ -800,9 +800,11 @@ func _fly(s: Dictionary, dt: float) -> bool:
 	for fd: Dictionary in fields:   # a gravity sphere takes what flies by
 		if fd.kind == "gravity" and (s.pos as Vector3).distance_to(fd.pos as Vector3 + Vector3(0, 1.0, 0)) < float(fd.r):
 			v = v.lerp(((fd.pos as Vector3 + Vector3(0, 1.0, 0)) - (s.pos as Vector3)).normalized() * v.length(), minf(1.0, dt * 7.0))
-	if s.has("seek"):   # a turret's bolt follows what it was sent at
-		var q: Realm.Fighter = s.seek
-		if q.alive: v = (q.feet_mid() - (s.pos as Vector3)).normalized() * v.length()
+	if s.has("seek"):   # a turret's bolt follows what it was sent at (a landmark stays where it is: straight on into its wall)
+		var q = s.seek; var goes: bool = q is Realm.Fighter and q.alive
+		if goes: s.to = q.feet_mid()
+		if s.get("over") != null: v = RuneTower.bend(s, s.pos, s.to, v.length() * dt) * v.length()   # (over the edge of what he stands on, to one higher up)
+		elif goes: v = (q.feet_mid() - (s.pos as Vector3)).normalized() * v.length()
 	s.vel = v
 	var p0: Vector3 = s.pos; var mv := v * dt; var L := mv.length()
 	if L < 1e-6: return float(s.life) > 0.0
@@ -874,7 +876,7 @@ func _parried(s: Dictionary, p0: Vector3, d: Vector3, L: float) -> bool:
 		var c := v.pos + Vector3(0, v.H * 0.6, 0); var t := clampf((c - p0).dot(d), 0.0, L)
 		if (p0 + d * t).distance_to(c) > float(Races.DAGGER.parry_r) or d.dot(v.aim) > 0.2: continue
 		var sp := (s.vel as Vector3).length()
-		s.team = v.team; s.by = v; s.hit = {}; s.vel = v.aim * sp; s.pos = c + v.aim * 0.7; s.life = maxf(float(s.life), 1.0); s.erase("seek")
+		s.team = v.team; s.by = v; s.hit = {}; s.vel = v.aim * sp; s.pos = c + v.aim * 0.7; s.life = maxf(float(s.life), 1.0); s.erase("seek"); s.erase("over")
 		if s.has("turned_dmg"): s.dmg = float(s.turned_dmg); s.turned = true; s.erase("shove"); s.erase("boom")   # (6-A: what a demon threw, its own worth turned back)
 		if v.rune("c_mirror"): s.dmg = float(s.dmg) * float(Races.RUNE.mirror_mul)
 		if v.rune("rl_ward"): _ward(v, s)
@@ -1073,7 +1075,7 @@ func _dome(fd: Dictionary, dt: float) -> void:
 		if by != null and by.ult_t > 0.0: by.ult_t = 0.0
 		return
 	if float(fd.t) <= 0.0: th.hp = 0.0; th.over = true; return   # (its time is up: it folds away)
-	var near: Realm.Fighter = null; var best := INF; var top: Vector3 = th.pos + Vector3(0, float(th.get("top", 1.5)), 0)
+	var top: Vector3 = th.pos + Vector3(0, float(th.get("top", 1.5)), 0); var eye: RuneTower.Eye = fd.eye
 	for e: Realm.Fighter in rm.all:
 		if not e.alive: continue
 		var within := inside(fd, e.pos)
@@ -1083,15 +1085,31 @@ func _dome(fd: Dictionary, dt: float) -> void:
 		if within:
 			rm.slow(e, "dome", float(U.slow), 0.3)
 			rm.hurt(e, float(U.burn) * dt, "alchemy", by, {"dot": true, "aoe": true, "src": "steam", "from": fd.pos}); rm.chill(e)
-		var far := e.feet_mid().distance_to(top) - (100.0 if within else 0.0)   # (someone inside the wall first)
-		if far < best and (within or (far < float(U.reach) and Phys.line_of_sight(top, e.feet_mid()))): best = far; near = e
-	th.aim = near.feet_mid() if near != null else null   # (what it turns toward: RealmLook)
+	if eye.near != null and not RuneTower.Eye.up(eye.near): eye.lose()
+	var mid := func(e) -> Vector3: return RuneTower.wall(e, top) if e is Dictionary else (e as Realm.Fighter).feet_mid()
+	eye.look(dt, top, float((th.pos as Vector3).y), _those.bind(fd, top), mid)
+	var near = eye.near
+	th.aim = eye.at(mid.call(near)) if near != null else null   # (what it turns toward: RealmLook)
 	fd.bolt_t = float(fd.bolt_t) - dt
 	if float(fd.bolt_t) <= 0.0:
 		fd.bolt_t = float(U.every)
 		if near != null:
-			shoot({"kind": "bolt", "pos": top, "vel": (near.feet_mid() - top).normalized() * 60.0, "life": 0.9, "team": fd.team, "by": by, "r": 0.12, "dmg": float(U.bolt), "elem": "physical", "seek": near, "tower": th})
-			Snd.play("tw_shot", 0.7, top)
+			var s := {"kind": "bolt", "pos": top, "vel": ((th.aim as Vector3) - top).normalized() * RuneTower.SPEED, "life": RuneTower.LIFE, "team": fd.team, "by": by, "r": 0.12, "dmg": float(U.bolt), "elem": "physical", "seek": near, "to": mid.call(near), "tower": th}
+			s.merge(eye.leaves(top)); shoot(s); Snd.play("tw_shot", 0.7, top)
+## those of theirs within a turret's reach, and how near each counts: whoever is inside its wall first. Their landmarks among
+## them, by how near their walls are (6-2 and 6-B's summon battle): until C-ㄷ-16 only the living were gone through, and a turret
+## set down before a landmark never struck it (the owner's: "6-2에서 드워프 포탑이 상대 기지 건물을 공격하지 않는 버그가 있어")
+func _those(fd: Dictionary, top: Vector3) -> Array:
+	var of: Array = []; var reach := float(Races.ULT.dwarf.reach)
+	for e: Realm.Fighter in rm.all:
+		if not e.alive or e.team == fd.team: continue
+		var d := e.feet_mid().distance_to(top); var within := inside(fd, e.pos)
+		if within or d < reach: of.push_back([d - (100.0 if within else 0.0), e])
+	for th: Dictionary in things:
+		if not th.get("bldg", false) or th.team == fd.team or float(th.hp) <= 0.0: continue
+		var d := RuneTower.wall(th, top).distance_to(top)
+		if d < reach: of.push_back([d, th])
+	return of
 
 ## the elf's rain of star arrows: a warning, then one arrow after another on whoever of the other side is in the ring
 func _star(fd: Dictionary, dt: float) -> void:

@@ -18,6 +18,7 @@ const NAMES := {"elf": "달빛 첨탑", "dwarf": "룬 대장간", "orc": "전쟁
 const BODY := {"elf": [4.4, 15.0], "dwarf": [6.4, 9.5], "orc": [5.4, 13.0], "demon": [4.8, 12.0]}   # what of it can be struck: the radius of its middle, its height
 const RING := 30.0                 # the ring road round the middle
 const STONES := 10.0               # the crossing stones' circle
+const ROW := 26.5; const APART := 2.27   # where each people's twelve stand in one straight row before the battle ((다음 버전), C-ㄷ-16: the four lines the owner drew on this map): so far out from the middle toward their own landmark, so far one from the next
 const GRID := 9.0                  # the others' waypoints: one every so many metres over the open ground
 
 const C_GRASS := Color("5f7d3a"); const C_GRASS2 := Color("6f8e44"); const C_GRASS3 := Color("4f6c32"); const C_ROAD := Color("9a8462"); const C_ROAD2 := Color("85704f")
@@ -36,6 +37,8 @@ var lawn: Lawn.Plot = null         # where the short grass of 최고 grows (1.10
 var halls := {}                    # race -> its landmark: {at, front, side, node, boxes, ruin, ruin_boxes, fallen, fall_t, spin, smoke, hurt}
 var trees: Array = []              # [x, z, r] (the map draws them)
 var rocks: Array = []              # [x, z, half w, half d] (the boulders)
+var spring: UltArt.Spring = null   # the ring in the middle that mends (6-2)
+var _mote := 0.0; var _dice := RandomNumberGenerator.new()   # (its own: what is only looked at draws nothing from the battle's)
 var fx: Fx = null
 var rm = null                      # the battle on this plain (Realm)
 var t := 0.0
@@ -56,6 +59,12 @@ static func spots_at(race: String, c: Vector3, f: Vector3) -> Array:
 	for i in 6: out.push_back(c + f * (float(BODY[race][0]) + 4.5 + (i / 3) * 2.2) + s * ((i % 3) - 1) * 2.6)
 	return out
 
+## the places of a people's row, n of them (ModePlain.ROW): a straight one, square to the way from their landmark to the middle
+static func row(race: String, n: int) -> Array:
+	var c := -front(race) * ROW; var s := side(race); var out: Array = []
+	for i in n: out.push_back(c + s * (i - (n - 1) * 0.5) * APART)
+	return out
+
 # ---------------- building helpers ----------------
 ## a box to see and to stand against, in the kit given (a landmark's boxes are kept with it)
 func block(k: MeshKit, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, col: Color, keep = null) -> Phys.Box:
@@ -73,6 +82,7 @@ func build(w: World, group: Node3D, mine := "elf") -> void:
 	Phys.set_world_size(HALF); Phys.set_nav(int(HALF * 2.0) + 4, 1.0)
 	_mats()
 	_ground(); _roads(); _middle(); _border(); _hills()
+	spring = UltArt.Spring.new(STONES, [[0.0, 0.35], [5.08, 0.35], [5.42, 0.0], [STONES - 0.6, 0.0]]); G.add_child(spring)   # (over the dais, down its side)
 	for r: String in ["elf", "dwarf", "orc", "demon"]: _hall(r)
 	_groves(); _cover()
 	_node(kit, glow, clear, G)
@@ -516,6 +526,7 @@ func fall(race: String) -> void:
 
 func update(dt: float) -> void:
 	t += dt
+	if spring != null: _spring(dt)
 	for race: String in halls:
 		var H: Dictionary = halls[race]
 		if H.has("spin") and is_instance_valid(H.spin):
@@ -545,6 +556,17 @@ func update(dt: float) -> void:
 			for p: Vector3 in pts.slice(maxi(0, pts.size() - 3)): fx.puff(p, 1 if hurt < 0.66 else 2, 0.28, 1.4)
 		if hurt > 0.66:
 			for p: Vector3 in pts.slice(maxi(0, pts.size() - 3)): fx.glow(p, Vector3(randf_range(-0.5, 0.5), 2.6, randf_range(-0.5, 0.5)), 0.6, 0.35, 0.05, Color(1.0, 0.45, 0.12, 1.0))
+
+## the ring that mends: brighter while it is mending somebody, and light rising off each of those (ModePlain._spring does the mending)
+func _spring(dt: float) -> void:
+	var on := false; _mote -= dt; var puff := _mote <= 0.0
+	if puff: _mote = 0.34 if UltArt.plain else 0.13
+	if rm != null and rm.mode is ModePlain and rm.mode.fighting():
+		for f: Realm.Fighter in rm.mode.wet:
+			if f.hp >= f.max_hp - 0.5: continue
+			on = true
+			if puff and fx != null: var a := _dice.randf() * TAU; var d := _dice.randf_range(0.35, 0.75) if not f.me else _dice.randf_range(0.9, 1.9); fx.glow(f.pos + Vector3(cos(a) * d, _dice.randf_range(0.1, 1.0), sin(a) * d), Vector3(0.0, _dice.randf_range(0.9, 1.7), 0.0), 0.85, 0.13, 0.03, Color(0.45, 1.0, 0.86, 0.85), 0.0, 0.4)
+	spring.step(on, dt)
 
 # ---------------- the others' ways ----------------
 ## waypoints over the open ground, one every GRID metres where there is room to stand: {name: [x, y, z]}

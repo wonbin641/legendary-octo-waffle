@@ -603,7 +603,7 @@ func may_finish(_why: String) -> bool: return host or _won
 func won(why: String) -> void:
 	var s: Dictionary = game.stats
 	m.co.to_end()
-	if own is CrewRealm: own.won()   # (whoever had no warrior left stands again for the end of it)
+	if own is CrewRealm: own.won()   # (whoever was down stands again for the end of it)
 	if host: finish({"why": why, "time": s.time, "earned": s.earned, "kills": s.kills, "rank": s.get("rank", -1), "record": s.get("record", false), "used": game.conts, "rec": s.get("rec", "")})
 func finish(info: Dictionary) -> void:
 	if hitting > 0: _end = info; return   # (the blow that has won it is told first: hit)

@@ -681,31 +681,32 @@ static func _radial(ci, c: Vector2, r: float, stops: Array) -> void:
 			if r0 <= 0.0: ci.draw_polygon(PackedVector2Array([c, pts[1], pts[2]]), PackedColorArray([c0, c1, c1]))
 			else: ci.draw_polygon(pts, PackedColorArray([c0, c1, c1, c0]))
 
-# ---------------- stage 6-1: a map seven times as long as it is wide ----------------
-## The Silverwood is 308 m from west to east and 44 m across. On the map's square it is folded once: the west half is the
-## upper band, the east half the lower one (you cross the upper band from left to right, then the lower). A dashed line
-## shows the fold. Nothing built stands on the fold (x = 0); only the path crosses it.
-const STRIP_W := 154.0; const STRIP_D := 48.0; const STRIP_GAP := 16.0
+# ---------------- stage 6-1: a map nearly eight times as long as it is wide ----------------
+## The Silverwood is 338 m from west to east and 44 m across (308 until (다음 버전)). On the map's square it is folded once: the
+## west half is the upper band, the east half the lower one (you cross the upper band from left to right, then the lower). A
+## dashed line shows the fold (FOLD: the middle of its length). Only the path and the two bridges between the boughs cross it.
+const STRIP_W := (ElfWood.X1 - ElfWood.X0) * 0.5; const STRIP_D := 48.0; const STRIP_GAP := 16.0
+const FOLD := ElfWood.X0 + STRIP_W
 
 ## where a point of the ground is on the picture (o: the square's corner, k: pixels to the metre)
 static func strip_at(o: Vector2, k: float, x: float, z: float) -> Vector2:
-	var band := 0 if x < 0.0 else 1; var top := ((STRIP_W + 2.0 * PAD) - (2.0 * STRIP_D + STRIP_GAP)) * 0.5 + 4.0
-	return Vector2(o.x + (PAD + x - (ElfWood.X0 if band == 0 else 0.0)) * k, o.y + (top + band * (STRIP_D + STRIP_GAP) + z + STRIP_D * 0.5) * k)
+	var band := 0 if x < FOLD else 1; var top := ((STRIP_W + 2.0 * PAD) - (2.0 * STRIP_D + STRIP_GAP)) * 0.5 + 4.0
+	return Vector2(o.x + (PAD + x - (ElfWood.X0 if band == 0 else FOLD)) * k, o.y + (top + band * (STRIP_D + STRIP_GAP) + z + STRIP_D * 0.5) * k)
 
 ## a box of the ground, on whichever band it lies (cut in two where it crosses the fold)
 func _strip_rect(ci, o: Vector2, k: float, x0: float, z0: float, x1: float, z1: float, col: Color, filled := true, width := 1.0) -> void:
 	for band in 2:
-		var a := maxf(x0, ElfWood.X0 if band == 0 else 0.0); var b := minf(x1, -0.001 if band == 0 else ElfWood.X1)
+		var a := maxf(x0, ElfWood.X0 if band == 0 else FOLD); var b := minf(x1, FOLD - 0.001 if band == 0 else ElfWood.X1)
 		if b <= a: continue
 		var p := strip_at(o, k, a, z0); var q := strip_at(o, k, b, z1)
 		ci.draw_rect(Rect2(p, Vector2(maxf(q.x - p.x, 1.0), maxf(q.y - p.y, 1.0))), col, filled, width if not filled else -1.0)
 
 ## a line along the ground (cut where it crosses the fold)
 func _strip_line(ci, o: Vector2, k: float, a: Vector2, b: Vector2, col: Color, width: float) -> void:
-	if (a.x < 0.0) != (b.x < 0.0):
-		var t := (0.0 - a.x) / (b.x - a.x); var m := a.lerp(b, t)
-		var west := a if a.x < 0.0 else b; var east := b if a.x < 0.0 else a
-		ci.draw_line(strip_at(o, k, west.x, west.y), strip_at(o, k, -0.001, m.y), col, width); ci.draw_line(strip_at(o, k, 0.0, m.y), strip_at(o, k, east.x, east.y), col, width)
+	if (a.x < FOLD) != (b.x < FOLD):
+		var t := (FOLD - a.x) / (b.x - a.x); var m := a.lerp(b, t)
+		var west := a if a.x < FOLD else b; var east := b if a.x < FOLD else a
+		ci.draw_line(strip_at(o, k, west.x, west.y), strip_at(o, k, FOLD - 0.001, m.y), col, width); ci.draw_line(strip_at(o, k, FOLD, m.y), strip_at(o, k, east.x, east.y), col, width)
 	else: ci.draw_line(strip_at(o, k, a.x, a.y), strip_at(o, k, b.x, b.y), col, width)
 
 func _draw_strip(ci, r: Rect2) -> void:
@@ -716,13 +717,13 @@ func _draw_strip(ci, r: Rect2) -> void:
 	ci.draw_rect(r, Color(str(T.bg)))
 	# the ground of each band: moss, the ravine and its stream, the tower's court of stone; a grid line every 20 m
 	var WZ := ElfWood.WZ
-	for seg: Array in [[ElfWood.X0, -66.0, "25382c"], [-66.0, 22.0, "2b4233"], [22.0, ElfWood.PIT_X0, "25382c"], [ElfWood.PIT_X0, ElfWood.PIT_X1, "131b1c"], [ElfWood.PIT_X1, 112.0, "2d3832"], [112.0, ElfWood.X1, "3a3f47"]]:
+	for seg: Array in [[ElfWood.X0, -66.0, "25382c"], [-66.0, 22.0, "2b4233"], [22.0, ElfWood.PIT_X0, "25382c"], [ElfWood.PIT_X0, ElfWood.PIT_X1, "131b1c"], [ElfWood.PIT_X1, ElfWood.COURT, "2d3832"], [ElfWood.COURT, ElfWood.X1, "3a3f47"]]:
 		_strip_rect(ci, o, k, seg[0], -WZ, seg[1], WZ, Color(str(seg[2])))
 	var g: Array = T.grid; var gc := Color(g[0] / 255.0, g[1] / 255.0, g[2] / 255.0, g[3]); var v := -140.0
 	while v < ElfWood.X1:
-		if absf(v) > 0.5: ci.draw_line(at.call(v, -WZ), at.call(v, WZ), gc, maxf(1.0, kb))
+		if absf(v - FOLD) > 0.5: ci.draw_line(at.call(v, -WZ), at.call(v, WZ), gc, maxf(1.0, kb))
 		v += 20.0
-	var pts := [[-128.0, 0.0], [-108.0, -2.0], [-90.0, 2.5], [-70.0, -1.0], [-44.0, 0.0], [-6.0, 0.0], [20.0, 1.0], [46.0, 0.0], [ElfWood.PIT_X0, 0.0], [ElfWood.PIT_X1, 0.0], [113.0, 0.0]]
+	var pts := [[-128.0, 0.0], [-108.0, -2.0], [-90.0, 2.5], [-70.0, -1.0], [-44.0, 0.0], [-6.0, 0.0], [20.0, 1.0], [46.0, 0.0], [ElfWood.PIT_X0, 0.0], [ElfWood.PIT_X1, 0.0], [ElfWood.COURT + 1.0, 0.0]]
 	for i in pts.size() - 1: _strip_line(ci, o, k, Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1]), Color(0.56, 0.6, 0.55, 0.55), 3.2 * k)
 	var sp := [[66.0, -22.0], [63.5, -15.0], [69.0, -6.0], [72.0, 3.0], [66.5, 11.0], [63.0, 18.0], [64.5, 22.0]]
 	for i in sp.size() - 1: _strip_line(ci, o, k, Vector2(sp[i][0], sp[i][1]), Vector2(sp[i + 1][0], sp[i + 1][1]), Color(0.62, 0.83, 0.86, 0.75), 4.0 * k)
@@ -754,14 +755,14 @@ func _draw_strip(ci, r: Rect2) -> void:
 		for b: Phys.Box in up: _strip_rect(ci, o, k, b.minx, b.minz, b.maxx, b.maxz, Color(0.62, 0.42, 0.25, 0.78))
 	# the border of each band, the fold between them, the names of the four parts of the way
 	for band in 2:
-		var p := at.call(ElfWood.X0 if band == 0 else 0.0, -WZ) as Vector2; var q := at.call(-0.001 if band == 0 else ElfWood.X1, WZ) as Vector2
+		var p := at.call(ElfWood.X0 if band == 0 else FOLD, -WZ) as Vector2; var q := at.call(FOLD - 0.001 if band == 0 else ElfWood.X1, WZ) as Vector2
 		ci.draw_rect(Rect2(p, q - p), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.5), false, 2.0 * kb)
-	var f0 := at.call(-0.001, 0.0) as Vector2; var f1 := at.call(0.0, 0.0) as Vector2; var mid := (f0.y + f1.y) * 0.5; var fc := Color(SODIUM, 0.75)
+	var f0 := at.call(FOLD - 0.001, 0.0) as Vector2; var f1 := at.call(FOLD, 0.0) as Vector2; var mid := (f0.y + f1.y) * 0.5; var fc := Color(SODIUM, 0.75)
 	for seg: Array in [[f0 + Vector2(2.0 * u, 0), Vector2(f0.x + PAD * k * 0.6, f0.y)], [Vector2(f0.x + PAD * k * 0.6, f0.y), Vector2(f0.x + PAD * k * 0.6, mid)], [Vector2(f0.x + PAD * k * 0.6, mid), Vector2(f1.x - PAD * k * 0.6, mid)],
 			[Vector2(f1.x - PAD * k * 0.6, mid), Vector2(f1.x - PAD * k * 0.6, f1.y)], [Vector2(f1.x - PAD * k * 0.6, f1.y), f1 - Vector2(2.0 * u, 0)]]:
 		ci.draw_dashed_line(seg[0], seg[1], fc, 1.6 * u, 5.0 * u)
 	ci.draw_colored_polygon(PackedVector2Array([f1 + Vector2(-1.0 * u, 0), f1 + Vector2(-7.0 * u, -4.0 * u), f1 + Vector2(-7.0 * u, 4.0 * u)]), fc)
-	for nm: Array in [["은빛 경계림", ElfWood.X0], ["달샘 회랑", -66.0], ["공명 수정 협곡", 22.0], ["대마법사의 탑", 112.0]]:
+	for nm: Array in [["은빛 경계림", ElfWood.X0], ["달샘 회랑", -66.0], ["공명 수정 협곡", 22.0], ["대마법사의 탑", ElfWood.COURT]]:
 		var p := at.call(float(nm[1]), -WZ) as Vector2
 		ci.draw_line(p, p - Vector2(0, 9.0 * u), Color(INKC, 0.6), 1.2 * u); _text(ci, f_bold, str(nm[0]), p.x + 5.0 * u, p.y - 9.0 * u, roundi(12.0 * u), INKC, "left", 3.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 	# north and the scale, on chips in the picture's corners

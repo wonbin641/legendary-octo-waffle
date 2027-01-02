@@ -292,12 +292,11 @@ func _act(what: String, more: String) -> void:
 			for k in 16:
 				var q := to + Vector3(sin(k * TAU / 16.0), 0.0, cos(k * TAU / 16.0)) * far; q.y = Phys.ground_at(q.x, to.y + 0.6, q.z, Player.R)
 				if Phys.collide_at(q.x, q.y + 0.05, q.z, Player.R, 1.7) == null and absf(q.y - to.y) < 2.5: pl.pos = q + Vector3(0, 0.05, 0); pl.vel = Vector3.ZERO; break
-		"ult": main.game.rm.me.gauge = float(Races.GAUGE.max); main.game.rm.me.ult_t = 0.0; main.game.rm.kit.ult(main.game.rm.me)   # (stage 6: your people's great move, now)
+		"ult": main.game.rm.me.gauge = Races.full(main.game.rm.me.race); main.game.rm.me.ult_t = 0.0; main.game.rm.kit.ult(main.game.rm.me)   # (stage 6: your people's great move, now)
 		"skill": main.game.rm.me.skill_n = 1; main.game.rm.me.skill_gap = 0.0; main.game.rm.kit.skill(main.game.rm.me, Vector3(-sin(pl.yaw), 0.0, -cos(pl.yaw)))
 		"bomb": main.game.rm.me.bombs = 1; main.game.rm.me.bomb_t = 0.0; main.game.rm.me.bomb_i = 0; main.game.rm.me.bomb_kinds = [more if more != "" else "oil"]; main.game.rm.kit.bomb(main.game.rm.me)
 		"parry": main.game.rm.me.parry_cd = 0.0; main.game.rm.kit.parry(main.game.rm.me)
-		"fallen": main.game.rm.me.inv = 0.0; pl.invuln = 0.0; main.game.rm.hurt(main.game.rm.me, 1e5, "physical", null, {})   # (your warrior; the next steps in, if there is one)
-		"men": (main.game.rm.mode as ModeLone).lives = int(more)
+		"fallen": main.game.rm.me.inv = 0.0; pl.invuln = 0.0; main.game.rm.hurt(main.game.rm.me, 1e5, "physical", null, {})   # (your warrior)
 		"sec":   # (6-A: to the checkpoint of a section, the three with you on the host's copy; "sec:4,8": and so many metres on)
 			var w := str(more).split_floats(","); var rm: Realm = g.rm; var md: ModeRaid = rm.mode; var k := int(w[0]); md.cp = maxi(md.cp, k)
 			for x: Realm.Fighter in rm.co.mine():
@@ -387,7 +386,7 @@ func _own() -> Array:
 		if r is NightRaid: return [r.wave, snappedf(r.wt, 0.1), snappedf(r.guard, 0.1), r.passed, r.sent, r.seat.on, r.seat.gun.i, ab.posts.map(func(m: Mount) -> Array: return [int(m.owned), m.by, m.man.no if m.man != null else -1, m.belt, snappedf(m.reload_t, 0.1), int(m.firing)]), ab.assets.map(func(a: Dictionary) -> int: return int(a.hp)), r.downed.duplicate(), r.put_up, r.news, r.relief()]
 		return [r.wave, snappedf(r.wt, 0.1), snappedf(r.guard, 0.1), r.passed, r.sent, r.seat.on, r.seat.gun.i, ab.posts.map(func(m: Mount) -> Array: return [int(m.owned), m.by, m.man.no if m.man != null else -1, m.belt, snappedf(m.reload_t, 0.1), int(m.firing)]), ab.assets.map(func(a: Dictionary) -> int: return int(a.hp)), r.downed.duplicate()]
 	var rm: Realm = main.game.rm
-	if rm != null and rm.co != null and rm.me != null:   # (stage 6: each warrior as this copy has him, the warriors left, and what of the place is broken)
+	if rm != null and rm.co != null and rm.me != null:   # (stage 6: each warrior as this copy has him, and what of the place is broken)
 		var W := {Coop.me: _warrior(rm, rm.me)}; var A: Caldera = rm.altar
 		for s: int in rm.co.them: W[s] = _warrior(rm, rm.co.them[s])
 		if rm.co is CrewTower:   # (6-A: what is kept between us, and what is left of the lords' things)
@@ -399,7 +398,7 @@ func _own() -> Array:
 			var mp: ModePlain = rm.mode; var hs := {}
 			for r: String in mp.halls: hs[r] = snappedf(float(mp.halls[r].hp), 0.1)
 			return [W, hs, [mp.phase, mp.outcome, mp.halls_left(), mp.foes_left(), rm.co.who.size()], rm.me.shards, snappedf(mp.fight_clock, 0.1), rm.me.back_t > 0.0, rm.watched != null]
-		return [W, (rm.mode as ModeLone).lives, [A.tide_on, A.braziers.map(func(b: Dictionary) -> int: return int(b.down)), A.caps.map(func(b: Dictionary) -> int: return int(float(b.t) > 0.0)), A.cacti.map(func(b: Dictionary) -> int: return int(float(b.t) > 0.0))] if A != null else [snappedf(rm.wood.mist, 0.1)]]
+		return [W, [A.tide_on, A.braziers.map(func(b: Dictionary) -> int: return int(b.down)), A.caps.map(func(b: Dictionary) -> int: return int(float(b.t) > 0.0)), A.cacti.map(func(b: Dictionary) -> int: return int(float(b.t) > 0.0))] if A != null else [snappedf(rm.wood.mist, 0.1)]]
 	var r: Rampart = main.world.rampart
 	if r != null:
 		var h: Horde = r.horde; var a := [h.wave, h.limit, h.inside(), h.given]

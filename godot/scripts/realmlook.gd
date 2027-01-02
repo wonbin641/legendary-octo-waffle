@@ -114,7 +114,20 @@ func _place(f: Realm.Fighter, dt: float) -> void:
 	if b.is_empty() or not is_instance_valid(b.g): return
 	var g: Node3D = b.g
 	g.visible = f.alive and not (f.inv > 0.0 and f.dash_kind == "rift")
-	if not f.alive: (b.bar as Node3D).visible = false; return
+	if not f.alive: (b.bar as Node3D).visible = false; b.ease = false; return
+	# one who stands at ease as he did the frame before (6-2's rows: three dozen of them) has nothing of him to move: his pivots and
+	# meshes are left as they are. Not a demon, whose wings breathe; nor yours, whose arm the weapon's kick moves (_mine)
+	var ease: bool = not f.me and f.pos == b.get("at") and f.aim == b.get("to") and f.vel == Vector3.ZERO and not b.has("wing_r") and f.charge <= 0.0 and f.reload_t <= 0.0 and f.swing_t <= 0.0 and f.cast_t <= 0.0 and f.dag_t <= 0.0 and f.parry_t <= 0.0 and f.stun_t <= 0.0 and not f.leaping
+	if not (ease and b.get("ease", false)): _pose(f, b, g, dt)
+	b.at = f.pos; b.to = f.aim; b.ease = ease
+	# the bar over his head: when he is hurt, shielded or marked
+	var bar: HpBar = b.bar
+	bar.visible = f.hp < f.max_hp - 0.5 or f.shield > 0.5 or f.over > 0.5 or f.mark_t > 0.0 or f.carrying
+	if int(f.brain.get("pal", 9)) < 4: bar.visible = false   # (his name and his health stand over him: CoopHud)
+	if bar.visible:
+		bar.position = f.pos + Vector3(0, f.H + 0.32, 0)
+		bar.set_frac(f.hp / f.max_hp); bar.set_extra((f.shield + f.over) / 125.0)
+func _pose(f: Realm.Fighter, b: Dictionary, g: Node3D, dt: float) -> void:
 	g.position = f.pos; g.rotation.y = atan2(f.aim.x, f.aim.z)
 	var sp := Vector2(f.vel.x, f.vel.z).length(); var amt := clampf(sp / 5.0, 0.0, 1.0)
 	b.ph = float(b.ph) + sp * dt * 1.9
@@ -152,13 +165,6 @@ func _place(f: Realm.Fighter, dt: float) -> void:
 		var fl := sin(rm.clock * 2.2 + float(b.ph)) * 0.08 + (0.5 if f.leaping or f.dash_t > 0.0 else 0.0) * 0.6 + amt * 0.12
 		(b.wing_r as Node3D).rotation = Vector3(0.0, 0.5 - fl, 0.15 + fl * 0.4); (b.wing_l as Node3D).rotation = Vector3(0.0, -0.5 + fl, -0.15 - fl * 0.4)
 		(b.tail as Node3D).rotation = Vector3(0.1 * sin(rm.clock * 1.3 + float(b.ph)), 0.3 * sin(rm.clock * 1.7 + float(b.ph)), 0.0)
-	# the bar over his head: when he is hurt, shielded or marked
-	var bar: HpBar = b.bar
-	bar.visible = f.hp < f.max_hp - 0.5 or f.shield > 0.5 or f.over > 0.5 or f.mark_t > 0.0 or f.carrying
-	if int(f.brain.get("pal", 9)) < 4: bar.visible = false   # (his name and his health stand over him: CoopHud)
-	if bar.visible:
-		bar.position = f.pos + Vector3(0, f.H + 0.32, 0)
-		bar.set_frac(f.hp / f.max_hp); bar.set_extra((f.shield + f.over) / 125.0)
 
 ## your own body, seen from behind you (3인칭, 1.95.0): made when it is first seen so, moved as the others' are, the
 ## weapon's kick in its arm. No bar over it (yours is on the screen)
@@ -687,7 +693,7 @@ func _calm(id: int) -> void:
 
 ## an elf's own, ready: a dashed line about the place his crosshair would call it down on; plainer once one of theirs is in it
 func _preview(dt: float) -> void:
-	var f := rm.me; var on := f != null and f.alive and f.race == "elf" and f.gauge >= float(Races.GAUGE.max) and f.ult_t <= 0.0 and not rm.mode.held(f)
+	var f := rm.me; var on := f != null and f.alive and f.race == "elf" and f.gauge >= Races.full(f.race) and f.ult_t <= 0.0 and not rm.mode.held(f)
 	if on and (_aim == null or not is_instance_valid(_aim)): _aim = _area("aim", false, float(Races.ULT.elf.r), 14.0)
 	if _aim == null or not is_instance_valid(_aim): return
 	if not on:
@@ -969,7 +975,7 @@ func fell(v: Realm.Fighter, _by, _o: Dictionary) -> void:
 			fx.chunks(c, 10, 0.16, "metal"); fx.puff(c + Vector3(0, 0.3, 0), 10, 0.95, 0.8)
 		"orc":   # a burst of red; only the sword is left, stuck in the ground
 			for i in 30: fx.glow(c, Vector3(randf_range(-1, 1), randf_range(-0.2, 1.2), randf_range(-1, 1)).normalized() * randf_range(2.0, 6.0), randf_range(0.5, 0.9), 0.4, 0.08, Color(0.8, 0.08, 0.08, 0.8), 1.0, 3.0)
-			if rm.en != null:   # (your own, in the wood where the next of your four steps in: a step before you and to the left, not through your eyes nor over the crosshair)
+			if rm.en != null:   # (your own, where a coin gets you up again, 6-B: a step before you and to the left, not through your eyes nor over the crosshair)
 				var ahead := Vector3(-sin(v.yaw), 0.0, -cos(v.yaw)) * 1.8 + Vector3(-cos(v.yaw), 0.0, sin(v.yaw)) * 0.9 if v.me else Vector3.ZERO
 				var s := Node3D.new(); _root().add_child(s); s.position = v.pos + ahead + Vector3(0, 0.25, 0); s.rotation = Vector3(0.18, randf() * TAU, 0.1)
 				var sm := MeshInstance3D.new(); sm.mesh = RaceArt.built("orc_sword_left", func(k: ArtKit) -> void: RaceArt.sword_left(k)); sm.material_override = RaceArt.body_mat(); s.add_child(sm)

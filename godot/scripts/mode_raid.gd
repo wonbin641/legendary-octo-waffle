@@ -221,7 +221,7 @@ func _take_core(by: Realm.Fighter) -> void:
 	if rm.co != null and not rm.co.does("core", by): return
 	core_taken = true
 	if core.has("node") and is_instance_valid(core.node): (core.node as Node).queue_free()
-	for f: Realm.Fighter in party(): f.gauge = float(Races.GAUGE.max); f.shards += int(SHARDS.core)
+	for f: Realm.Fighter in party(): f.gauge = Races.full(f.race); f.shards += int(SHARDS.core)
 	shop_ai()
 	if rm.look != null: rm.look.burst(ALTAR_B + Vector3(0, 1.0, 0), 3.0, "arcane")
 	Snd.play("rd_core", 1.2, ALTAR_B)
@@ -590,7 +590,7 @@ func hud() -> Dictionary:
 	var ps: Array = []
 	for f: Realm.Fighter in party():
 		if int(f.brain.get("pal", 9)) < 4: continue   # (협동: the friends stand in the list at the left)
-		ps.push_back({"race": f.race, "q": clampf(f.hp / f.max_hp, 0.0, 1.0), "sh": f.shield, "alive": f.alive, "back": f.back_t, "me": f.me, "eye": f == rm.watched, "ult": f.gauge >= float(Races.GAUGE.max), "bless": float(bless.get(f.id, 0.0)) > 0.0})
+		ps.push_back({"race": f.race, "q": clampf(f.hp / f.max_hp, 0.0, 1.0), "sh": f.shield, "alive": f.alive, "back": f.back_t, "me": f.me, "eye": f == rm.watched, "ult": f.gauge >= Races.full(f.race), "bless": float(bless.get(f.id, 0.0)) > 0.0})
 	var out := {"title": "타락한 마탑 토벌전 · " + ("" if diff == "normal" else str(D().name) + " · ") + str(SECTIONS[cp]), "party": ps, "revives": revives, "clock": clock, "roster": false, "deaths": deaths}
 	var B := boss_up
 	if B != null and B.alive:

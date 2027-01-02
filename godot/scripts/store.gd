@@ -825,7 +825,7 @@ static func rec_before(a: Dictionary, b: Dictionary) -> bool:
 ## a time's key in best (not a rank's, "r13"), of a stage there is
 static func _rec_key(k) -> bool: return k is String and (k as String).begins_with("t") and STAGE_TAG.has((k as String).substr(1).to_int())
 ## whether coins can be used where a record of this key is made (Game.can_continue): on a stage on your own, not in stage 5's team
-## modes, 6-1 on your own (its warriors are its lives) nor the battles
+## modes, 6-1 on your own (one fall is the end of it) nor the battles
 static func rec_coins(key: String) -> bool:
 	var n := key.substr(1)
 	return n.is_valid_int() and STAGE_TAG.has(int(n)) and (realm(int(n)) == "" or int(n) == ST_ALTAR)

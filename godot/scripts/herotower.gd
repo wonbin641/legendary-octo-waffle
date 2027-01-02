@@ -7,8 +7,8 @@ extends Node3D
 ## - a gauge fills as you fight (Races.GAUGE: by the clock, by what your shots do, by whom you fell; nothing while the turret
 ##   stands), and full, X (a pad's right stick pressed, a button on a touch screen) sets the turret up before you: three
 ##   people tall, smaller only where there is no room for that (RuneTower.spot);
-## - it stands 12 s. Every 0.6 s a missile at the nearest foe it sees (28 each; whoever is inside its wall first), which
-##   follows him; a wall of steam 6 m round it: whoever of theirs is inside is slower and scalded, what is shot from outside at
+## - it stands 12 s. Every 0.6 s a missile at the nearest foe it can reach (28 each; whoever is inside its wall first), which
+##   follows him, and climbs over the edge to one who stands higher (RuneTower.way); a wall of steam 6 m round it: whoever of theirs is inside is slower and scalded, what is shot from outside at
 ##   you inside does a fifth less, and your shield fills there;
 ## - its health, and what the wall's shield gives, is the dwarf's as big as you are to him (a dwarf has 225, you 1000: K), for
 ##   what these stages' enemies deal is made for your 1000;
@@ -24,9 +24,6 @@ extends Node3D
 ## does, its wall yours to stand behind; what it does to them, what they do to it and when it ends is his copy's to say.
 
 const K := 1000.0 / 225.0           # how much more there is of you than of a dwarf (Player.MAX_HP, Races.LIST.dwarf.hp)
-const SPEED := 60.0                 # its missiles (RealmKit._dome's)
-const LIFE := 0.9
-const LOOK := 0.12                  # how often it looks for whom to shoot at (s)
 const DOWN := 60.0                  # a zombie lying down is as good as this much farther off: only when nobody is up
 const AGAIN := Vector2(2.2, 3.6)    # how long one of them goes for it, or for you, before he thinks again (s: Folk._choose's)
 const BITE := 20.0                  # a zombie's teeth on it (in stage 2 and at 2-1's wall, where there is no health, a bite has no number): with the whole village at it, it stands about as long as its time
@@ -36,14 +33,14 @@ var game: Game; var en: Enemies; var you: Player; var fx: Fx
 var gauge := 0.0
 var body: RuneTower.Body = null     # while it stands
 var hp := 0.0; var left := 0.0      # its health; how long it stands yet
-var near: Enemies.Foe = null        # whom it shoots at
-var shots: Array = []               # its missiles: {p, v, life, age, seek, off (from its mouth), node}
+var eye := RuneTower.Eye.new()      # whom it shoots at, and how its missiles get there
+var shots: Array = []               # its missiles: {p, v, life, age, seek, to (where he was last), off (from its mouth), node; from, over, u: its curve}
 var stand := Stand.new()
 var built := 0; var fired := 0; var struck_n := 0; var mended := 0.0; var lost := 0.0   # (for the checks and the bots: turrets, missiles, those that hit, health given back and lost)
 var rig: TurretArt.Rig; var bar: HpBar; var dome: UltArt.Area = null   # (its wall, and the line where it ends: the dwarf's own ultimate's, 1.107.0)
 var _old: Array = []                # those folding away or lying broken, till they are gone
 var _thin: Array = []               # their walls, thinning out
-var _bolt_t := 0.0; var _look_t := 0.0; var _steam_t := 0.0
+var _bolt_t := 0.0; var _steam_t := 0.0
 var of := -1; var _told := 1.0      # 협동: whose it is, if a friend's; the health last told of yours
 
 ## You as one who goes for the turret finds you: at its side nearest him, and what he does to you done to it
@@ -57,7 +54,7 @@ class Stand:
 	func resists(_what: String) -> bool: return true
 
 static func U() -> Dictionary: return Races.ULT.dwarf
-static func full() -> float: return float(Races.GAUGE.max)
+static func full() -> float: return Races.full("dwarf")   # 2000
 static func most() -> float: return roundf(float(Races.ULT.dwarf.hp) * K)   # 2000
 ## whether you have it in this stage: won, and not in stage 6, where you are one of the peoples yourself
 static func joins(g: Game) -> bool: return g.rm == null and g.stage != Store.ST_DUEL and g.world.airbase == null and g.world.field == null and Law.has_active("tower")   # (nor in 1-3's duel: nothing but the light-saber there, 1.107.0; nor in 최종장: two of your own airmen are with you there, 1.110.0)
@@ -102,7 +99,7 @@ func _bad(p: Vector3) -> bool:
 	return t != null and p.y < 1.0 and float(t.track_d(p.x, p.z)) < 2.4
 
 func _build() -> void:
-	gauge = 0.0; built += 1; hp = most(); left = float(U().t); _bolt_t = float(U().every); _look_t = 0.0; _steam_t = 0.5; near = null
+	gauge = 0.0; built += 1; hp = most(); left = float(U().t); _bolt_t = float(U().every); _steam_t = 0.5; eye = RuneTower.Eye.new()
 	var P := you.pos; var from := Vector3(P.x, Phys.ground_at(P.x, P.y + 0.05, P.z, Player.R), P.z)   # (in the air: on the ground under you)
 	var sp := RuneTower.spot(from, Player.R, Vector3(-sin(you.yaw), 0, -cos(you.yaw)), _bad)
 	_raise(sp.at, float(sp.k), float(sp.yaw), bool(sp.solid)); en.tower = body; _told = 1.0
@@ -127,7 +124,7 @@ func told(l: Array) -> void:
 	match str(l[0]):
 		"up":
 			if body != null: _end(false)
-			hp = most(); left = float(U().t); _bolt_t = float(U().every); _look_t = 0.0; _steam_t = 0.5; near = null
+			hp = most(); left = float(U().t); _bolt_t = float(U().every); _steam_t = 0.5; eye = RuneTower.Eye.new()
 			_raise(l[1], clampf(float(l[2]), 0.2, 1.5), float(l[3]), bool(l[4])); game.say_feed("%s 거대 룬 포탑을 세웠습니다" % Races.josa(en.crew.name_of(of), "이가"))
 		"hp":
 			if body != null: hp = most() * clampf(float(l[1]), 0.001, 1.0)
@@ -147,7 +144,7 @@ func _end(broken: bool) -> void:
 	if broken:
 		if you.pos.distance_to(body.pos) < 16.0: you.shake = maxf(you.shake, 0.4)
 		game.say_feed(("" if of < 0 else en.crew.name_of(of) + "의 ") + "거대 룬 포탑이 부서졌습니다")
-	body = null; near = null
+	body = null; eye.lose()
 	_retire(not broken)
 func _retire(folds: bool) -> void:
 	if folds: rig.fold()
@@ -159,7 +156,7 @@ func _retire(folds: bool) -> void:
 ## the fight is over with, or another begins: all of it out of the world (Enemies.clear)
 func leave() -> void:
 	if body != null: body.up = false; RuneTower.gone(body.box); body = null
-	shots.clear(); near = null
+	shots.clear(); eye.lose()
 	if of >= 0: return
 	en.tower = null; you.cover = Callable()
 	back()
@@ -185,15 +182,14 @@ func update(dt: float) -> void:
 	if inside(you.pos) and you.hp > 0.0: you.ward = minf(maxf(you.ward, you.ward_max()), you.ward + float(U().shield) * K * dt)
 	_steam_t -= dt
 	if _steam_t <= 0.0: _steam_t += 0.5; _scald(0.5)
-	_look_t -= dt
-	if near != null and not fair(near): near = null; _look_t = 0.0
-	if _look_t <= 0.0: _look_t = LOOK; near = _pick(at)
+	if eye.near != null and not fair(eye.near): eye.lose()
+	eye.look(dt, at, body.pos.y, _those.bind(at), MitePal.aim_at)
 	_bolt_t -= dt
 	if _bolt_t <= 0.0:
 		_bolt_t = float(U().every)
-		if near != null and not _hush(): _shoot(at)
+		if eye.near != null and not _hush(): _shoot(at)
 	rig.state(health())
-	if near != null: rig.aim(MitePal.aim_at(near))
+	if eye.near != null: rig.aim(eye.at(MitePal.aim_at(eye.near)))
 	rig.update(dt)
 	bar.visible = health() < 0.999; bar.set_frac(health())
 	dome.step(body.pos, 1.0, left, dt); TurretArt.steam(fx, body.pos, float(U().r), dt)
@@ -210,24 +206,21 @@ func hides(from: Vector3) -> bool: return inside(you.pos) and not inside(from)
 func fair(e: Enemies.Foe) -> bool:
 	return en.lockable(e) and not e.sealed and not en.calm(e) and str(e.k.get("team", "them")) != "us"
 
-func _pick(at: Vector3) -> Enemies.Foe:
-	var of: Array = []
+## those of them within its reach, and how near each counts: whoever is inside its wall first
+func _those(at: Vector3) -> Array:
+	var of_: Array = []
 	for e in en.list:
 		if not fair(e): continue
 		var d := MitePal.aim_at(e).distance_to(at); var within := inside(e.pos)
-		if not within and d >= float(U().reach): continue
-		of.push_back([d - (100.0 if within else 0.0) + (DOWN if e.downed else 0.0), e])
-	of.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
-	for i in mini(6, of.size()):   # (the nearest six looked at, as 응애 does: each costs a look along the way)
-		if Phys.line_of_sight(at, MitePal.aim_at(of[i][1])): return of[i][1]
-	return null
+		if within or d < float(U().reach): of_.push_back([d - (100.0 if within else 0.0) + (DOWN if e.downed else 0.0), e])
+	return of_
 
 ## bedtime (stage 5's team mode), while the room's owner looks in: it holds its fire, as everybody does
 func _hush() -> bool: return game.tm != null and game.tm.mode is ModeFreeze and (game.tm.mode as ModeFreeze).phase == "look"
 
 func _shoot(at: Vector3) -> void:
-	var v := (MitePal.aim_at(near) - at).normalized() * SPEED; var n := TurretArt.shell(); n.top_level = true; add_child(n); n.scale = Vector3.ONE * body.k
-	shots.push_back({"p": at, "v": v, "life": LIFE, "age": 0.0, "seek": near, "off": rig.fire() - at, "k": body.k, "node": n})
+	var e: Enemies.Foe = eye.near; var to := MitePal.aim_at(e); var v := (eye.at(to) - at).normalized() * RuneTower.SPEED; var n := TurretArt.shell(); n.top_level = true; add_child(n); n.scale = Vector3.ONE * body.k
+	var s := {"p": at, "v": v, "life": RuneTower.LIFE, "age": 0.0, "seek": e, "to": to, "off": rig.fire() - at, "k": body.k, "node": n}; s.merge(eye.leaves(at)); shots.push_back(s)
 	fired += 1; Snd.play("tw_shot", 0.7, at); _show(shots[-1])
 
 func _show(s: Dictionary) -> void:
@@ -241,8 +234,10 @@ func _fly(dt: float) -> void:
 		var s: Dictionary = shots[i]; var e: Enemies.Foe = s.seek; var p: Vector3 = s.p; var v: Vector3 = s.v
 		s.life = float(s.life) - dt; s.age = float(s.age) + dt
 		var far := INF
-		if e.alive: var to := MitePal.aim_at(e) - p; far = maxf(0.0, to.length() - minf(e.R, 1.2) * 0.7); v = to.normalized() * SPEED if to.length() > 0.01 else v; s.v = v
-		var d := v / SPEED; var l := SPEED * dt; var hit := far <= l
+		if e.alive: s.to = MitePal.aim_at(e); var to: Vector3 = s.to - p; far = maxf(0.0, to.length() - minf(e.R, 1.2) * 0.7); v = to.normalized() * RuneTower.SPEED if to.length() > 0.01 else v
+		if s.get("over") != null: v = RuneTower.bend(s, p, s.to, RuneTower.SPEED * dt) * RuneTower.SPEED   # (over the edge of what he stands on, to one higher up)
+		s.v = v
+		var d := v / RuneTower.SPEED; var l := RuneTower.SPEED * dt; var hit := far <= l
 		if hit: l = far
 		var wall := l > 0.001 and Phys.raycast_static(p, d, l)
 		if wall: l = Phys.rh_t

@@ -406,7 +406,7 @@ class Rig:
 
 	func aim(at: Vector3) -> void:
 		var from := root.global_position + Vector3(0, EYE * size, 0); var d := at - from
-		want_yaw = atan2(d.x, d.z) - root.rotation.y; want_pitch = clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.9, 0.6); _lock = 0.6
+		want_yaw = atan2(d.x, d.z) - root.rotation.y; want_pitch = clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -1.25, 0.6); _lock = 0.6
 
 	## whether its launchers point (nearly) at what it was told to aim at
 	func on_target() -> bool: return absf(wrapf(want_yaw - yaw, -PI, PI)) < 0.35

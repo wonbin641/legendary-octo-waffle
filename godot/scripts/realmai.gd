@@ -13,19 +13,19 @@ const NODES := {
 	"p0": [-120, 0, 0], "p1": [-108, 0, -2], "p2": [-90, 0, 2.5], "p3": [-70, 0, -1], "p4": [-44, 0, 0], "p5": [-31, 0, 0],
 	"well": [-22, 0.5, 0], "well_n": [-22, 0.3, -5], "well_s": [-22, 0.3, 5], "well_e": [-17, 0.3, 0], "well_w": [-27, 0.3, 0],
 	"g0": [-13, 0, 0], "g1": [3, 0, 0], "g2": [20, 0, 1], "g3": [34, 0, 0], "gate_w": [46, 0, 0],
-	"br_w": [53, 0, 0], "br_m": [67, 0, 0], "br_e": [81, 0, 0], "gate_e": [88, 0, 0], "e0": [100, 0, -3], "e1": [108, 0, 0],
+	"br_w": [53, 0, 0], "br_m": [67, 0, 0], "br_e": [81, 0, 0], "gate_e": [88, 0, 0], "ea": [98, 0, -2], "e0": [109, 0, -3], "eb": [121, 0, -3], "e1": [133, 0, 0],
 	"pw0": [48, 0, 15], "pw1": [51.5, 0, 15], "pw2": [63, -6, 15], "pit": [64, -6, 8.5], "pe0": [71, -6, -8], "pe1": [71.5, -6, -15], "pe2": [83, 0, -15], "pe3": [86, 0, -8],
-	"h0": [89.5, 0, 5], "h1": [83, 0, 9.5], "h2": [88.7, 3.3, 9.5], "h3": [88.7, 3.3, 13.3], "h4": [93.7, 6.6, 13.3], "h5": [93.7, 6.6, 16.9], "h6": [98.6, 10, 16.9],
-	"stone": [102, 10.4, 16.5], "pl0": [105, 10, 10.8], "pl1": [121, 10, 10.8], "pl2": [124.5, 10, 9.0],
-	"c_gate": [110, 0, 0], "c_w": [116, 0, 0], "c_nw": [122, 0, -13], "c_n": [134, 0, -17.5], "c_ne": [147, 0, -11], "c_e": [151.5, 0, 0], "c_se": [147, 0, 11], "c_s": [134, 0, 17.5], "c_sw": [126, 0, 13],
-	"ward_a": [127, 0, -17], "ward_b": [128.5, 0, 16], "bast": [120.6, 0.5, 13.4], "lib_port": [142.6, 10, 8.6],
+	"h0": [89.4, 0, 4.4], "h1": [87.2, 0, 9.5], "h2": [95.2, 3.3, 9.5], "h3": [95.6, 3.3, 13.3], "h4": [104.8, 6.6, 13.3], "h5": [105.6, 6.6, 16.9], "h6": [114.8, 10, 16.9],
+	"stone": [122, 10.4, 16.5], "pl0": [129, 10, 10.8], "plm": [140, 10, 10.8], "pl1": [151, 10, 10.8], "pl2": [154.5, 10, 9.0],
+	"c_gate": [140, 0, 0], "c_w": [146, 0, 0], "c_nw": [152, 0, -13], "c_n": [164, 0, -17.5], "c_ne": [177, 0, -11], "c_e": [181.5, 0, 0], "c_se": [177, 0, 11], "c_s": [164, 0, 17.5], "c_sw": [156, 0, 13],
+	"ward_a": [157, 0, -17], "ward_b": [158.5, 0, 16], "bast": [150.6, 0.5, 13.4], "lib_port": [172.6, 10, 8.6],
 }
 const EDGES := [
 	["w_base", "w_tn"], ["w_tn", "w_n"], ["w_base", "w_ts"], ["w_ts", "w_s"], ["w_n", "p0"], ["w_s", "p0"], ["p0", "p1"], ["p1", "p2"], ["p2", "p3"], ["p3", "p4"], ["p4", "p5"],
 	["p5", "well_w"], ["well_w", "well"], ["well", "well_e"], ["well_w", "well_n"], ["well_w", "well_s"], ["well_n", "well_e"], ["well_s", "well_e"], ["well", "well_n"], ["well", "well_s"],
-	["well_e", "g0"], ["g0", "g1"], ["g1", "g2"], ["g2", "g3"], ["g3", "gate_w"], ["gate_w", "br_w"], ["br_w", "br_m"], ["br_m", "br_e"], ["br_e", "gate_e"], ["gate_e", "e0"], ["e0", "e1"], ["e1", "c_gate"],
+	["well_e", "g0"], ["g0", "g1"], ["g1", "g2"], ["g2", "g3"], ["g3", "gate_w"], ["gate_w", "br_w"], ["br_w", "br_m"], ["br_m", "br_e"], ["br_e", "gate_e"], ["gate_e", "ea"], ["ea", "e0"], ["e0", "eb"], ["eb", "e1"], ["e1", "c_gate"],
 	["g3", "pw0"], ["pw0", "pw1"], ["pw1", "pw2"], ["pw2", "pit"], ["pit", "pe0"], ["pe0", "pe1"], ["pe1", "pe2"], ["pe2", "pe3"], ["pe3", "gate_e"],
-	["gate_e", "h0"], ["e0", "h0"], ["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h3", "h4"], ["h4", "h5"], ["h5", "h6"], ["h6", "stone"], ["stone", "pl0"], ["pl0", "pl1"], ["pl1", "pl2"],
+	["gate_e", "h0"], ["ea", "h0"], ["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h3", "h4"], ["h4", "h5"], ["h5", "h6"], ["h6", "stone"], ["stone", "pl0"], ["pl0", "plm"], ["plm", "pl1"], ["pl1", "pl2"],
 	["c_gate", "c_w"], ["c_w", "c_nw"], ["c_nw", "c_n"], ["c_n", "c_ne"], ["c_ne", "c_e"], ["c_e", "c_se"], ["c_se", "c_s"], ["c_s", "c_sw"], ["c_sw", "c_w"],
 	["c_nw", "ward_a"], ["c_n", "ward_a"], ["c_sw", "ward_b"], ["c_s", "ward_b"], ["c_sw", "bast"], ["c_w", "bast"],
 ]
@@ -164,6 +164,7 @@ func turn(f: Realm.Fighter, dt: float) -> void:
 		else:
 			if f.ammo < rm.kit.mag(f) and f.reload_t <= 0.0 and (f.race == "elf" or f.race == "dwarf"): I.reload = true
 			if want.length() > 0.1: _aim_to(f, Vector3(want.x, 0, want.y), dt, 6.0)
+			elif b.get("face") != null: _aim_to(f, b.face, dt, 4.0)   # (at his place: the way the mode has him look)
 			b.cool = false; b.draw = false
 		if float(b.dodge) > 0.0: b.dodge = float(b.dodge) - dt; want = b.dodge_dir
 		var fix := _to_mend(f, tg)
@@ -257,7 +258,7 @@ func target(f: Realm.Fighter):
 	if fz != null: return fz
 	var cands: Array = []
 	for e: Realm.Fighter in rm.all:
-		if e.alive and e.team != f.team: cands.push_back([f.pos.distance_to(e.pos) - (10.0 if e.carrying else 0.0) - (6.0 if e.mark_t > 0.0 else 0.0), e])
+		if e.alive and e.team != f.team and rm.mode.minds(f, e): cands.push_back([f.pos.distance_to(e.pos) - (10.0 if e.carrying else 0.0) - (6.0 if e.mark_t > 0.0 else 0.0), e])
 	cands.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for i in mini(4, cands.size()):
 		var e: Realm.Fighter = cands[i][1]
@@ -286,7 +287,8 @@ func _goal(f: Realm.Fighter) -> Dictionary:
 
 func _set_goal(f: Realm.Fighter, g: Dictionary) -> void:
 	var b := f.brain
-	if g.is_empty(): b.path = []; b.gat = null; return
+	b.face = g.get("face")
+	if not g.has("at"): b.path = []; b.gat = null; return
 	var at: Vector3 = g.at; b.near = float(g.get("near", 1.2)); b.hurry = bool(g.get("hurry", false)); b.repath = float(b.repath) - 0.35; b.need_y = bool(g.get("y", false))   # (y: he is there only at its height too)
 	var old = b.gat
 	if old == null or (old as Vector3).distance_to(at) > 5.0 or float(b.repath) <= 0.0 or (b.path as Array).is_empty():
@@ -370,7 +372,7 @@ func _fight(f: Realm.Fighter, tg, want: Vector2, I: Dictionary, dt: float) -> Ar
 	# a bomb at whoever stands about within a throw
 	if person and f.bombs > 0 and d > 6.0 and d < 17.0 and ready and randf() < dt * 0.3: I.bomb = true
 	# the ultimate
-	if f.gauge >= float(Races.GAUGE.max) and person and float(b.react) <= 0.0:
+	if f.gauge >= Races.full(f.race) and person and float(b.react) <= 0.0:
 		match f.race:
 			"elf":
 				if d < float(Races.ULT.elf.range): b.ult_at = tp; I.ult = true

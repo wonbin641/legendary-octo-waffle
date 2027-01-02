@@ -480,7 +480,7 @@ func _realm_check() -> void:
 	await _tap(rb.swap[0]); await _frames(2); var t_parry: bool = rme.parry_t > 0.0 or rme.parry_cd > 9.0
 	await _press(rb.ads[0]); await _frames(3); var t_alt: bool = rme.alt_cd > 0.0; await _lift(rb.ads[0])
 	await _press(rb.fire[0]); await get_tree().create_timer(0.5).timeout; var t_swing: int = noted.call("swing"); await _lift(rb.fire[0])
-	rme.gauge = 1000.0; await _frames(2); var ult_word := str(main._touch_buttons().ult[2]); await _tap(rb.ult[0]); await _frames(2); var t_ult: int = noted.call("ult")
+	rme.gauge = Races.full(rme.race); await _frames(2); var ult_word := str(main._touch_buttons().ult[2]); await _tap(rb.ult[0]); await _frames(2); var t_ult: int = noted.call("ult")
 	final_check("stage 6-1's team battle on the phone: while the round is made ready a button opens the rune altar; then the round buttons are the people's own (attack, special, Shift, bomb, ultimate, dagger, parry, jump, load), all on the screen and clear of one another and of the arrows, and each does what it says",
 		a_has and alt_open and names.size() == 9 and clash.is_empty() and labels == ["공격", "특수", "단검", "튕기기"] and t_skill == 1 and t_bomb == 1 and t_cut and t_parry and t_alt and t_swing >= 1 and ult_word.begins_with("비기") and t_ult == 1,
 		[a_has, alt_open, names, clash, labels, t_skill, t_bomb, t_cut, t_parry, t_alt, t_swing, ult_word, t_ult])
@@ -731,7 +731,7 @@ func _forge_check() -> void:
 		var b: Dictionary = main._touch_buttons(); names.push_back(b.has("turret")); clash.append_array(_apart(b))
 		if b.has("turret"): sizes.push_back(float(b.turret[1]) * 2.0); sizes.push_back(b.melee[2])
 	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
-	var P: Player = main.player; P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; var tw: HeroTower = main.enemies.turret; tw.gauge = 640.0; var at: Vector2 = main._touch_buttons().turret[0]
+	var P: Player = main.player; P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; var tw: HeroTower = main.enemies.turret; tw.gauge = 0.64 * HeroTower.full(); var at: Vector2 = main._touch_buttons().turret[0]
 	await _tap(at); await game_.call(0.1); var did := [tw.up(), main.hudd.hint_text]; tw.gauge = HeroTower.full(); await _tap(at); await game_.call(0.8); did.append_array([tw.up(), tw.gauge])
 	if tw.up(): P.pos = tw.body.pos + Vector3(0.0, 0.0, TurretArt.HALF * tw.body.k + 0.8); P.yaw = 0.0; tw.hp = 1000.0; await game_.call(0.1)
 	var by: Dictionary = main._touch_buttons(); clash.append_array(_apart(by)); did.push_back(by.melee[2]); await _tap(by.melee[0]); await game_.call(0.4); did.push_back(tw.hp); var yaw0: float = P.yaw
