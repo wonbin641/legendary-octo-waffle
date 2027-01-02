@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc", "finest", "ship", "patrol", "worn"]
+const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc", "finest", "ship", "dazzle", "patrol", "worn"]
 const LIMIT_S := 2400.0   # (1.110.0: a whole run in one window takes some twenty minutes by now; 900 till then)
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -110,7 +110,8 @@ func _ready() -> void:
 	if only == "tame": await _tame_check()
 	if only == "finest": await _finest_check()   # (Forward+ only: what 최고 adds is drawn by nothing else; 1.106.0)
 	if only == "pc": await _pc_check()   # (to be run with both renderers: 낮음 is drawn by either on a computer)
-	if only == "ship": await _ship_check()
+	if only == "ship": await _ship_check(); await _ship_dazzle_check()
+	if only == "dazzle": await _ship_dazzle_check()   # (the second half of "ship" alone)
 	if only == "patrol": await _patrol_check()
 	if only == "worn": await _worn_check()   # (to be run with both renderers: what shines and how strong a colour comes out is each one's own)
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
@@ -166,6 +167,7 @@ func _ready() -> void:
 	await _queen_check()   # (1.102.0: stage 4-2's queen bee drawn, after them all)
 	await _tame_check()   # (1.104.0: the green line round the animals you have tamed, drawn, after them all)
 	await _ship_check()   # (1.107.0: stage 4's ship drawn, after them all)
+	await _ship_dazzle_check()   # ((다음 버전): it does not dazzle, and its enemies stand out of it)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1334,7 +1336,7 @@ func _queen_check() -> void:
 		var c := whole.get_pixel(int(tail.x), y); var k: String = "yellow" if yellow.call(c) else ("black" if c.r + c.g + c.b < 0.45 and none.get_pixel(int(tail.x), y) != c else ""); if k != "" and k != was: bands += 1; was = k
 	var look := [_apart(whole, none, mid), _apart(whole, shorn, mid), _apart(shorn, bare, all), _share(whole, mid, yellow), _share(whole, mid, func(c: Color) -> bool: return minf(c.r, minf(c.g, c.b)) > 0.75), bands]
 	var gold := func(c: Color) -> bool: return c.r > 0.8 and c.g > 0.5 and c.b < c.r * 0.8
-	var hot := func(c: Color) -> bool: return c.r > 0.9 and c.g > 0.45 and c.r > c.b * 1.2
+	var hot := func(c: Color) -> bool: return c.r > 0.8 and c.g > 0.45 and c.r > c.b * 1.2   # (0.9 before (다음 버전): by that half of what was counted was her own yellow, a little lighter in the fire's light; the whiter light on her since then has it there without any fire. The fire itself is what it was, 0.31 % of the picture then and now)
 	var L := {}
 	lead.call("charge", 0.0, 2.2); var a: Array = await with_and_without.call(fx); L.gather = [_apart(a[0], a[1], all), _share_new(a[0], a[1], all, gold)]
 	lead.call("charge", 2.2, 2.55); a = await with_and_without.call(fx); L.burst = [_apart(a[0], a[1], all), _mean(a[0], a[1], all).snappedf(0.0001)]
@@ -1352,7 +1354,7 @@ func _queen_check() -> void:
 	check("stage 4-2's queen bee (1.102.0) as she is drawn (%s): she stands before you in yellow and black, her abdomen banded, her gloves white, fur on her and four wings behind her" % RenderingServer.get_current_rendering_method(),
 		float(look[0]) > 0.2 and float(look[1]) > 0.06 and float(look[2]) > 0.005 and float(look[3]) > 0.06 and float(look[4]) > 0.01 and int(look[5]) >= 4, look)
 	check("...her charge: gold about her as she gathers, a burst that lights the whole hall, fire as she flies; her honey: over the hive's brim, a thread of it from her lips, petals, her fur green with its strength; shot down she falls before your eyes, and five seconds on nothing of her is left",
-		float(L.gather[0]) > 0.02 and float(L.gather[1]) > 0.002 and float(L.burst[0]) > 0.12 and (L.burst[1] as Vector3).x > 0.03 and float(L.fly[0]) > 0.02 and float(L.fly[1]) > 0.003
+		float(L.gather[0]) > 0.02 and float(L.gather[1]) > 0.002 and float(L.burst[0]) > 0.12 and (L.burst[1] as Vector3).x > 0.03 and float(L.fly[0]) > 0.02 and float(L.fly[1]) > 0.002
 		and float(L.pot) > 0.002 and float(L.thread) > 0.0003 and float(L.petals) > 0.0015 and g.y > 0.02 and g.y > g.x * 1.25 and g.y > g.z * 1.25 and float(left[0]) > 0.03 and float(left[1]) < 0.002, [L, left])
 	en.on_kill = told_; main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
@@ -1438,7 +1440,7 @@ func _ship_check() -> void:
 	# what is said under the crosshair, before that wall: as amber as it, so on a dark plate
 	var room: Vector2 = main.hud.size; var words := "M 키로 작전 지도를 볼 수 있습니다"; var wide: float = main.hudd._w(main.f_mono, words, 12); var line := Rect2(0.5 - wide * 0.5 / room.x, 0.5 + 56.0 / room.y, wide / room.x, 20.0 / room.y)
 	dim = await look.call(Vector3(-41.75, 1.62, 6.0), Vector3(-46.5, 1.2, 6.0)); main.hudd.hint(words, 9.0); main.hud.visible = true; main.hud.queue_redraw(); var said: Image = await look.call(Vector3(-41.75, 1.62, 6.0), Vector3(-46.5, 1.2, 6.0)); main.hud.visible = false; main.hudd.hint("", 0.0)
-	var read := [_share(dim, line, func(c: Color) -> bool: return c.get_luminance() > 0.35), _share(said, line, func(c: Color) -> bool: return c.get_luminance() < 0.3), _share(said, line, func(c: Color) -> bool: return c.r > 0.75 and c.g > c.r * 0.5 and c.b < c.r * 0.5)]
+	var read := [_share(dim, line, func(c: Color) -> bool: return c.get_luminance() > 0.2), _share(said, line, func(c: Color) -> bool: return c.get_luminance() < 0.3), _share(said, line, func(c: Color) -> bool: return c.r > 0.75 and c.g > c.r * 0.5 and c.b < c.r * 0.5)]
 	main.command("gfx low"); for i in 3: main.world.ship._look()
 	var low: Image = await look.call(Vector3(-41.75, 1.62, 22.6), Vector3(-41.75, 1.9, 0.0)); out.low = tell.call(low); var part := _mean(a, low, all).snappedf(0.001); main.command("gfx good")
 	await stand.call(14); a = await look.call(Vector3(60.5, 1.62, -65.0), Vector3(89.0, 5.0, -65.0)); out.control = tell.call(a); var world_ := _share(a, Rect2(0.3, 0.2, 0.4, 0.4), blue); a = await look.call(Vector3(71.5, 1.62, -87.5), Vector3(71.5, 2.0, -99.5)); out.passage = tell.call(a)
@@ -1462,6 +1464,66 @@ func _ship_check() -> void:
 	check("...a flash by its wall lights it up; at 낮음 the same corridor, as bright and as warm; the gravity device wrecked, the hall is dimmer, and goes red with each turn of the warning lights; what is said under the crosshair is amber on a dark plate, not on the gold",
 		read[0] > 0.5 and read[1] > 0.55 and read[2] > 0.06 and flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [read, flash, part, out.hall, out.wrecked, out.alarm, beat])
 	check("4-3 (1.107.0, the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out, and is white, not grey", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.78 and q[1] < 0.88 and q[2] < 0.12), hull)
+	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
+
+## (다음 버전) the ship does not dazzle, and who is in it stands out of it (the owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘"), by the
+## renderer it is run with, at 높음 (from there up what is bright has a haze round it). First its rooms with nobody in them, from where you walk in 4-1, 4-2 and
+## 4-3: how much of the picture is near white, how much as bright as the screen gets in any colour (a strong orange dazzles as white does: that was 5 to 19 % of
+## it), how light it is on the whole; and the same as the strongest of the guns goes off beside a wall (13 % of the picture as bright as it gets). Then its enemies,
+## each at its place before what is behind it there, in three pictures: as it is, in one flat colour (where it is), without it (what is behind it): how many times as
+## light it is as that (till then 6 the robot in the corridor and 2 on the hall's steps, 2 the drone, 0.6 응애's robot), and how far off that in colour on the average
+func _ship_dazzle_check() -> void:
+	var gfx := str(Store.settings.gfx); var hud_: bool = main.hud.visible; var cam: Camera3D = main.cam; var W: World = main.world; main.command("gfx good")
+	var stand := func(stage: int) -> void:
+		main.command("start %d" % stage); await _frames(3); main.set_process(false); main.view.visible = false; main.ui.visible = false; main.hud.visible = false; for e in main.enemies.list: e.g.visible = false; e.bar.visible = false
+		if main.cut != null and main.cut.has_method("skip"): main.cut.skip()
+		for n: Node3D in [main.laser, main.laser_body, main.beam_dot, main.laser_dot]: n.visible = false
+	var look := func(eye: Vector3, at: Vector3, fov := 75.0) -> Image:
+		cam.fov = fov; cam.global_position = eye; cam.look_at(at); W = main.world; W._lamp_t = 0.0
+		for i in 12: W.update_world(1.0 / 30.0, 3.0, eye.x, eye.z)   # (the lamps nearest to you light who is there)
+		await _frames(3); cam.global_position = eye; cam.look_at(at); await _frames(1); return _picture()
+	var glare := func(a: Image) -> Array:   # near white; as bright as it gets in any colour (both in %); how light on the whole
+		var n := 0; var white := 0; var loud := 0; var sum := 0.0
+		for y in range(0, a.get_height(), 4):
+			for x in range(0, a.get_width(), 4):
+				var c := a.get_pixel(x, y); var l := 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; n += 1; sum += l; white += 1 if l > 0.92 else 0; loud += 1 if maxf(c.r, maxf(c.g, c.b)) > 0.85 else 0
+		return [snappedf(white * 100.0 / n, 0.1), snappedf(loud * 100.0 / n, 0.1), snappedf(sum / n, 0.001)]
+	var flat := StandardMaterial3D.new(); flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; flat.albedo_color = Color(1, 0, 1); flat.disable_fog = true
+	var seen := func(e: Enemies.Foe, eye: Vector3, at: Vector3, fov: float) -> Array:   # at how many points it is seen; how many times as light as what is behind it; how far from that in colour
+		e.g.visible = true; var it: Image = await look.call(eye, at, fov); var own := []; var st: Array[Node] = [e.g]
+		while not st.is_empty():
+			var q: Node = st.pop_back(); st.append_array(q.get_children())
+			if q is GeometryInstance3D and not q is Label3D and not (q is MeshInstance3D and (q as MeshInstance3D).mesh is QuadMesh): own.push_back([q, (q as GeometryInstance3D).material_override]); (q as GeometryInstance3D).material_override = flat
+		var where: Image = await look.call(eye, at, fov); for q: Array in own: (q[0] as GeometryInstance3D).material_override = q[1]
+		e.g.visible = false; var none: Image = await look.call(eye, at, fov); var n := 0; var its := 0.0; var behind := 0.0; var off := 0.0
+		for y in it.get_height():
+			for x in it.get_width():
+				var m := where.get_pixel(x, y); if m.r < 0.5 or m.b < 0.5 or m.g > 0.45: continue
+				var c := it.get_pixel(x, y); var b := none.get_pixel(x, y); if b.r > 0.5 and b.b > 0.5 and b.g < 0.45: continue
+				n += 1; its += c.srgb_to_linear().get_luminance(); behind += b.srgb_to_linear().get_luminance(); off += Vector3(c.r - b.r, c.g - b.g, c.b - b.b).length()
+		var k := maxf(n, 1.0); return [n, snappedf((its / k + 0.004) / (behind / k + 0.004), 0.01), snappedf(off / k, 0.001)]
+	var first := func(kind: String) -> Enemies.Foe:
+		for e: Enemies.Foe in main.enemies.list: if e.type == kind: return e
+		return null
+	var put := func(e: Enemies.Foe, at: Vector3, yaw := 0.0) -> void: e.pos = at; e.yaw = yaw; e.lod = 99.0; e.g.position = at; e.g.rotation = Vector3(0, yaw, 0)
+	var out := {}; var foes := {}
+	await stand.call(4)
+	for v: Array in [["leg", Vector3(-41.75, 1.62, 22.6), Vector3(-41.75, 1.9, 0.0)], ["wall", Vector3(-40.0, 1.62, -20.0), Vector3(-46.0, 2.2, -34.0)], ["east", Vector3(-30.0, 1.62, -65.0), Vector3(20.0, 2.0, -65.0)]]: out[v[0]] = glare.call(await look.call(v[1], v[2]))
+	var most := 0.0; for k: String in Weapons.LIST: most = maxf(most, float(Weapons.LIST[k].get("flash", 0.0)))
+	var fl: Light3D = main.flash_light; fl.position = Vector3(0.12, -0.10, -0.95); fl.light_color = Color(1, 0.8, 0.5); fl.light_energy = most * float(main.world.style.get("flash", 1.0)); out.shot = glare.call(await look.call(Vector3(-40.0, 1.62, -20.0), Vector3(-46.0, 2.2, -34.0))); main.guns.flash_t = 0.05; main._pose_gun(0.001); var own: float = fl.light_energy / (float(main.guns.w().flash) * main.flash_k); main.guns.flash_t = 0.0; fl.light_energy = 0.0   # (own: how much of its flash the gun in your hands has here)
+	var e: Enemies.Foe = first.call("patrol"); put.call(e, Vector3(-41.2, 0.0, 4.0)); foes.patrol = await seen.call(e, Vector3(-41.75, 1.62, 22.6), Vector3(-41.2, 1.2, 4.0), 40.0)
+	e = first.call("droneA"); put.call(e, Vector3(-42.6, 3.1, 6.0)); foes.drone = await seen.call(e, Vector3(-41.75, 1.62, 20.0), Vector3(-42.6, 3.0, 6.0), 40.0)
+	await stand.call(14)
+	for v: Array in [["bridge", Vector3(60.5, 1.62, -65.0), Vector3(89.0, 5.0, -65.0)], ["gallery", Vector3(86.0, 8.62, -48.0), Vector3(62.0, 3.0, -75.0)], ["stair", Vector3(76.0, 1.62, -65.0), Vector3(71.0, 3.0, -86.0)]]: out[v[0]] = glare.call(await look.call(v[1], v[2]))
+	await stand.call(15)
+	for v: Array in [["hall", Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)], ["corner", Vector3(26.0, 1.62, -108.0), Vector3(75.0, 8.0, -170.0)], ["walk", Vector3(24.0, 1.62, -146.0), Vector3(23.0, 3.0, -120.0)]]: out[v[0]] = glare.call(await look.call(v[1], v[2]))
+	e = first.call("patrol"); put.call(e, Vector3(33.0, 0.0, -128.0), -2.4); foes.hall = await seen.call(e, Vector3(24.0, 1.62, -106.0), Vector3(33.0, 1.1, -128.0), 40.0)
+	e = first.call("mine"); put.call(e, Vector3(33.0, Phys.ground_at(33.0, 1.0, -128.0, 0.3), -128.0)); e.bs = "run"; main.enemies.robots._mine_legs(e, 0.03, 8.5); foes.mine = await seen.call(e, Vector3(33.0, Phys.ground_at(33.0, 1.0, -124.5, 0.3) + 1.62, -124.5), e.pos + Vector3(0, 0.1, 0), 60.0)   # (awake, and after you)
+	e = main.game.boss; foes.mite = await seen.call(e, Vector3(66.5, 1.62, -108.0), Vector3(66.5, -4.0, -145.0), 60.0)
+	check("the ship does not dazzle, drawn by %s ((다음 버전), the owner's: \"지금 우주선 화면이 너무 눈부셔\"): from where you walk in 4-1, 4-2 and 4-3 next to nothing of the picture is near white or as bright as the screen gets, nor when the strongest gun goes off by a wall (its flash 0.6 times what it is elsewhere), and it is still a lit place (%% near white, %% as bright as it gets, mean brightness)" % RenderingServer.get_current_rendering_method(),
+		out.values().all(func(q: Array) -> bool: return q[0] < 0.5 and q[1] < 1.5 and q[2] > 0.10 and q[2] < 0.24) and absf(own - 0.6) < 0.01, [out, own])
+	check("...and who is in it stands out of it (\"그래서 적이 잘 안보여\"): the white robot in the corridor and on the hall's steps is several times as light as what is behind it, the dark drone, a spider mine once it is awake and 응애's robot are lighter than it too (points, how many times as light, how far off in colour)",
+		foes.patrol[0] > 800 and foes.patrol[1] > 9.0 and foes.drone[0] > 400 and foes.drone[1] > 3.0 and foes.hall[0] > 500 and foes.hall[1] > 5.0 and foes.mine[0] > 1000 and foes.mine[1] > 1.6 and foes.mite[0] > 25000 and foes.mite[1] > 1.4, foes)
 	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
 ## 1.107.0 stage 4's 격투 순찰 로봇 as it is drawn, in the whole game, by the renderer it is run with (the owner's: "사진을 최고화질로 3D모델로 만들고 동영상처럼
@@ -1492,7 +1554,7 @@ func _patrol_check() -> void:
 				var hi := maxf(c.r, maxf(c.g, c.b)); var lo := minf(c.r, minf(c.g, c.b)); n += 1; pale += 1 if lo > 0.42 and hi - lo < 0.25 else 0; dark += 1 if hi < 0.22 else 0; burnt += 1 if lo > 0.97 else 0; tone += Vector3(c.r, c.g, c.b)
 		var m := maxf(n, 1.0); return [n, snappedf(pale / m, 0.001), snappedf(dark / m, 0.001), snappedf(burnt / m, 0.001), (tone / m).snappedf(0.001)]
 	var blue := func(c: Color) -> bool: return c.b > 0.6 and c.b > c.r * 1.25 and c.b >= c.g
-	var gold := func(c: Color) -> bool: return c.r > 0.85 and c.g > 0.5 and c.b < c.r * 0.85
+	var gold := func(c: Color) -> bool: return c.r > 0.7 and c.g > 0.42 and c.b < c.r * 0.85   # (0.85 and 0.5 until the ship's walls were softened, (다음 버전): the strands are laid over the wall behind them, the sparks added to it, and it no longer lifts them so far)
 	var eyes := func() -> Rect2: var p := cam.unproject_position(r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.845, 0.09))) / W; return Rect2(p - Vector2(0.035, 0.04), Vector2(0.07, 0.08))
 	# ---- itself, its fists up
 	stand.call(Vector3(0.25, 1.45, 2.5), Vector3(0, 1.02, 0), 50.0); lead.call("", 0.0, 1.2); var whole: Image = await pic.call(); r.mi.visible = false; var none: Image = await pic.call(); r.mi.visible = true

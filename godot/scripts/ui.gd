@@ -2047,21 +2047,20 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	into.add_child(lbl("맞힌 적의 체력바 위에 남은 체력이 숫자로 잠깐 뜹니다. 보스급만 고르면 보스와 여왕벌드론, 용암 거수에게만 뜹니다 (체력바는 그대로 보입니다).", f_body, 12, STEEL, true))
 	_ease_rows(into)
 
-## 응애's mind (1.85.0, the owner's: "AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해"): 협동 or 자율, in the pause menu while
-## 응애 fights beside you (Game.pal_toggle: it says so) and among the settings once it is your friend (Store.save.mite); T or a
-## pad's D-pad left in a fight as well
-const PAL_AI := [["coop", "협동"], ["free", "자율"]]
+## what 응애 is to do (1.85.0, the owner's: "AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해"; (다음 버전), the owner's: "아에
+## 수납하고 혼자 싸울수 있게도 해줘. 자율,협동,수납 이렇게 메뉴에 놓으면 될꺼야"): 자율, 협동 or 수납, three buttons side by side, in the
+## pause menu of a fight 응애 is in, out or put away (Game.pal_toggle: it says so), and among the settings once it is your friend
+## (Store.save.mite); T or a pad's D-pad left in a fight as well
 func _pal_row(into: VBoxContainer) -> void:
 	var here: bool = in_stage and game != null and game.enemies != null and game.enemies.pal != null
 	if not here and (in_stage or str(Store.save.get("mite", "")) != "spared"): return
-	if here and game.enemies.pal.looks_on: into.add_child(lbl("응애는 이 결투를 지켜만 봅니다", f_body, 13, STEEL, true)); return   # (1-3, 1.107.0)
-	var pr := hbox(10); pr.set_meta("pal_row", true); into.add_child(pr); var pl := lbl("응애 AI", f_body, 14, INK); pl.custom_minimum_size = Vector2(96, 0); pr.add_child(pl)
-	var pi := 1 if MitePal.mode() == "free" else 0
-	pr.add_child(_option(PAL_AI.map(func(a): return a[1]), pi, func(j: int) -> void:
-		if in_stage and game != null and game.enemies.pal != null: game.pal_toggle(PAL_AI[j][0])
-		else: Store.settings.palAi = PAL_AI[j][0]; Store.persist_settings()))
+	_two_row(into, "응애 AI", MitePal.MODES.keys().map(func(k): return [k, MitePal.MODES[k]]), MitePal.mode(), func(v) -> void:
+		if in_stage and game != null and game.enemies.pal != null: game.pal_toggle(str(v))
+		else: Store.settings.palAi = str(v); Store.persist_settings()).get_parent().set_meta("pal_row", true)
+	if here and game.enemies.pal.looks_on:   # (1-3, 1.107.0: there, or put away)
+		into.add_child(lbl("응애는 이 결투를 지켜만 봅니다", f_body, 13, STEEL, true)); into.add_child(lbl("수납하면 지켜보지도 않고 들어가 있습니다", f_body, 12, STEEL, true)); return
 	var how := "" if is_touch else (" · 싸우는 중에 " + (Pad.label(JOY_BUTTON_DPAD_LEFT, pad_ps) + "으로" if pad else "T 키로") + "도 바꿈")
-	into.add_child(lbl("협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다" + how, f_body, 12, STEEL, true))
+	into.add_child(lbl("자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다 · 협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 수납: 응애를 넣어 두고 혼자 싸웁니다" + how, f_body, 12, STEEL, true))
 
 ## the demon's two (1.107.0, the owner's, C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): which of its three
 ## ways 악마의 속삭임 has, the one that is on told under them, and the wings out or in; among the settings once they are yours, in the pause menu
@@ -3379,7 +3378,7 @@ func _brief_gear() -> void:
 		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"
 		br_gear.text = "장난감 무기 9종 · 1-9번 키 · 1번 %s (차례는 무기 편성에서 바꿉니다)" % Toys.NAMES[Store.toys()[0]] + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
 	if sel == Store.ST_DUEL:   # (1-3: the light-saber alone, 1.107.0)
-		br_gear.text = "1-1에서 얻은 광선검 한 자루 · 총과 던지는 무기, 제트백팩은 못 씁니다" + (" · 응애는 지켜만 봅니다" if str(Store.save.get("mite", "")) == "spared" else "") + "\n" + ("오른쪽 버튼 셋 · 베기 · 막기(닿기 직전이면 받아치기) · 피하기" if is_touch else "%s 베기 · %s 막기(닿기 직전이면 받아치기) · %s 피하기" % ([Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_A, pad_ps)] if pad else ["좌클릭", "우클릭", "Space"]))
+		br_gear.text = "1-1에서 얻은 광선검 한 자루 · 총과 던지는 무기, 제트백팩은 못 씁니다" + (" · 응애는 지켜만 봅니다" if str(Store.save.get("mite", "")) == "spared" and MitePal.mode() != "stow" else "") + "\n" + ("오른쪽 버튼 셋 · 베기 · 막기(닿기 직전이면 받아치기) · 피하기" if is_touch else "%s 베기 · %s 막기(닿기 직전이면 받아치기) · %s 피하기" % ([Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_A, pad_ps)] if pad else ["좌클릭", "우클릭", "Space"]))
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if sel == Store.ST_FINAL:   # (최종장1, 1.110.0: you sit at the Vulcan; your own guns are for when you get down)
 		br_guns.render(); var hand: Array = game.layout().filter(func(id) -> bool: return id != null).map(func(id) -> String: return str(Weapons.LIST[id].short))

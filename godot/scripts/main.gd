@@ -480,7 +480,7 @@ func _pose_gun(dt: float) -> void:
 	if toy and guns.cur == "pistol" and toy_pose.has("col"): guns.dart_col = int(toy_pose.col)
 	gun_smoke.step(dt)
 	flash.visible = guns.flash_t > 0.0 and (guns.ads < 0.5 or fp < 0.5) and not art and not GM.has("flash_art"); flash.position = Vector3(0, 0, -d[0] - 0.05) if art else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
-	var fe: float = float(W.get("flash", 3.0)) * flash_k   # (each gun's own, as the browser game's: the pistol's 2.2 to the shotgun's 3.6, 1.74.0; 3.0 for all till then. Read off the gun in hand, the toy room's own flamethrower too: looked up in the eight's list it was an error each frame that stopped the posing here, so its fire went off from where the last gun's had and lit nothing, 1.76.1)
+	var fe: float = float(W.get("flash", 3.0)) * flash_k * float(world.style.get("flash", 1.0))   # (each gun's own, as the browser game's: the pistol's 2.2 to the shotgun's 3.6, 1.74.0; 3.0 for all till then. Read off the gun in hand, the toy room's own flamethrower too: looked up in the eight's list it was an error each frame that stopped the posing here, so its fire went off from where the last gun's had and lit nothing, 1.76.1)
 	flash_light.light_energy = ((fe * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else fe) if not art else 0.0) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
 	if guns.flash_t > 0.0 and not art: flash_light.light_color = Color(1, 0.8, 0.5)   # (a gun's own flash: warm)
 	var own_muz: bool = not art and (GM.has("flash_art") or (fp < 0.5 and not GM.is_empty())) and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle. From behind every gun's do)
@@ -540,7 +540,7 @@ func _pose_post(dt: float) -> void:
 	fx.bolt_eye = Vector3.INF; _sway_step(dt); gp.pose(dt, v3.k < 0.5, v3.par_s)
 	var at := gp.muzzle(); var ahead := -(p.rig.tip.global_basis.z).normalized(); guns.muzzle_at = at
 	flash_light.position = cam.global_transform.affine_inverse() * (at + ahead * 0.14)
-	flash_light.light_energy = float(W.flash) * flash_k if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
+	flash_light.light_energy = float(W.flash) * flash_k * float(world.style.get("flash", 1.0)) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
 	if guns.flash_t > 0.0: flash_light.light_color = Color(1, 0.8, 0.5)
 	var L := gun_smoke._lens().affine_inverse(); var n := p.n - _post_shots; _post_shots = p.n; var see := 1.0 - guns.ads * 0.7
 	if n > 0 and p.n % 2 == 0: gun_smoke.emit(L * at, L.basis * (ahead * randf_range(0.6, 1.5) + Vector3(randf_range(-0.2, 0.2), randf_range(0.10, 0.32), randf_range(-0.2, 0.2))), randf_range(0.9, 1.4), 0.10, randf_range(0.42, 0.62), 0.26 * see, "shot", 0.35)
@@ -1497,7 +1497,7 @@ func press_key(k: int) -> void:
 			if k == skill_key(sk): use_skill(sk)
 		if k == KEY_J and enemies.whisper != null: enemies.whisper.other()   # (the next of its three ways, for the owner to lay them side by side)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
-		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
+		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 자율 or 협동, 1.85.0, or put away, (다음 버전); a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
 		if k >= KEY_1 and k <= KEY_9: guns.switch_slot(k - KEY_1)
 		if k == KEY_ESCAPE or k == KEY_P: pause_game()

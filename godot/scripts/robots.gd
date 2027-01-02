@@ -121,6 +121,9 @@ func _part(o: Vector3, r: float, weak := false) -> Dictionary: return {"o": o, "
 func _kit() -> StandardMaterial3D:   # the plating: vertex colours on a semi-metal (three.js roughness 0.42, metalness 0.55)
 	if not _mats.has("kit"): var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.42; m.metallic = 0.55; _mats.kit = m
 	return _mats.kit
+func _kit_up() -> StandardMaterial3D:   # the same plating two and a half times as light: a spider mine that is up and after you ((다음 버전): in the hall it was as dark as the floor it ran over; asleep in the floor it is as it was)
+	if not _mats.has("kit_up"): var m := _kit().duplicate() as StandardMaterial3D; m.albedo_color = Color(1.5, 1.5, 1.5); _mats.kit_up = m
+	return _mats.kit_up
 func _basic(hex: String) -> StandardMaterial3D:   # a MeshBasicMaterial: lit by nothing, tone mapped
 	if not _mats.has("b" + hex): _mats["b" + hex] = Gfx.unlit(World.lin(hex))
 	return _mats["b" + hex]
@@ -415,6 +418,10 @@ func _mine_legs(e: Enemies.Foe, dt: float, sp: float) -> void:
 	var cl: Array = e.k.get("cl", [])
 	for i in cl.size(): (cl[i] as Node3D).rotation.z = -0.15 + sin(e.walk + i * 1.7) * 0.35 * minf(1.0, sp / 4.0) if up else -0.75
 	if e.body: e.body.position.y = absf(sin(e.walk * 2.0)) * 0.03 if up else 0.0
+	if up != bool(e.k.get("up", false)):
+		e.k.up = up
+		for n: Node in [e.body] + cl:
+			for c: Node in n.get_children(): if c.has_meta("body"): (c as MeshInstance3D).material_override = _kit_up() if up else _kit()
 
 func _mine(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	var T := e.T; var k := e.k

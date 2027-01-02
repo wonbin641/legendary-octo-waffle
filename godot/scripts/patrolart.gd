@@ -156,7 +156,7 @@ void fragment() {
 	vec3 k = texture(nrm_tex, UV).rgb; vec2 sl = (k.rg * 255.0 - 128.0) / 127.0; sl = sl * abs(sl) * 1.5;
 	NORMAL = normalize(NORMAL + TANGENT * sl.x + BINORMAL * sl.y);
 	vec3 base = lin(texture(col_tex, UV).rgb); vec3 m = texture(mat_tex, UV).rgb; m.b *= lamp; float rough = m.r; float metal = m.g; float ao = k.b; vec3 emis = vec3(0.0);
-	base *= mix(1.0, shell, smoothstep(0.25, 0.55, base.g) * (1.0 - metal)) * (1.0 - 0.9 * m.b);
+	base *= mix(1.0, shell * (1.0 + 0.6 * smoothstep(5.0, 22.0, length(VERTEX))), smoothstep(0.25, 0.55, base.g) * (1.0 - metal)) * (1.0 - 0.9 * m.b);   // (its white shells whiter from afar (다음 버전): a few points on the screen, half of them its dark joints, they went grey into the gold behind them)
 	for (int i = 0; i < 6; i++) {   // where bullets have struck: the paint gone, a dent of bare metal in a ring of soot
 		vec4 q = wounds[i]; if (q.w <= 0.0) continue;
 		float d = distance(rp, q.xyz) / q.w; if (d > 3.0) continue;
