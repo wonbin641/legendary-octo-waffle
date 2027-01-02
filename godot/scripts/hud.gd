@@ -36,8 +36,9 @@ var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the 
 var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
 var duel := DuelHud.new()     # stage 1-3's duel: its part of the screen (scripts/duelhud.gd, 1.107.0)
+var night := NightHud.new()   # 최종장2's, the same with the night's own: the radio, the bearings, the clock, the flares ((다음 버전))
+func at_gun() -> FinalHud: return night if m != null and m.world != null and m.world.airbase is Coast else final
 var final := FinalHud.new()   # 최종장1's, from the Vulcan's seat and on your feet beside it (scripts/final/finalhud.gd, 1.110.0)
-var assault := AssaultHud.new()   # 최종장2's: its five goals, where to go, your two airmen (scripts/final/assaulthud.gd, 1.110.0)
 
 func _init() -> void:
 	toy.hud = self
@@ -333,8 +334,7 @@ func draw(ci) -> void:
 	if g.tm != null and g.tm.key == "freeze" and str(g.tm.mode.phase) in ["open", "look"]: _glow(ci, "watch", 0.6 + 0.4 * sin(t * 5.0))
 	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-3: a ballerina's mirror in your eyes)
 	var fin: bool = g.world != null and g.world.airbase != null and g.world.airbase.raid != null and g.rm == null   # (최종장1: what is in the air marked, from the gun's seat and on your feet, 1.110.0)
-	if fin: final.sight(self, ci, s, c, touch)
-	if AssaultHud.on(m): assault.sight(self, ci, s, c, touch)
+	if fin: at_gun().sight(self, ci, s, c, touch)
 	if pl.seat == null: _scope_and_cross(ci, s, c, W, guns, pl)
 	_dmgdir(ci, c, pl); _warded(ci, c, pl); _slipped(ci, c, pl, toy_on); _resisted(ci, c, toy_on)
 	if g.tm != null: _friends(ci, g)
@@ -362,7 +362,7 @@ func draw(ci) -> void:
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
 	if ht != "" and toy_on and touch: toy.line(ci, ht, s, m.v3.up_now, m._touch_rects().pad, m._touch_buttons())
 	elif ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
-	elif ht != "" and touch and (fin or AssaultHud.on(m)): AssaultHud.say(self, ci, s, ht, hx)   # (the final chapter: kept between the arrows and the round buttons, 1.110.0)
+	elif ht != "" and touch and fin: FinalHud.say(self, ci, s, ht, hx)   # (the final chapter: kept between the arrows and the round buttons, 1.110.0)
 	elif ht != "": _dark(ci, g, Rect2(hx - _w(f_mono, ht, 12) * 0.5 - 9.0, c.y + 55, _w(f_mono, ht, 12) + 18.0, 22)); _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
 	# the banner a quarter of the way down; the status line over it; infection's countdown under it
 	if banner_a > 0.0 and banner_big != "":
@@ -371,7 +371,7 @@ func draw(ci) -> void:
 		else:
 			var b2 := banner_box(s, touch and g.rm == null, top_y)
 			if banner_small != "": _dark(ci, g, Rect2(c.x - _w(f_mono, banner_small, 13) * 0.5 - 10.0, b2.x + b2.y * 1.15 + 2, _w(f_mono, banner_small, 13) + 20.0, 25), banner_a)
-			if touch and (fin or AssaultHud.on(m)): b2.y = AssaultHud.title(self, s, b2.y)   # (its long titles clear of your health, 1.110.0)
+			if touch and fin: b2.y = FinalHud.title(self, s, b2.y)   # (its long titles clear of your health, 1.110.0)
 			_t(ci, f_title, banner_big, c.x, b2.x, int(b2.y), bc, "center"); _t(ci, f_mono, banner_small, c.x, b2.x + b2.y * 1.15 + 6, 13, sc2, "center")
 	var stt := _status(pl, g, touch); _lined = stt != "" and stt == _skill_line()
 	if _lined and _skill("whisper") != null and _skill("whisper").since < float(SAID.stay) + float(SAID.out) * 0.6: stt = ""; _lined = false   # (the four letters stand where its line does, on a low screen or with the boss's bar over them: its chip says how long meanwhile)
@@ -404,7 +404,7 @@ func draw(ci) -> void:
 	if g.rm != null: realm.draw(self, ci, s, c, touch); return   # (a realm battle: its own screen from here)
 	var kin := slide_k(in_t)   # (1.71.0: the HUD slides in from its edges as the fight starts)
 	if fin:   # (최종장1: its own box, radar and guns; on your feet your health and your own gun as everywhere, 1.110.0)
-		final.draw(self, ci, s, c, touch, kin)
+		at_gun().draw(self, ci, s, c, touch, kin)
 		if pl.seat != null or touch: return
 	# ---- the box at the top ----
 	if kin < 1.0 and not fin: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
@@ -414,7 +414,7 @@ func draw(ci) -> void:
 		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 		return
 	if touch:   # (1.65.0: health at the top left, the kill lines under it; the gun's rounds and name are on its buttons)
-		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0, minf(wall_x, AssaultHud.beside(self, s) if AssaultHud.on(m) else INF) - 6.0)
+		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0, wall_x - 6.0)
 		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 		return
 	if not fin: _feed(ci, s, touch, f_body, f_mono)
@@ -431,7 +431,7 @@ func draw(ci) -> void:
 	else:
 		var by := iy - 8.0; var y0 := by - 6.0 - 34.0 - (4.0 if pl.ward_max() > 0.0 else 0.0)   # (a little higher over the shield's strip)
 		var hw := _t(ci, f_mono, str(ceili(pl.hp)), vx, y0, 34, INK); var hl := _t(ci, f_mono, "체력", vx + hw + 10, y0 + 18, 10, STEEL)
-		if pl.duck: hl += 12.0 + _t(ci, f_bold, "숙임", vx + hw + 10 + hl + 12.0, y0 + 14, 12, SODIUM)   # (최종장2: down behind something, 1.110.0)
+		if pl.duck: hl += 12.0 + _t(ci, f_bold, "숙임", vx + hw + 10 + hl + 12.0, y0 + 14, 12, SODIUM)   # (down behind something, 1.110.0)
 		if pl.ward_max() > 0.0:   # (룬 갑주's shield, 1.102.0)
 			var wx := vx + hw + 10 + hl + 14; ward_strip(ci, Rect2(vx, by - 5, vw, 3), pl)
 			if pl.ward > 0.0: var wn2 := _t(ci, f_mono, "+%d" % ceili(pl.ward), wx, y0 + 10, 20, WARD); _t(ci, f_mono, "방어막", wx + wn2 + 6, y0 + 18, 10, STEEL)
@@ -530,7 +530,6 @@ func _wave_cells(el: Endless, cells: Array) -> Array:
 
 ## the stage, kills and bag; the kill bar; then the safari's or the lab's clock, the bleeding and the boss, stacked under it
 func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font, touch := false) -> float:
-	if AssaultHud.on(m): return assault.box(self, ci, s, c, touch)
 	var done := g.kills + g.calm
 	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.purse()), INK]]
 	var big: Colossus = g.boss.big if g.boss != null else null
@@ -826,7 +825,6 @@ func _items(touch: bool, g: Game = null) -> Array:
 		if w != null and not (w.on and w.left > 0.0 and _lined) and not (k == "cry" and w.spent and not w.on): chips.push_back(["%s %s" % [SKILL[k][0] + (" (%s)" % Whisper.WAYS[Whisper.way()][0] if k == "whisper" else ""), w.says()] + (_skill_key(k) if w.ready() else ""), "jet" if w.ready() and k != "wings" else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, 1.102.0: your health, and what is for the bites)
-	if AssaultHud.on(m) and m.world.field.fight.mates != null: chips.append_array(m.world.field.fight.mates.chips())   # (최종장2's two airmen, 1.110.0)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
 	if int(it.jet) > 0 and (g == null or g.duel == null): chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])

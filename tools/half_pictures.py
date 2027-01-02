@@ -8,7 +8,7 @@
 들여오는 설정은 큰 그림의 것 그대로이고, 번호(uid)만 새로 받습니다(한 번 받은 번호는 그대로). 만든 뒤 godot --import 를 한 번 돌립니다.
 
 최종장의 것(1.110.0): python3 tools/half_pictures.py godot/art/vulcan/vulcan_{mask,label}.webp godot/art/an2/an2_{mask,camo,mark}.webp godot/art/saetbyol/{s4_mask,s9_mask,mark}.webp \
-  godot/art/singung/{singung_mask,singung_label,gunner_mask,gunner_skin,helper_mask,helper_skin}.webp godot/art/troops/{airman_mask,airman_skin,para_mask,para_skin}.webp godot/art/airbase/sky.webp
+  godot/art/singung/{singung_mask,singung_label,gunner_mask,gunner_skin,helper_mask,helper_skin}.webp godot/art/troops/{airman_mask,airman_skin,para_mask,para_skin}.webp godot/art/airbase/sky.webp godot/art/biho/biho_{mask,camo,mark}.webp
 스테이지 3의 고릴라((다음 버전); 털빛 coat도 손실): python3 tools/half_pictures.py godot/art/gorilla/gorilla_{coat,bump}.webp
 최종장의 그림들은 큰 그림이 손실이면 손실로, 무손실이면 무손실로 두고, 넷째 칸(alpha)도 함께 줄입니다. 글씨와 표식(label, mark)의 넷째 칸은 '얼마나 덮는지'라
 색을 그만큼씩 무겁게 쳐서 섞고(빈 곳의 색이 글씨 가장자리에 번지지 않게), 나머지의 넷째 칸은 그냥 숫자라 그대로 평균을 냅니다."""
@@ -19,7 +19,7 @@ from PIL import Image
 def steps(a, s, c): return np.clip(np.round((a - c) / s) * s + c, 0, 255)
 
 for path in sys.argv[1:]:
-    im0 = Image.open(path); stem = path[:-len('.webp')]; to = stem + '_s.webp'; kind = re.split(r'[_/]', stem)[-1]; own = kind in ('mask', 'label', 'camo', 'mark', 'skin', 'sky')
+    im0 = Image.open(path); stem = path[:-len('.webp')]; to = stem + '_s.webp'; kind = re.split(r'[_/]', stem)[-1]; own = kind in ('mask', 'label', 'camo', 'mark', 'skin', 'sky', 'wear')
     a = np.asarray(im0 if own and im0.mode == 'RGBA' else im0.convert('RGB')).astype(np.float64); four = lambda q: (q[0::2, 0::2] + q[1::2, 0::2] + q[0::2, 1::2] + q[1::2, 1::2]) / 4; h = four(a)
     if kind in ('label', 'mark'): w = four(a[..., 3:]); h[..., :3] = np.where(w > 0, four(a[..., :3] * a[..., 3:]) / np.maximum(w, 1e-9), h[..., :3])
     if kind == 'nrm': h = np.dstack([steps(h[..., 0], 3, 128), steps(h[..., 1], 3, 128), steps(h[..., 2], 8, 255)])

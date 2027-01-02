@@ -291,6 +291,7 @@ def step_paint(D):
 # ================================================================ 5. 게임 메시
 FAR = (0.0014, 0.0050, 0.0160)      # 멀리서 쓸 단계마다 어긋나도 되는 크기(m). 게임은 이것이 한 픽셀보다 작아질 때 갈아탑니다
 SHADE = 0.0030                               # 그림자만 만드는 가벼운 메시
+SHADE_LOW = 0.0200                           # 낮음과 웹판의 것((다음 버전)): 거기서 그림자 그림의 한 칸은 7.8 cm(80 m를 1024칸에)
 
 
 def slim(idx, co, at, wt, err, prune=True, rims=False):
@@ -312,6 +313,23 @@ def order(idx, n):
     o = np.zeros_like(idx)
     mo.optimize_vertex_cache(o, idx, vertex_count=n)
     return o
+
+
+def cast(m, lab, rest, err):
+    """그림자 메시: 자리만 남기고(꺾인 모서리와 그림의 이음매를 붙여서) err m 안에서 줄임. 이름표는 뺌. 점, 점마다의 뼈, 삼각형."""
+    co = m['co']
+    sh = slim(m['tri'][~lab].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], err)
+    sa, si = np.unique(sh, return_inverse=True)
+    si = order(si.reshape(-1).astype(np.uint32), len(sa)).astype(np.int32)
+    vb = np.repeat(np.arange(len(m['start']) - 1), np.diff(m['start']))[sa]
+    sb = m['bone'][vb]
+    SP = co[sa].copy()
+    for b in np.unique(sb):
+        nm = rig.NAMES[b]
+        if nm.startswith('belt_'):
+            M = np.linalg.inv(rest[nm])
+            SP[sb == b] = SP[sb == b] @ M[:3, :3].T + M[:3, 3]
+    return SP, (sb + 4096 * m['feed'][vb]).astype(np.float32), si
 
 
 def step_pack(D):
@@ -380,8 +398,7 @@ def step_pack(D):
     for e in FAR:
         lods.append(slim(l0[np.repeat(~only[l0.reshape(-1, 3)].any(1), 3)] if e == FAR[-1] else l0, R, A, wt, e))
         say('어긋남 %.1f mm' % (e * 1000), len(lods[-1]) // 3)
-    # 그림자 메시: 자리만 남기고(꺾인 모서리와 그림의 이음매를 붙여서) 더 줄임. 이름표는 뺌
-    sh = slim(tri[~lab].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], SHADE)
+    casts = [cast(m, lab, rest, e) for e in (SHADE, SHADE_LOW)]
     l0 = order(l0, len(P))
     use = np.full(len(P), -1, np.int64)
     first = np.unique(l0, return_index=True)
@@ -390,18 +407,7 @@ def step_pack(D):
     P, N, U, col, code = P[o], N[o], U[o], col[o], code[o]
     l0 = use[l0].astype(np.int32)
     lods = [order(use[x].astype(np.uint32), len(o)).astype(np.int32) for x in lods]
-    sa, si = np.unique(sh, return_inverse=True)
-    si = order(si.reshape(-1).astype(np.uint32), len(sa)).astype(np.int32)
-    vb = np.repeat(np.arange(len(m['start']) - 1), np.diff(m['start']))[sa]
-    sb = m['bone'][vb]
-    SP = co[sa].copy()
-    for b in np.unique(sb):
-        nm = rig.NAMES[b]
-        if nm.startswith('belt_'):
-            M = np.linalg.inv(rest[nm])
-            SP[sb == b] = SP[sb == b] @ M[:3, :3].T + M[:3, 3]
-    sc = (sb + 4096 * m['feed'][vb]).astype(np.float32)
-    say('게임 점', len(P), '그림자 삼각형', len(si) // 3, '점', len(sa))
+    say('게임 점', len(P), '그림자 삼각형', [len(c[2]) // 3 for c in casts], '점', [len(c[0]) for c in casts])
     # 게임의 뼈 표: 도는 자리, 탄띠의 틀(고각마다), 견줄 자세
     ev = np.arange(rig.ELEV[0], rig.ELEV[1] + 0.01, 2.5)
     row = lambda M: [float(x) for x in np.asarray(M)[:3].reshape(-1)]
@@ -430,8 +436,9 @@ def step_pack(D):
         fo.write(turned(l0))
         for e, x in zip(FAR, lods):
             fo.write(struct.pack('<fI', e, len(x)) + turned(x))
-        fo.write(struct.pack('<II', len(SP), len(si)))
-        fo.write(SP.astype('<f4').tobytes() + sc.astype('<f4').tobytes() + turned(si))
+        for SP, sc, si in casts:
+            fo.write(struct.pack('<II', len(SP), len(si)))
+            fo.write(SP.astype('<f4').tobytes() + sc.astype('<f4').tobytes() + turned(si))
     say('파일', os.path.getsize(D + '/vulcan.bin') / 1e6, 'MB')
 
 

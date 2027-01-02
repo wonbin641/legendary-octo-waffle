@@ -32,10 +32,9 @@ static func page(k: String) -> Dictionary:
 		"karnok": return _karnok()
 		"baal": return _baal()
 		"inquisitor": return _inquisitor()
-		"chief": return _chief()
 		"kim": return _kim()
 	return {}
-const ALL := ["thug", "helmet", "armed", "duelist", "zombie", "colossus", "gorilla", "queen", "mite", "cooker", "matryoshka", "archmage", "karnok", "baal", "inquisitor", "chief", "kim"]
+const ALL := ["thug", "helmet", "armed", "duelist", "zombie", "colossus", "gorilla", "queen", "mite", "cooker", "matryoshka", "archmage", "karnok", "baal", "inquisitor", "kim"]
 
 # (numbers as they are said: with its thousands parted; to two places at most; two of them; two of them in metres; of a whole)
 static func _n(x: float) -> String: return Codex.n(x)
@@ -381,29 +380,6 @@ static func _inquisitor() -> Dictionary:
 			["깨어날 때", "북쪽 회랑에서 내려다보고 있습니다. %s m 안으로 다가가거나, 맞거나, 용암 조석이 오면 싸움을 시작합니다." % _f(I.rouse)],
 			["임프", "내 둘레에 나타나고, 돈과 처치 수에 들지 않습니다. 고문관이 쓰러지면 모두 사라집니다."],
 			["제단으로 내려오면", "용암이 차올라 낮은 곳에 있을 수 없습니다. 내려오기 전에 높은 자리를 잡아 두세요."]]}
-
-# ---------------- the last chapter ----------------
-## (1.111.0: his stage came after the others had their pages. What he says he will do at 28 %, rush you, he does not do yet: godot/BUGS.md)
-static func _chief() -> Dictionary:
-	var K: Dictionary = Skirmish.KINDS.para_chief; var B: Array = K.burst; var S: Array = K.show; var N := Skirmish.NADE; var L := Assault.CHIEF_AT; var M := Assault.CHIEF_MORE
-	var by := {}
-	for q: Array in Assault.SQUADS.guard.men: by[q[0]] = int(by.get(q[0], 0)) + 1
-	return {"name": K.name, "boss": 1, "st": ["최종장2"], "hp": K.hp, "lines": [1.0, L[0], L[1], 0.0], "phases": ["", "", ""],
-		"lead": "엄폐물 뒤에 숨었다가 일어나 자동소총을 길게 쏩니다. 체력이 %s와 %s 아래로 내려갈 때마다 낙하산병을 부르고, %s에서는 연막 속으로 물러납니다." % [_p(L[0]), _p(L[1]), _p(L[0])],
-		"turns": [
-			["낙하산병", "AN-2가 내려보냄", [["없음", ""], ["%d명" % M[0][1], ""], ["%d명" % M[1][1], "이지모드 %d명" % M[1][0]]]],
-			["자리", "", [["호위 곁", ""], ["뒤로 물러남", "연막을 치고"], ["엄폐물 뒤", ""]]]],
-		"blows": [
-			["길게 쏘기", "%d~%d발씩, 일어날 때마다 %d~%d번" % [B[0], B[1], S[0], S[1]], "%s m 안" % _f(K.range), "내가 보일 때", "한 발 " + _n(K.dmg), "이지모드는 절반", "벽 뒤로 숨기 · 그가 숨거나 장전할 때 나와서 쏘기"],
-			["수류탄", "한자리에 %s초 넘게 있으면 %s초마다 한 번꼴" % [_f(N.still), _s(N.wait)], _m([N.near, N.far]), "", "100까지", "가운데에서 5.5 m까지, 멀수록 약함", "\"수류탄 투척!\"이 보이면 옆으로 비켜나기 · 걸어도 됨"]],
-		"notes": [
-			["호위", "공수부대원 %d명과 기관총 사수 %d명입니다. 다 쓰러뜨리지 않아도 되지만, 그들도 수류탄을 던집니다." % [by.para, by.para_mg]],
-			["장전", "%d발을 다 쏘면 숨어서 %s초 동안 장전합니다. 다가가거나 자리를 옮길 때입니다." % [K.mag, _f(TrooperArt.MAG_T)]],
-			["숨은 나를", "%s초까지는 마지막에 본 자리로 계속 쏩니다. 숨은 채 자리를 옮겨 다른 쪽에서 나오세요." % _f(K.blind)],
-			["연막", "체력이 %s 아래가 될 때 그가 있던 자리에 %s초 동안 남습니다. 연막 너머로는 그도 나를 보지 못합니다." % [_p(L[0]), _f(Skirmish.SMOKE_T)]],
-			["이지모드", "체력 %s, 총알의 피해는 절반입니다." % _n(float(K.hp) * 0.8)],
-			["약점", "머리입니다. 헤드샷으로 쓰러뜨리면 돈을 1.5배 받습니다."],
-			["쓰러뜨리면", "보물상자를 떨어뜨립니다. 상자를 열고 깃대에 태극기를 올리면 되찾은 것입니다."]]}
 
 # ---------------- stage 8-1 (1.117.0) ----------------
 static func _kim() -> Dictionary:

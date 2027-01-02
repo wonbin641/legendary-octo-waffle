@@ -9,7 +9,8 @@ const ST_GIANT := 22  # the inner number of stage 2-2 (the ruined city and the g
 const ST_DUEL := 24   # the inner number of stage 1-3 (the duel with the man of two light-sabers, 1.107.0)
 const ST_ENDLESS := 23   # the inner number of stage 2-N (the wall again, and wave after wave without end, 1.107.0): never "cleared"; runs keeps how far you have held
 const ST_FINAL := 25  # the inner number of stage 최종장1 (the air base by the sea, the Vulcan and the raid: 1.110.0)
-const ST_FINAL2 := 26 # the inner number of stage 최종장2 (the same base, on foot, against those who came down in it: 1.110.0)
+const ST_FINAL2 := 30 # the inner number of stage 최종장2 (the night on the bluff by the sea: four Vulcans, the Singung's post, five minutes to hold; (다음 버전), the owner's). Not 26: old saves have that stage's times
+const ST_FIELD := 26  # the air base to be walked through (Field). From 1.110.0 to 1.119.0 최종장2 was fought on it; the owner had that fight taken out (다음 버전) and the place kept for later: no stage of the game now, and no part of what is shipped. Old saves have its times (t26)
 const ST_PALACE := 28  # stage 8-1 (the 주석궁, 1.117.0)
 const ST_BARRACKS := 29  # stage 8-2 (the 내무반, nobody's fight, 1.117.0)
 const ST_KOREA := 27  # the inner number of stage 8 (the map of Korea and the joint exercise on it, 1.117.0)
@@ -29,9 +30,11 @@ const ST_ELF := 10    # the inner number of stage 6-1 (the elves' Silverwood); 6
 const ST_PLAIN := 11  # the inner number of stage 6-2 (the plain of the four banners)
 const ST_ROAD := 13   # the inner number of stage 6-A (the road to the fallen tower, the demons': alone, to their lord)
 const ST_ALTAR := 16  # the inner number of stage 6-B (the obsidian altar of the abyss, the demons' caldera: alone, or a battle)
-const STAGE_ORDER := [1, 6, 5, 24, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16, 27, 28, 29, 25, 26]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B); 27, 28, 29 are stage 8 (8, 8-1, 8-2), before the final chapter's 25 and 26
-const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 24: "1-3", 2: "2", 21: "2-1", 22: "2-2", 23: "2-N", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B", 27: "8", 28: "8-1", 29: "8-2", 25: "최종장1", 26: "최종장2"}
-const NEXT := {1: [2, 6], 6: [5], 5: [24], 24: [2], 2: [3, 21], 21: [22, 23], 22: [3], 23: [], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: [], 27: [28, 29], 28: [], 29: [], 25: [26], 26: []}
+const STAGE_ORDER := [1, 6, 5, 24, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16, 27, 28, 29, 25, 30]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B); 27, 28, 29 are stage 8 (8, 8-1, 8-2), before the final chapter's 25 and 30
+const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 24: "1-3", 2: "2", 21: "2-1", 22: "2-2", 23: "2-N", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B", 27: "8", 28: "8-1", 29: "8-2", 25: "최종장1", 30: "최종장2", 26: "옛 최종장2"}   # (26: no stage any more, ST_FIELD; its name for what the coin record and the old times say of it)
+const NEXT := {1: [2, 6], 6: [5], 5: [24], 24: [2], 2: [3, 21], 21: [22, 23], 22: [3], 23: [], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: [], 27: [28, 29], 28: [], 29: [], 25: [30], 30: []}
+## fought from a Vulcan's seat: 최종장1 and 최종장2 (World.airbase, AirRaid, Flak)
+static func at_gun(n: int) -> bool: return n == ST_FINAL or n == ST_FINAL2
 ## stage 4 is the ship, played in three parts on the one ship: 4-1 the airlock, the passage and the long corridor (cleared when
 ## every robot there is down), 4-2 the bridge at its west end (the gold bee), 4-3 the main hall at its east end (the boss drone
 ## and its chest). "Stage 4" means all three; 4-1 keeps stage 4's inner number, so a stage 4 cleared before the split is 4-1's
@@ -70,7 +73,7 @@ var own_lock = null
 
 static func save0() -> Dictionary:
 	return {"v": 4, "money": 0, "cleared": [], "best": {}, "loadout": ["pistol", null, null, null, null, null, null], "rented": [], "owned": [], "items": {"helmet": 0, "vest": 0, "jet": 0, "ivory": 0}, "custom": {},
-		"rec": {}, "raid": RaidLoot.blank(), "law": Law.blank(), "flak": Battery.blank(), "asl": Assault.blank(), "mite": "", "runs": ""}   # (rec: the records in their order, 1.93.0: rec_add; 6-A's spoils: the materials, coins, relics, looks and titles; law: stage 6's law, 1.101.0; and how 4-3's 응애 was left, "spared"
+		"rec": {}, "raid": RaidLoot.blank(), "law": Law.blank(), "flak": Battery.blank(), "mite": "", "runs": ""}   # (rec: the records in their order, 1.93.0: rec_add; 6-A's spoils: the materials, coins, relics, looks and titles; law: stage 6's law, 1.101.0; and how 4-3's 응애 was left, "spared"
 		# or "killed", for it to come back elsewhere one day: neither in the save code. The toy room's order, toys, is not
 		# here: fix_save puts it in, from what a save of 1.75.0 or before held if it is one, so a save laid over this keeps it)
 
@@ -262,7 +265,7 @@ func fix_save() -> void:
 	save.toys = toys_of(save); save.erase("toy_order")
 	save.raid = RaidLoot.fix(save.get("raid"))   # 6-A's spoils: known things only, nothing below nothing
 	save["flak"] = Battery.fix(save.get("flak"))   # 최종장1's guns and men, bought (1.110.0)
-	save["asl"] = Assault.fix(save.get("asl"))   # 최종장2: the goal the last run had got to, with the time and the coins it took (1.110.0)
+	save.erase("asl")   # (how far the old 최종장2 had got, 1.110.0 to 1.119.0: that fight is gone)
 	save["law"] = Law.fix(save.get("law"))   # stage 6's law: the people sworn to, what was won with it, what finished runs left (1.101.0)
 	var md = save.get("mode", ""); var mt = save.get("mode_t", 0)   # the mode chosen on the 초기화면 and when (wanted())
 	save.mode = md if (md is String and MODES.has(md)) else ""; save.mode_t = maxi(0, int(mt)) if (mt is float or mt is int) and save.mode != "" else 0
@@ -405,7 +408,7 @@ func progress() -> Dictionary:
 var away := false
 var home := {}
 var _own_set := {}
-const GUESTS := ["mode", "top", "cleared", "law", "best", "flak", "asl", "raid"]   # what of the host's progress the others play on
+const GUESTS := ["mode", "top", "cleared", "law", "best", "flak", "raid"]   # what of the host's progress the others play on
 const BAG := ["money", "items", "rented", "owned", "loadout", "custom", "toys"]   # ...and what of their own (the coins, and the money bought, are in the coin record: own)
 const STAGE_SET := ["toyMode", "realmMode", "altarMode", "raidDiff"]   # ...and of his settings what a stage goes by
 ## the player's own save, wherever he plays
@@ -861,7 +864,7 @@ func _rec_fix() -> void:
 ## between them; a record's key: "coins,seconds,day|name.coins|name.coins;..."}, a name as its place in who. Kept in step with rec
 ## (what is no longer among its five goes), and small: the account's server takes 16 KB of a save
 const CREW_NAMES := 64
-const CREW_IN := 8      # in one clear at the most (최종장2, won over several evenings: Assault.them)
+const CREW_IN := 8      # in one clear at the most (the old 최종장2 was won over several evenings, by whoever had been there)
 func _crew_read() -> Dictionary:
 	var c = save.get("crew"); var out := {}
 	if not (c is Dictionary) or not (c.get("who") is String): return out
@@ -1007,10 +1010,10 @@ func won_any() -> bool: return not (save.get("cleared", []) as Array).is_empty()
 ## cleared: 1-1 after 1, 1-2 after 1-1, 1-3 after 1-2, 3-1 after 3, 3-2 after 3-1. New side stages follow the same rule. Developer mode opens
 ## them all, and a stage once cleared stays open (every stage used to be open from the start). NEXT only says which stages follow
 ## on the stage tree
-const NEEDS := {6: 1, 5: 6, 24: 5, 21: 2, 22: 21, 23: 21, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 19: 17, 20: 19, 26: 25}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0; 5-2 (the bathroom) after 5-1 and 5-3 (the living room) after 5-2, 1.92.0, when the yard went)
+const NEEDS := {6: 1, 5: 6, 24: 5, 21: 2, 22: 21, 23: 21, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 19: 17, 20: 19, 30: 25}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0; 5-2 (the bathroom) after 5-1 and 5-3 (the living room) after 5-2, 1.92.0, when the yard went)
 const PAY := 2   # every way of earning pays twice what the browser game pays (kills, bosses, ivory, stage 5's team modes): the owner's rule
 func stage_open(n: int) -> bool:
-	if not STAGE_TAG.has(n) or SOON.has(n): return false
+	if not STAGE_ORDER.has(n) or SOON.has(n): return false
 	if bool(settings.get("dev", false)) or not NEEDS.has(n): return true
 	var cl: Array = save.get("cleared", [])
 	return cl.has(NEEDS[n]) or cl.has(n)

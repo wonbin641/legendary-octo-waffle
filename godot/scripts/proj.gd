@@ -410,7 +410,7 @@ func update(dt: float) -> void:
 					var w: Vector3 = p.spin; var m: MeshInstance3D = p.m; var at := m.position; m.transform = Transform3D(Basis(w.normalized(), w.length() * dt * clampf((p.vel as Vector3).length() / 8.0, 0.0, 1.0)) * m.basis.orthonormalized(), at); m.scale = Vector3.ONE * lerpf(SEEN_BIG, 1.0, smoothstep(0.0, 1.0, float(p.seen_k)))
 		elif p.kind == "bullet":
 			# small steps so fast rounds cannot skip past you between checks
-			var hy0 := player.pos.y + 0.1; var hy1 := player.pos.y + player.height() - 0.2 * player.low   # (lower, crouched, and what goes by over your head goes by: 최종장2, 1.110.0)
+			var hy0 := player.pos.y + 0.1; var hy1 := player.pos.y + player.height() - 0.2 * player.low   # (lower, crouched, and what goes by over your head goes by, 1.110.0)
 			var steps := maxi(3, ceili((p.vel as Vector3).length() * dt / 0.3))
 			var mine: bool = p.team == "us"
 			var pal: MitePal = enemies.pal if not mine else null   # (응애 at your side takes the enemies' rounds as you do, 1.77.0)

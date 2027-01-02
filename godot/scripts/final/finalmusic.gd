@@ -3,27 +3,28 @@ extends RefCounted
 ## 최종장's music (1.110.0): "마지막 하늘", made for it (tools/airbase/music.py; D minor, 126 BPM). Its fight goes round in 24 bars, in
 ## three stems begun together: the drum and the deep strings (always), the chase over them (as the raid comes on), the tune (as it
 ## swarms, in the last wave, with the base nearly gone); how pressed the base is, AirRaid.mood says. The film before it has a piece of
-## its own, laid on the film's cuts (FinalFilm.CUTS), which runs into the fight's first beat; and there is one for each end. 최종장2's
-## (FinalMusic.new(2)) is a set of the same make, "내려가는 길" (tools/airbase/music2.py; D minor, 108 BPM, a march on foot): its deep part is
-## breath held before they have seen you, the march over it once they have, the tune for the clock's last minute, the radar's last wave
-## and their commander (Assault.mood); its ending is laid on the ending's own film (FieldFilm.CUTS). Lost, both have the one song. Music
+## its own, laid on the film's cuts (FinalFilm.CUTS), which runs into the fight's first beat; and there is one for each end. Music
 ## keeps it (step, each frame, with what the stage says: Main.final_for) and it is gone in a third of a second when the stage has no
 ## more to say. Its players are made the first time it is asked for: the final chapter's files can come after the game itself.
+## 최종장2's night ((다음 버전)) has a set of its own (FinalMusic.new(2): "버티는 밤", tools/coast/music.py; D minor, 104 BPM): a pulse
+## under the dark, the march over it, the tune with the low brass; its film's piece on NightFilm's cuts, and an end that begins with
+## the 비호 on the road (NightRaid.relief) and goes on under the daybreak. The lost end is 최종장1's.
 
 const SONGS := {"low": "f1_low", "mid": "f1_mid", "high": "f1_high", "film": "f1_film", "won": "f1_won", "lost": "f1_lost"}
-const SONGS2 := {"low": "f2_low", "mid": "f2_mid", "high": "f2_high", "film": "f2_film", "won": "f2_won", "lost": "f1_lost"}      # 최종장2's
 const STEMS := ["low", "mid", "high"]
-const LOOP := 24.0 * 240.0 / 126.0; const LOOP2 := 24.0 * 240.0 / 108.0      # the stems' way round, s
-const SEAT := 30.0; const SEAT2 := 21.0      # where in the film's piece the fight's first beat falls
-const LONG := {"film": 32.0, "won": 11.5, "lost": 9.5}; const LONG2 := {"film": 23.0, "won": 22.0, "lost": 9.5}
+const LOOP := 24.0 * 240.0 / 126.0      # the stems' way round, s
+const SEAT := 30.0      # where in the film's piece the fight's first beat falls
+const LONG := {"film": 32.0, "won": 11.5, "lost": 9.5}
+const SONGS2 := {"low": "f3_low", "mid": "f3_mid", "high": "f3_high", "film": "f3_film", "won": "f3_won", "lost": "f1_lost"}
+const BAR2 := 240.0 / 104.0; const LOOP2 := 32.0 * BAR2; const SEAT2 := 12.0 * BAR2      # (the night's: 32 bars round; its film twelve bars long)
+const LONG2 := {"film": 14.0 * BAR2, "won": 41.0, "lost": 9.5}
 const GAIN := 0.36; const GAINS := {"film": 0.52, "won": 0.62, "lost": 0.62}      # (the fight's under the gun; the film's has less over it)
 const UP := 1.1; const HOLD := 3.0; const DOWN := 4.5      # the mood: how quickly a stem comes in, how long it stays, how slowly it goes (s)
 const OUT := 0.35; const OFF_BY := 0.2; const AGAIN := 1.2      # gone in; the film's piece put right when this far off, no sooner than this again (as QueenMusic's)
 
 var p := {}                  # name -> its player
-var songs: Dictionary = SONGS; var loop := LOOP; var seat := SEAT; var long: Dictionary = LONG      # which of the two sets it is
-func _init(part := 1) -> void:
-	if part == 2: songs = SONGS2; loop = LOOP2; seat = SEAT2; long = LONG2
+var songs: Dictionary = SONGS; var loop := LOOP; var seat := SEAT; var long: Dictionary = LONG
+func _init(part := 1) -> void: if part == 2: songs = SONGS2; loop = LOOP2; seat = SEAT2; long = LONG2
 
 var on := false; var at := 0.0; var k := 0.0            # the stems: going round, where, how much of them
 var mood := 0.0; var _held := 0.0

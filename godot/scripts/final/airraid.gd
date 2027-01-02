@@ -39,10 +39,11 @@ const WIND := Vector3(1.6, 0.0, 1.1)
 const ROUND_S9 := 1400.0      # how far out the 샛별-9 goes to turn for its next run (out of the gun's reach for seven seconds or so)
 const ROUND := 760.0      # how far out the 샛별-4 goes round: with its height just inside the gun's reach, the Singung's an easy one
 
+const KEEP_SEEN := 1.3
 class Flyer:
 	var kind := ""; var K: Dictionary; var at := Vector3.ZERO; var vel := Vector3.ZERO; var b := Basis.IDENTITY; var hp := 1.0; var top := 1.0; var r := 1.0; var weight := 0.0
 	var live := true; var gone := false; var counts := false; var heavy := false; var t := 0.0; var state := ""; var st := 0.0; var goal = null; var goal_at := Vector3.ZERO; var at_you := false
-	var alt := 80.0; var ph := 0.0; var flash := 0.0; var roll := 0.0; var rig = null; var round = null; var n := 0; var side := 1.0; var path := PackedVector3Array(); var smoke := 0.0; var fade := 1.0; var burst := 0.0; var voice: JetVoice = null
+	var alt := 80.0; var ph := 0.0; var flash := 0.0; var roll := 0.0; var rig = null; var round = null; var n := 0; var side := 1.0; var path := PackedVector3Array(); var smoke := 0.0; var fade := 1.0; var burst := 0.0; var voice: JetVoice = null; var shown := KEEP_SEEN; var grp := 0; var lit := 0.0      # (lit: how much of the night's lights is on it; shown: how long it stays seen yet, NightRaid; grp: which party it came in)
 	var id := 0; var you := 0; var off := Vector3.ZERO; var due := 0.0; var due_at := Vector3.ZERO; var told := ""; var missed := 0      # (협동, CrewRaid: its number; the one of us it goes for; how far it is from where the host has it; it has struck there, where, and how long it may still take here; another state heard of it; so often not among the host's)
 	func go(s: String) -> void: state = s; st = 0.0
 	# (asked by a rocket in your own hands as a Foe is: Guns.rocket_lock, Proj)
@@ -88,6 +89,14 @@ static func cards() -> Array:
 	card.call("s4", {"arms": "없음 (정찰기)", "dmg": "떠 있는 동안 기지가 받는 피해 %s배" % Codex.num(LED), "trait": "%d대 · 마지막 파에 나옴 · 날개폭 35 m · 발칸이 겨우 닿는 높이에서 맴돎 · 신궁에 맡기는 편이 빠름" % C.s4, "skill": "공격을 이끎"})
 	return out
 
+## the base fallen, said with the coin's question; and T, where there are flares to put up (NightRaid): true if it was for one
+func fell_say() -> String: return "기지가 무너졌습니다 · 일어나면 기지 방어도 45로 다시 버팁니다"
+func light() -> bool: return false
+## whether help has come and it is as good as won (최종장2: its music goes over to its end then)
+func relief() -> bool: return false
+func slow() -> float: return 1.0      # how much longer the men at the other guns take to see the next one, and between two bursts
+## what the first hint says, as the seat is yours
+func hello(touch: bool) -> String: return "노란 표시를 겨누면 맞습니다" + ("" if touch else " · F 신궁 · 오른쪽 버튼 확대 · E 내리기")
 ## what it draws them with, made once with the base (the big ones are hung up out of sight till they come)
 func setup(a: Airbase, S: Dictionary) -> void:
 	ab = a; seat = Flak.new(); seat.setup(a, S); seat.raid = self; voice.raid = self; var G := a.G
@@ -97,7 +106,7 @@ func setup(a: Airbase, S: Dictionary) -> void:
 func hang_up(kind: String, n: int) -> void:
 	while spares[kind].size() < n:
 		var far := Transform3D(Basis.IDENTITY, Vector3(0, -400, 0)); var rig = An2Art.make(ab.G, far) if kind == "an2" else SaetbyolArt.make(ab.G, SaetbyolArt.S9 if kind == "s9" else SaetbyolArt.S4, far)
-		rig.around(ab._col("horizon"), ab._col("zenith"), Color(0.30, 0.31, 0.22)); rig.root.visible = false; spares[kind].push_back(rig)
+		ab.dress(rig, Color(0.30, 0.31, 0.22)); rig.root.visible = false; spares[kind].push_back(rig)
 func _take(kind: String): 
 	hang_up(kind, 1); var rig = spares[kind].pop_back(); rig.root.visible = true
 	if kind == "an2": rig.door = 0.0; rig.blur = 1.0; rig.squat = Vector2(-0.10, -0.10); rig.mat.set_shader_parameter("dust", 0.0)
@@ -127,7 +136,7 @@ func warm() -> Array:
 	for k: String in spares:
 		if spares[k].is_empty(): continue
 		var r = spares[k][0]
-		for m: MeshInstance3D in [r.mi, r.stand, r.whirl] + ([r.panes] if k == "an2" else []): what.push_back([m.mesh, m, m.layers])
+		for m: MeshInstance3D in _looks(k, r): what.push_back([m.mesh, m, m.layers])
 	what.append_array([[SaetbyolArt.round_mesh(), spares.s9[0].mi, spares.s9[0].mi.layers], [SingungArt.round_mesh(), ab.crew.mi, ab.crew.mi.layers]])
 	for r in [SaetbyolArt.missile(ab.G), SingungArt.missile(ab.G)]: what.push_back([r.flame.mesh, r.flame, r.flame.layers]); r.root.queue_free()     # (and the fire each flies on: lit only as one is let go, which held that frame up)
 	out = RhinoArt.tiny(what)
@@ -136,7 +145,17 @@ func warm() -> Array:
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = c.mi.material_override; mi.layers = c.mi.layers; mi.custom_aabb = AABB(Vector3.ONE * -3000.0, Vector3.ONE * 6000.0); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.push_back(mi)
 	return out
 
-func bearing(deg: float) -> Vector3: return AirbaseArt.A(0, -1).rotated(Vector3.UP, -deg_to_rad(deg))
+func _looks(kind: String, r) -> Array: return [r.mi, r.stand, r.whirl] + ([r.panes] if kind == "an2" else [])
+## the kinds there are, and what comes when (NightRaid has its own)
+func table() -> Dictionary: return KINDS
+func all_told() -> int: return total()
+## one of a kind only the night has
+func _other(_f: Flyer, _dt: float) -> void: pass
+## what you are told as you get out of the seat for the first time
+func off_say() -> String: return "탄띠는 내려와 있어도 갈립니다 · 다른 발칸에 앉거나 새로 살 수 있습니다"
+func bearing(deg: float) -> Vector3: return ab.off(deg)
+## whether the gunners can see it at all (NightRaid: not in the dark)
+func seen(_f) -> bool: return true
 static func facing(d: Vector3, roll := 0.0) -> Basis:
 	var z := d.normalized(); var x := Vector3.UP.cross(z); if x.length_squared() < 1e-6: x = Vector3.RIGHT
 	x = x.normalized(); var b := Basis(x, z.cross(x), z); return b if roll == 0.0 else b * Basis(Vector3.BACK, roll)
@@ -158,6 +177,7 @@ func update(dt: float) -> void:
 			"s4": _s4(f, dt)
 			"msl": _msl(f, dt)
 			"man": _man(f, dt)
+			_: _other(f, dt)
 		if co != null and not f.gone: co.after(f, dt)
 	list = list.filter(func(f: Flyer) -> bool: return not f.gone)
 	_bomblets(dt); _crew(dt); seat.update(dt); if ab.men != null: ab.men.step(dt, seat)
@@ -259,7 +279,7 @@ func _dart(f: Flyer, dt: float) -> void:
 	else:
 		if f.at_you: f.goal_at = f.goal_at.move_toward(_eye(f), CHASE * dt)
 		_to(f, to.normalized() * float(f.K.dive) * (1.0 if hard else 0.86), 2.6, dt, 0.02)
-	if to.length() < 4.5 or f.at.y < maxf(0.4, AirbaseArt.lay(f.at.x, f.at.z)): _landed(f)
+	if to.length() < 4.5 or f.at.y < maxf(0.4, ab.lay(f.at.x, f.at.z)): _landed(f)
 ## it got through: what it struck, and what that costs
 func _landed(f: Flyer) -> void:
 	f.live = false; f.gone = true; if f.counts: passed += 1
@@ -304,7 +324,7 @@ func _hexa(f: Flyer, dt: float) -> void:
 		if f.burst <= 0.0: f.burst = OVER_T[0] if hard else OVER_T[1]; drops.push_back({"at": f.at + f.b * Vector3(0, -0.30, 0), "vel": f.vel * 0.8, "you": f.at_you, "K": f.K}); f.n += 1; voice.far("f1_drop", 0.8, f.at)
 func _bomblets(dt: float) -> void:
 	for d: Dictionary in drops.duplicate():
-		d.vel.y -= 9.8 * dt; d.at += d.vel * dt; var roof: float = AirbaseArt.lay(d.at.x, d.at.z)
+		d.vel.y -= 9.8 * dt; d.at += d.vel * dt; var roof: float = ab.lay(d.at.x, d.at.z)
 		for a: Dictionary in ab.assets: if not a.down and Vector2(d.at.x - a.at.x, d.at.z - a.at.z).length() < float(a.r): roof = maxf(roof, float(a.h) * 0.8)
 		if d.at.y <= roof + 0.2:
 			drops.erase(d); ab.boom.bomb(d.at, 0.5, 0.0, 1.0, RICH); voice.far("f1_boom", 0.55, d.at); if d.you: if d.at.distance_to(seat.you()) < 9.0: _you(float(d.K.dmg), d.at)
@@ -369,7 +389,7 @@ func _loose(f: Flyer) -> void:
 	_loosed(m)
 ## one of its missiles, off its pylon (협동: from one that is no more on this copy, f null, one like it)
 func missile(f: Flyer) -> Flyer:
-	var m := Flyer.new(); m.kind = "msl"; m.K = KINDS.msl; m.hp = 1.0; m.top = 1.0; m.r = m.K.r; m.go("fly")
+	var m := Flyer.new(); m.kind = "msl"; m.K = table().msl; m.hp = 1.0; m.top = 1.0; m.r = m.K.r; m.go("fly")
 	if f == null: m.round = SaetbyolArt.missile(ab.G)
 	else: f.n -= 1; m.round = f.rig.launch(ab.G); m.at = m.round.root.global_position; m.vel = f.vel; m.b = f.b
 	m.round.burn(1.0); return m
@@ -381,7 +401,7 @@ func _msl(f: Flyer, dt: float) -> void:
 	f.vel = f.vel.lerp(want, 1.0 - exp(-dt * 2.4)); f.at += f.vel * dt; f.b = facing(f.vel); f.round.root.global_transform = Transform3D(f.b.scaled(Vector3.ONE * grow(f.at)), f.at); f.round.burn(0.8 + 0.2 * sin(f.t * 60.0))
 	f.smoke += f.vel.length() * dt
 	while f.smoke > 5.0: f.smoke -= 5.0; ab.boom.trail(f.round.tail() - f.vel.normalized() * f.smoke, 0.75, 3.2)
-	if to.length() < 5.0 or f.at.y < maxf(0.3, AirbaseArt.lay(f.at.x, f.at.z)): _landed(f); _put_back(f)
+	if to.length() < 5.0 or f.at.y < maxf(0.3, ab.lay(f.at.x, f.at.z)): _landed(f); _put_back(f)
 
 ## the 샛별-4: round and round, high, out of an easy reach
 func _s4(f: Flyer, dt: float) -> void:
@@ -391,7 +411,7 @@ func _s4(f: Flyer, dt: float) -> void:
 
 ## a man: out of the door, his parachute open, down, up and running to a building, the charge set
 func _man(f: Flyer, dt: float) -> void:
-	var g := maxf(0.0, AirbaseArt.lay(f.at.x, f.at.z))
+	var g := maxf(0.0, ab.lay(f.at.x, f.at.z))
 	match f.state:
 		"out": f.vel = f.vel.lerp(Vector3(0, -16.0, 0), 1.0 - exp(-dt * 1.2)); f.at += f.vel * dt; if f.st > 1.0: f.go("hang"); voice.far("f1_chute", 0.9, f.at)
 		"hang":
@@ -400,7 +420,7 @@ func _man(f: Flyer, dt: float) -> void:
 		"down": if f.st > 1.1: f.go("run")
 		"run":
 			if f.goal == null or f.goal.down: f.goal = null; for a: Dictionary in ab.assets: if not a.down and (f.goal == null or f.at.distance_to(a.at) < f.at.distance_to(f.goal.at)): f.goal = a
-			var to: Vector3 = (f.goal.at if f.goal != null else Vector3.ZERO) - f.at; to.y = 0.0; f.vel = to.normalized() * float(f.K.v) * (1.0 if hard else 0.85); f.at += f.vel * dt; f.at.y = maxf(0.0, AirbaseArt.lay(f.at.x, f.at.z)); f.b = facing(f.vel); f.ph += dt * 10.5
+			var to: Vector3 = (f.goal.at if f.goal != null else Vector3.ZERO) - f.at; to.y = 0.0; f.vel = to.normalized() * float(f.K.v) * (1.0 if hard else 0.85); f.at += f.vel * dt; f.at.y = maxf(0.0, ab.lay(f.at.x, f.at.z)); f.b = facing(f.vel); f.ph += dt * 10.5
 			if to.length() < (float(f.goal.r) if f.goal != null else 30.0) + 2.5: f.go("set"); f.vel = Vector3.ZERO
 		"set":
 			if f.st > 2.8: f.live = false; f.gone = true; ab.boom.bomb(f.at + Vector3(0, 1, 0), 1.3); voice.far("f1_boom", 1.0, f.at); _cost(float(f.K.guard), f.at, float(f.K.asset))
@@ -411,7 +431,7 @@ func _fall(f: Flyer, dt: float) -> void:
 	f.vel.y -= (5.5 if f.kind != "s4" else 7.0) * dt; f.vel.x *= exp(-dt * 0.10); f.vel.z *= exp(-dt * 0.10); f.at += f.vel * dt; f.roll += dt * f.side * (0.5 + f.st * 0.22); f.b = Basis(f.b.orthonormalized().get_rotation_quaternion().slerp(facing(f.vel, f.roll).orthonormalized().get_rotation_quaternion(), 1.0 - exp(-dt * 1.3))); f.smoke += dt; var big: float = f.K.big
 	while f.smoke > 0.045: f.smoke -= 0.045; ab.boom.soft_at(f.at - f.vel * f.smoke + Vector3(R.randf_range(-1, 1), R.randf_range(-0.5, 0.5), R.randf_range(-1, 1)) * big * 0.4, f.vel * 0.12, R.randf_range(3.5, 5.5), big * 0.62, 2.1, AirBoom.SMOKE); if R.randf() < 0.6: ab.boom.soft_at(f.at, f.vel * 0.55, 0.45, big * 0.5, 0.6, AirBoom.FIRE)
 	if f.kind != "an2": f.rig.power = 0.1
-	_pose(f, dt); var g := AirbaseArt.lay(f.at.x, f.at.z); var q := AirbaseArt.uv(f.at); var sea := q.y < AirbaseArt.shore(q.x)
+	_pose(f, dt); var g := ab.lay(f.at.x, f.at.z); var sea := ab.wet(f.at)
 	if f.at.y > maxf(g, 0.0) + 1.0 and f.st < 16.0: return
 	f.gone = true; _put_back(f); f.at.y = maxf(g, 0.0)
 	if sea: for i in 4: ab.boom.splash(f.at + Vector3(R.randf_range(-6, 6), 0, R.randf_range(-6, 6)), 1.8)
@@ -497,7 +517,7 @@ func _crew(dt: float) -> void:
 	if shot == null: return
 	shot_t += dt; var live := shot_to != null and shot_to.live; var sp2 := lerpf(70.0, 540.0, smoothstep(0.0, 1.3, shot_t)); var d := shot_v.normalized()
 	if live: var to := shot_to.at - shot_at; d = d.slerp((to + shot_to.vel * (to.length() / 540.0)).normalized(), 1.0 - exp(-dt * (4.0 if shot_t > 0.35 else 0.4)))
-	shot_v = d * sp2; var was := shot_at; shot_at += shot_v * dt; shot.root.global_transform = Transform3D(facing(shot_v), shot_at); shot.burn(1.0 if shot_t < 2.6 else 0.3); var n := int(shot_at.distance_to(was) / 6.0) + 1
+	shot_v = d * sp2; var was := shot_at; shot_at += shot_v * dt; shot.root.global_transform = Transform3D(facing(shot_v), shot_at); shot.burn(1.0 if shot_t < 2.6 else 0.3); var n := int(shot_at.distance_to(was) / clampf(shot_at.distance_to(seat.you()) * 0.045, 1.0, 6.0)) + 1      # (close together where it leaves from beside you: six metres apart they were balls in a row)
 	for i in n: ab.boom.trail(was.lerp(shot_at, float(i) / n), 0.8, 4.0)
 	if live and (shot_at.distance_to(shot_to.at) < shot_to.r + sp2 * dt):
 		ab.boom.burst(shot_to.at, shot_to.vel, 1.8)
@@ -526,6 +546,8 @@ func heard(what: String, m: Mount) -> void:
 # ---------------- drawn ----------------
 ## what is far off is drawn somewhat bigger than it is, so that you can see it (2.6 times at 600 m), and is as much easier to hit as
 ## it looks, or nearly (girth)
+## how much brighter than its place's light it is shown (최종장2's night)
+func lift(_f: Flyer) -> float: return 0.0
 func grow(p: Vector3) -> float: return 1.0 + 1.6 * clampf((p.distance_to(player.pos) - 120.0) / 480.0, 0.0, 1.0)
 func girth(f: Flyer) -> float: return f.r * wide * (1.0 if f.heavy else lerpf(1.0, grow(f.at), 0.5)) + 0.35
 func _draw() -> void:
@@ -534,7 +556,7 @@ func _draw() -> void:
 	for f in list:
 		match f.kind:
 			"dart", "cross", "hexa":
-				var x := Transform3D(f.b.scaled(Vector3.ONE * grow(f.at) * (1.15 if f.kind != "hexa" else 1.35)), f.at); crowds[f.kind].put(x, Color(f.flash, 0, 0, 1))
+				var x := Transform3D(f.b.scaled(Vector3.ONE * grow(f.at) * (1.15 if f.kind != "hexa" else 1.35)), f.at); crowds[f.kind].put(x, Color(f.flash, lift(f), 0, 1))
 				for h: Array in (RaidArt.hubs() if f.kind == "hexa" else RaidArt.HUB[f.kind]): D.put(x * Transform3D((Basis(Vector3.RIGHT, PI / 2) if int(h[2]) == 1 else Basis.IDENTITY).scaled(Vector3.ONE * float(h[1])), h[0]))
 				if f.kind == "hexa" and f.burst < 1.2: crowds.bomblet.put(x * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.24, -0.05)), Color(0, 0, 0, 1))
 			"man":

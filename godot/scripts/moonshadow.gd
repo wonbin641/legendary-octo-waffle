@@ -56,7 +56,7 @@ func be_calm(on: bool) -> void:
 	if render_target_update_mode != SubViewport.UPDATE_DISABLED: render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 ## as the browser game's updateWorld: the box centred on the player, snapped to its texels, the moon sunOff away
-func place(px: float, pz: float, off: Array) -> void:
+func place(px: float, pz: float, off: Array, y := 0.0) -> void:      # (y: how high what it falls on lies: 최종장2's bluff, (다음 버전))
 	if calm and render_target_update_mode != SubViewport.UPDATE_DISABLED:
 		var now := Time.get_ticks_msec(); var gone := _calm_at.distance_to(Vector2(px, pz)) > KEEP or off != _calm_off
 		if not gone and now - _calm_t < AGAIN: return
@@ -64,7 +64,7 @@ func place(px: float, pz: float, off: Array) -> void:
 		if not gone: return
 		_calm_at = Vector2(px, pz); _calm_off = off.duplicate()
 	var texel := BOX / size.x; var sx := roundf(px / texel) * texel; var sz := roundf(pz / texel) * texel
-	var from := Vector3(sx + off[0], off[1], sz + off[2]); var to := Vector3(sx, 0, sz)
+	var from := Vector3(sx + off[0], y + off[1], sz + off[2]); var to := Vector3(sx, y, sz)
 	cam.look_at_from_position(from, to, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.FORWARD)
 
 ## world to the picture's clip space

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 최종장2의 걸어 다닐 수 있는 기지를 처음부터 게임 파일까지 한 번에: 자료 받기 -> 그림 -> 짓고 빛 굽기 -> godot/art/field
+# 걸어 다니는 강릉 공군 기지(보관한 맵)를 처음부터 게임 파일까지 한 번에: 자료 받기 -> 그림 -> 짓고 빛 굽기 -> godot/art/field
 #   PY=<파이썬> GODOT=<고도> ./tools/field/build.sh [어디부터: get pictures base game]
 #   ROUGH=1 은 빛을 거칠게 굽습니다(모양을 볼 때; 내놓을 것은 이것 없이). 받은 자료와 중간 결과는 FIELD_WORK(기본 build/field)에
 set -e; cd "$(dirname "$0")"; R="$(cd ../.. && pwd)"; PY="${PY:-python3}"; GODOT="${GODOT:-godot}"; from="${1:-get}"; on=

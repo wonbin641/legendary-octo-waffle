@@ -2,7 +2,7 @@ extends SceneTree
 ## 모델의 가벼운 메시를 한 벌 더 만듭니다(1.110.0): 가장 고운 등급들을 빼고, 그 등급들만 쓰던 점도 뺍니다. 낮음, 웹판, 앱이 씁니다(Gfx.shape).
 ##   godot --headless --path godot -s ../tools/light_mesh.gd -- <그림 폴더의 모델>=<남길 가장 고운 등급> …   ->   그 옆의 <모델>_low.res
 ##   (등급은 모델 안의 것: 0 가장 고운 것, 1부터 그다음 거친 것들) 만든 뒤 ./tools/pack_res.sh <모델>_low.res 를 돌립니다. 최종장의 것 모두:
-##   art/vulcan/vulcan=2 art/an2/an2=2 art/saetbyol/s4=2 art/saetbyol/s9=2 art/singung/singung=2 art/singung/gunner=1 art/singung/helper=1 art/troops/airman=2 art/troops/para=2
+##   art/vulcan/vulcan=2 art/an2/an2=2 art/saetbyol/s4=2 art/saetbyol/s9=2 art/singung/singung=2 art/singung/gunner=1 art/singung/helper=1 art/troops/airman=2 art/troops/para=2 art/biho/biho=2 art/biho/biho_link=2
 ## 점의 자리, 색, 뼈는 한 바이트도 바꾸지 않습니다. 모델에 적어 둔 것(meta)은 그대로 옮깁니다.
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():

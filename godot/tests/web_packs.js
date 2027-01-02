@@ -2,7 +2,7 @@
 // What the final chapter, stage 8 and stage 2-2 have of their own is not in index.pck (scripts/packlist.gd, scripts/stagepack.gd: 1.110.0,
 // 1.117.0). Here the built game is opened as a computer and as a phone, and stages 8, 8-1, 8-2 and 2-2 are begun in it: each pack comes once,
 // when the first stage that needs it is begun and not before, the stage is under way after it, and nothing in it is missing. The final chapter's
-// own (65 MB) is begun on the computer. --st: only these; --shots: a picture of each stage and of the window half way, to be looked at.
+// own (57 MB) is begun on the computer, both its parts. --st: only these; --shots: a picture of each stage and of the window half way, to be looked at.
 // (No graphics card here: the page draws a frame in a second or more, so it takes five minutes; the two halves can go side by side.)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -51,7 +51,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   };
   // [the stage's inner number, its name, its pack ('': none), the state it is in once begun]
   const EIGHT = [[27, '8', 'korea.pck', 'war'], [28, '8-1', 'korea.pck', 'playing'], [29, '8-2', '', 'playing'], [22, '2-2', 'giant.pck', 'playing'], [27, '8', 'korea.pck', 'war']];
-  if (ONLY !== 'phone') await go('computer', { viewport: { width: 1280, height: 720 } }, [[1, '1', '', 'playing'], ...EIGHT, [25, '최종장1', 'final.pck', 'playing']]);
+  if (ONLY !== 'phone') await go('computer', { viewport: { width: 1280, height: 720 } }, [[1, '1', '', 'playing'], ...EIGHT, [25, '최종장1', 'final.pck', 'playing'], [30, '최종장2', 'final.pck', 'playing']]);
   if (ONLY !== 'desk') await go('phone', { viewport: { width: 915, height: 412 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true }, EIGHT);
   await b.close(); server.close();
   ledger.save(); console.log(fails === 0 ? 'ALL OK' : fails + ' FAILED');

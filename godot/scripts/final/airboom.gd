@@ -8,7 +8,7 @@ extends Node3D
 ## takes the smoke of what burns north of you away from you, what drifts right before your eyes thins out (and is not drawn), and
 ## no flash, however near, is wider than a third of what you see.
 
-const FIRE := 0; const SMOKE := 1; const EARTH := 2; const FLAK := 3; const SPRAY := 4; const TRAIL := 5; const FLAME := 6; const DUST := 7; const JET := 8; const REEK := 9; const PALL := 20      # the soft ones (10 more: over and over, from its beginning on; PALL: the haze that hangs over it all)
+const FIRE := 0; const SMOKE := 1; const EARTH := 2; const FLAK := 3; const SPRAY := 4; const TRAIL := 5; const FLAME := 6; const DUST := 7; const JET := 8; const REEK := 9; const PALL := 20; const WAKE := 21; const FUME := 22      # the soft ones (10 more: over and over, from its beginning on; PALL: the haze that hangs over it all; WAKE, FUME: what tracks raise off the ground and an engine's smoke, without an edge and little brighter than the ground)
 const FLASH := 0; const SPARK := 1; const RING := 2; const GLOW := 3                                                          # the glowing ones
 var now := 100.0; var gleam := 1.0
 var soft: MultiMesh; var glow: MultiMesh; var clod: MultiMesh; var stay: MultiMesh
@@ -23,16 +23,22 @@ const FIRES := 16
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3(0, -1, 0), Vector3.ZERO), Vector3.ZERO)
 
 const MOVE := """
-uniform float now; uniform vec2 wind = vec2(2.0, -1.6); uniform float gleam = 1.0; uniform float exposure = 1.0; uniform vec3 haze = vec3(0.7); uniform float fogD = 0.001;
+uniform float now; uniform vec2 wind = vec2(2.0, -1.6); uniform bool night = false; uniform vec3 l_at[8]; uniform vec3 l_col[8]; uniform int l_n = 0; uniform vec3 sky_now = vec3(0.03); uniform float gleam = 1.0; uniform float exposure = 1.0; uniform vec3 haze = vec3(0.7); uniform float fogD = 0.001;
 """
 const SOFT := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform vec3 sun_dir;
-varying vec2 vP; varying flat vec4 vI; varying float vF; varying float vY; varying vec3 vL; varying flat float vN;     // (vI: how far on, its own number, its kind, its age: flat, or a pixel here and there gets a kind a millionth off, and is another's colour)
+varying vec2 vP; varying flat vec4 vI; varying float vF; varying float vY; varying vec3 vL; varying flat float vN; varying flat vec3 vS; varying flat vec3 vK;     // (vS, vK: what the sky and what the sun give, as shown; vI: how far on, its own number, its kind, its age: flat, or a pixel here and there gets a kind a millionth off, and is another's colour)
 %s
 %s
 %s
+// what smoke takes of a light close by: as it comes up to 0.8, never over 1.4, and whiter the more there is of it, but always with more red than green
+// (cut off channel by channel it was white, and at its edges, which the tone curve cannot show, an acid green)
+// what it throws back of the lights of the night: a good part of one flare's, hardly more of eight, and a flame's own when that is right beside it
+// (all of it, and with eight flares up white smoke was brighter than the snow, and orange where it was thin: a wall of fire behind every missile)
+vec3 murk(vec3 e) { float m = max(e.r, max(e.g, e.b)); float by = max(0.0, m - 2.5); return e * (0.17 / (0.25 + m) + 0.02 * by * by / (0.01 + m)); }
+vec3 soft_top(vec3 e) { float m = max(e.r, max(e.g, e.b)); if (m < 0.8) return e; e = mix(e / m, vec3(1.0, 0.80, 0.56), smoothstep(1.0, 40.0, m)); return e * (0.8 + (m - 0.8) / (1.0 + (m - 0.8) / 0.6)); }
 void vertex() {
 	vec3 P = MODEL_MATRIX[3].xyz; vec3 V = MODEL_MATRIX[0].xyz; vec3 D = MODEL_MATRIX[1].xyz; vec3 Q = MODEL_MATRIX[2].xyz;
 	float kind = Q.z; float age = now - D.x; float life = D.y; float seed = Q.y;
@@ -46,7 +52,12 @@ void vertex() {
 	p += vec3(sin(seed * 41.0 + age * 0.7), 0.0, cos(seed * 23.0 + age * 0.6)) * 0.12 * s * k;
 	s *= 1.0 + Q.x * (1.0 - exp(-2.6 * k)) / 0.926; if (kind == 6.0) s *= 1.0 - 0.65 * k;
 	vN = kind == 20.0 ? 1.0 : smoothstep(0.40, 1.15, length((VIEW_MATRIX * vec4(p, 1.0)).xyz) / max(s, 0.01)); if (vN < 0.02 && kind != 8.0) s = 0.0;
-	vec2 c = (UV * 2.0 - 1.0); vP = c; vL = (VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz;
+	vec2 c = (UV * 2.0 - 1.0); vP = c; vec3 sun = sun_dir; vS = vec3(0.92, 0.98, 1.08); vK = vec3(1.10, 0.98, 0.82);
+	if (night) {      // (최종장2: no sun; what burns out there, each from where it is, NightSky)
+		vec3 a = sky_now * 1.2; vec3 b = vec3(0.0); vec3 to = vec3(0.0, 0.001, 0.0); for (int i = 0; i < l_n; i++) { vec3 q = l_at[i] - p; float r2 = dot(q, q) + 60.0; vec3 e = l_col[i] / r2; b += e; to += q * (inversesqrt(r2) * (e.r + e.g)); } b = murk(b); a += b * 0.22;
+		sun = normalize(to); vS = 2.0 * pow(soft_top(a), vec3(0.4545)); vK = pow(soft_top(b), vec3(0.4545));
+	}
+	vL = (VIEW_MATRIX * vec4(sun, 0.0)).xyz;
 	if (kind == 8.0) {   // earth thrown up in a jet: from the ground it left to where its head has got
 		float f = (1.0 - exp(-1.15 * age)) / 1.15; vec3 head = P + V * f; head.y -= 3.4 * age * age; vec3 foot = P + V * f * 0.05; float t = c.y * 0.54 + 0.5; vec4 fa = VIEW_MATRIX * vec4(foot, 1.0); vec4 fb = VIEW_MATRIX * vec4(head, 1.0);
 		vec2 ax = fb.xy - fa.xy; float len = length(ax); vec2 dir = len > 0.02 ? ax / len : vec2(0.0, 1.0); vec2 pr = vec2(dir.y, -dir.x); float wd = D.z * (0.30 + 0.95 * (1.0 - exp(-1.6 * age))) * (s > 0.0 ? 1.0 : 0.0); vN = smoothstep(0.5, 1.6, length(mix(fa.xyz, fb.xyz, 0.4)) / max(wd, 0.01));
@@ -65,7 +76,7 @@ void fragment() {
 		float w = mix(0.30, 0.98, smoothstep(0.0, 0.8, t)); float side = 1.0 - smoothstep(w * 0.35, w, abs(d.x) + (fi - 0.5) * 0.9); float tip = 0.50 + 1.05 * (st - 0.30); float end = 1.0 - smoothstep(tip - 0.22, tip + 0.05, t + (f2 - 0.5) * 0.25);
 		float n = st * 0.42 + fi * 0.36 + f2 * 0.22; float er = 0.24 + 0.42 * k; a = side * end * smoothstep(er, er + 0.24, n + 0.16) * (1.0 - smoothstep(0.50, 1.0, k));
 		vec3 nn = normalize(vec3(d.x + (fi - 0.5) * 2.2, (f2 - 0.5) * 1.6 + 0.2, sqrt(max(0.05, 1.0 - d.x * d.x)))); float lit = clamp(dot(nn, normalize(vL)) * 0.6 + 0.42, 0.0, 1.0) * (0.45 + 1.1 * n);
-		col = mix(vec3(0.155, 0.122, 0.088), vec3(0.40, 0.325, 0.235), smoothstep(0.1, 0.8, k) * 0.6 + 0.25 * t) * (0.42 * vec3(0.92, 0.98, 1.08) + 1.05 * lit * vec3(1.10, 0.98, 0.82));
+		col = mix(vec3(0.155, 0.122, 0.088), vec3(0.40, 0.325, 0.235), smoothstep(0.1, 0.8, k) * 0.6 + 0.25 * t) * (0.42 * vS + 1.05 * lit * vK);
 		col += vec3(1.0, 0.44, 0.10) * pow(max(0.0, 1.0 - k * 6.0), 2.0) * (1.0 - t) * 1.1; a *= 0.97;
 	} else
 	if (kind == 6.0) {   // a tongue of flame, licking up
@@ -82,17 +93,18 @@ void fragment() {
 		else if (kind == 2.0) { base = vec3(0.42, 0.335, 0.235); op = 0.95 * (1.0 - smoothstep(0.55, 1.0, k)); }
 		else if (kind == 9.0) { base = mix(vec3(0.165, 0.140, 0.115), vec3(0.50, 0.455, 0.395), smoothstep(0.0, 0.75, k)); op = 0.88 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.05); }
 		else if (kind == 20.0) { base = vec3(0.47, 0.445, 0.415); op = 0.36 * smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.55, 1.0, k)); a = smoothstep(1.0, 0.25, r) * (0.35 + 1.1 * n); lit = 0.55 * lit + 0.25; }
+		else if (kind > 20.5) { base = kind < 21.5 ? vec3(0.250, 0.193, 0.135) : vec3(0.200, 0.198, 0.200); op = (kind < 21.5 ? 0.62 : 0.48) * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4); a = smoothstep(1.0, 0.10, r) * (0.25 + 1.25 * n); lit = 0.55 * lit + 0.25; }
 		else if (kind == 7.0) { base = vec3(0.66, 0.585, 0.47); op = 0.62 * smoothstep(0.0, 0.08, k) * pow(1.0 - k, 1.2); }
 		else if (kind == 3.0) { base = vec3(0.24, 0.235, 0.235); op = 0.85 * pow(1.0 - k, 1.3); }
 		else if (kind == 4.0) { base = vec3(0.92, 0.95, 0.97); op = 0.8 * pow(1.0 - k, 1.1); }
 		else if (kind == 5.0) { base = vec3(0.86, 0.86, 0.86); op = 0.62 * smoothstep(0.0, 0.03, k) * pow(1.0 - k, 1.25); }
 		else { base = vec3(0.13, 0.12, 0.115); op = 0.96 * (1.0 - smoothstep(0.62, 1.0, k)); }
-		col = base * (0.50 * vec3(0.92, 0.98, 1.08) + 0.95 * lit * vec3(1.10, 0.98, 0.82));
+		col = base * (0.50 * vS + 0.95 * lit * vK);
 		if (kind == 0.0) { float heat = clamp(1.55 - k * 3.4 + (n - 0.5) * 1.8 - r * 0.35, 0.0, 1.6); vec3 f = mix(vec3(0.55, 0.09, 0.015), vec3(1.0, 0.46, 0.09), smoothstep(0.10, 0.55, heat)); f = mix(f, vec3(1.0, 0.88, 0.55), smoothstep(0.55, 1.10, heat)); f = mix(f, vec3(1.0, 0.985, 0.92), smoothstep(1.1, 1.5, heat)); col = mix(col, f, smoothstep(0.02, 0.34, heat)); }
 		if (kind == 1.0) col += vec3(0.42, 0.13, 0.03) * pow(max(0.0, 1.0 - k * 7.0), 2.0) * n;
 		a *= op;
 	}
-	a *= smoothstep(-0.1, 1.6, vY) * vN; col = mix(haze, col, 0.12 + 0.88 * vF); if (a <= 0.004) discard;
+	a *= smoothstep(-0.1, 1.6, vY) * vN; col = mix(haze, col, 0.12 + 0.88 * vF); if (a <= 0.004) discard; if (night) col *= min(1.0, 0.96 / max(col.r, max(col.g, col.b)));
 	ALBEDO = albedo_of(unshow(clamp(col, 0.0, 1.0))); ALPHA = clamp(a, 0.0, 1.0);
 }
 """
@@ -159,6 +171,16 @@ func setup(S: Dictionary, phone: bool) -> void:
 	for m in mats:
 		m.set_shader_parameter("sun_dir", AirbaseArt.SUN.normalized()); m.set_shader_parameter("haze", Vector3(S.fog[0], S.fog[1], S.fog[2])); m.set_shader_parameter("fogD", float(S.density)); m.set_shader_parameter("exposure", Gfx.exposure(float(S.get("exposure", 1.15))))
 	_tick()
+## on 최종장2's coast ((다음 버전)): the wind from the sea, and no sun: every puff lit by what burns in the night (NightSky tells it each step)
+var dark := false
+## whoever wants to know of all that goes off: (where, how big, how long from now). NightRaid: it lights up the sea
+var told := Callable()
+func by_night(wind: Vector2) -> void:
+	dark = true
+	for m in mats: m.set_shader_parameter("night", true); m.set_shader_parameter("wind", wind)
+func lights(at: PackedVector3Array, col: PackedVector3Array, n: int, sky: Vector3) -> void:
+	for m in mats: m.set_shader_parameter("l_at", at); m.set_shader_parameter("l_col", col); m.set_shader_parameter("l_n", n); m.set_shader_parameter("sky_now", sky)
+func air(col: Vector3) -> void: for m in mats: m.set_shader_parameter("haze", col)
 func _pool(n: int, mesh: Mesh, key: String, order: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = n
 	for i in n: mm.set_instance_transform(i, NONE)
@@ -195,7 +217,7 @@ func _dir(up := 0.0) -> Vector3: var a := R.randf() * TAU; var y := R.randf_rang
 ## a bomb on the ground: its flash, earth thrown up in jets out of a ball of fire, dust rolling out along the ground, and a pillar
 ## of brown smoke that goes on rising out of the hole. (`rich`: of how many puffs: fewer where they come one after another)
 func bomb(p: Vector3, big := 1.0, after := 0.0, fiery := 1.0, rich := 1.0) -> void:
-	var few := (0.6 if int(_n.soft) < 1000 else 1.0) * rich; var q := sqrt(big)
+	var few := (0.6 if int(_n.soft) < 1000 else 1.0) * rich; var q := sqrt(big); if told.is_valid(): told.call(p + Vector3(0, 4, 0) * big, big, after)
 	glow_at(p + Vector3(0, 3, 0) * big, Vector3.ZERO, 0.13, 15.0 * big, 0.5, FLASH, after); glow_at(p + Vector3(0, 5, 0) * big, Vector3.ZERO, 0.42, 20.0 * big, 0.2, GLOW, after + 0.02); glow_at(p + Vector3(0, 2, 0), Vector3.ZERO, 0.36, 9.0 * big, 5.0, RING, after)
 	for i in int(5 * few * fiery): soft_at(p + _dir(0.1) * 1.6 * big, _dir(0.3) * R.randf_range(6, 14) * big, R.randf_range(0.6, 1.1), R.randf_range(3.0, 4.8) * big, 1.0, FIRE, after + R.randf() * 0.05)
 	_jets(p, big, 9 if few == 1.0 else 6, after)      # (at least six: a fan)
@@ -212,12 +234,13 @@ func _jets(p: Vector3, big: float, n: int, after: float) -> void:
 		soft_at(p + Vector3(d.x, 0.0, d.z) * 1.2 * big, d * lerpf(56.0, 27.0, float(i) / (n - 1)) * R.randf_range(0.8, 1.15) * sqrt(big), R.randf_range(2.1, 3.1), R.randf_range(4.2, 6.6) * big, 0.0, JET, after + R.randf() * 0.04)
 ## one a long way off, of fewer cards
 func far_bomb(p: Vector3, big := 1.0) -> void:
+	if told.is_valid(): told.call(p + Vector3(0, 6, 0) * big, big, 0.0)
 	glow_at(p + Vector3(0, 4, 0) * big, Vector3.ZERO, 0.13, 16.0 * big, 0.5, FLASH); glow_at(p + Vector3(0, 5, 0) * big, Vector3.ZERO, 0.4, 20.0 * big, 0.2, GLOW, 0.02); _jets(p, big * 1.1, 4, 0.0); soft_at(p + Vector3(0, 3, 0), Vector3(0, 9, 0) * big, 0.9, 5.0 * big, 1.0, FIRE)
 	for i in 3: var a := TAU * i / 3.0 + R.randf(); soft_at(p + Vector3(cos(a), 0.35, sin(a)) * 3.0 * big, Vector3(cos(a), 0.10, sin(a)) * R.randf_range(10, 18) * big, R.randf_range(3.5, 5.5), 5.0 * big, 1.9, DUST, 0.05)
 	for i in 4: soft_at(p + _dir(0.2) * 1.8 * big, Vector3(R.randf_range(-2, 2), lerpf(26.0, 11.0, i / 3.0), R.randf_range(-2, 2)) * sqrt(big), R.randf_range(6.0, 9.0), 4.2 * big, 2.2, REEK, 0.12 + 0.45 * i)
 ## a thing blown out of the air (or on the ground, floor_y: where its pieces come to lie)
 func burst(p: Vector3, v: Vector3, big := 1.0, floor_y := 0.0) -> void:
-	var few := 0.6 if int(_n.soft) < 1000 else 1.0; var w := v * 0.35
+	var few := 0.6 if int(_n.soft) < 1000 else 1.0; var w := v * 0.35; if told.is_valid(): told.call(p, big * 0.45, 0.0)
 	glow_at(p, w, 0.16, 9.0 * big, 0.5, FLASH); glow_at(p, w, 0.30, 3.0 * big, 5.0, RING)
 	for i in int(6 * few): soft_at(p + _dir(-1.0) * 0.7 * big, w + _dir(-1.0) * R.randf_range(3, 9) * big, R.randf_range(0.7, 1.2), R.randf_range(1.2, 2.2) * big, 1.2, FIRE, R.randf() * 0.04)
 	for i in int(5 * few): soft_at(p + _dir(-1.0) * 0.9 * big, w * 0.6 + _dir(-0.6) * R.randf_range(1, 4) * big, R.randf_range(2.6, 4.6), R.randf_range(1.5, 2.6) * big, 1.9, SMOKE, 0.05 + R.randf() * 0.2)

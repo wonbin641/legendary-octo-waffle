@@ -1,9 +1,11 @@
 extends Node
 ## 최종장1 (1.110.0) to be looked at, in the game itself (its picture, haze and shade). Not a test. A real window:
 ## xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver vulkan --resolution 1600x900 --path godot res://tests/final_show.tscn -- --out=<dir> --cams=seat,left
-## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame; with --stage=26 최종장2's (FieldFilm), with --close too its ending.
+## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (no gun drawn, nor the men at them) --time
-## --stage=26: 최종장2's place instead (Field).  --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
+## --stage=30: 최종장2's coast at night (Coast, (다음 버전)), with --flares=x,y,z,power,age;… hung over it and --tide=<s> (its clock), --day=0..1, --lit=x,y,z,power;… (what else burns), --raider=x,y,z,yaw,bank,power;… (the enemy's jet, RaiderArt)
+## --relief=<s>: ...and the four 비호 on their way or there, at so many seconds from the fifth minute (--turn= --up= --at=x,z;…)
+## --stage=26: the base to be walked instead, which no stage has now (Field, Store.ST_FIELD).  --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
 ## --tarps (the guns not bought yet under their tarpaulins, also with --nogun)  --pulled=0..1 (how far these have been pulled off)
 const VIEWS := {
 	"seat": [0.0, 17.6, 1.2, 0.0, 17.6, -100.0, 70], "left": [0.0, 17.6, 1.2, -100.0, 18.0, -30.0, 70], "right": [0.0, 17.6, 1.2, 100.0, 18.0, -10.0, 70], "back": [0.0, 17.6, 1.2, 0.0, 17.0, 100.0, 70], "up": [0.0, 17.6, 1.2, 40.0, 60.0, -80.0, 70],
@@ -40,6 +42,11 @@ func _go() -> void:
 	for q: String in (args.get("burst", "") as String).split(";", false): var v := q.split_floats(","); ab.boom.burst(Vector3(v[0], v[1], v[2]), Vector3(-20, 0, 0), v[3] if v.size() > 3 else 1.0)
 	if args.has("after"): for i in int(float(args.after) / 0.02): ab.boom.step(0.02)
 	if args.has("parade"): _parade(ab, main.world.style)
+	if ab is Coast:
+		ab.night.tide = float(args.get("tide", "40")); ab.night.day = float(args.get("day", "0"))
+		for q: String in (args.get("flares", "") as String).split(";", false): var v := q.split_floats(","); ab.night.pop(Vector3(v[0], v[1], v[2]), v[3] if v.size() > 3 else 1.0, v[4] if v.size() > 4 else 8.0)
+		for q: String in (args.get("raider", "") as String).split(";", false): var v := q.split_floats(","); var r := RaiderArt.make(ab.G, Transform3D(Basis(Vector3.UP, deg_to_rad(v[3])) * Basis(Vector3.BACK, deg_to_rad(v[4] if v.size() > 4 else 0.0)), Vector3(v[0], v[1], v[2]))); r.power = v[5] if v.size() > 5 else 0.8; r.pose(); NightRaid._aloft(r.root)
+	if args.has("relief") and ab is Coast: _relief(ab as Coast)
 	var cam: Camera3D = main.cam; cam.far = 3000.0; var list: Array = []
 	if args.has("cam"): list.push_back(["cam", Array((args.cam as String).split_floats(","))])
 	for q: String in (args.get("spots", "") as String).split(";", false): var w := q.split(":"); list.push_back([w[0], Array(w[1].split_floats(","))])
@@ -47,6 +54,9 @@ func _go() -> void:
 	for c: Array in list:
 		var v: Array = c[1]; cam.fov = v[6]; cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])); main.player.pos = cam.position
 		for i in 3:
+			if ab is Coast:
+				for q: String in (args.get("lit", "") as String).split(";", false): var u := q.split_floats(","); ab.night.burn("lit" + q, Vector3(u[0], u[1], u[2]), u[3] * NightSky.FLARE)
+				ab.night.step(0.05 if i == 0 else 0.0); ab.night._shade = 1.0
 			main.world.update_world(0.016, 1.0 + i * 0.016, cam.position.x, cam.position.z)
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -104,23 +114,30 @@ func _parade(ab: Airbase, S: Dictionary) -> void:
 	for c: Color in [Color(0, 0.6, 0, 1), Color(0, 0.8, 1, 1), Color(0, 2.4, 1, 1), Color(0, 0, 2, 1), Color(0, 0, 3, 0.5)]: one.call(RaidArt.man(), true, false, Transform3D(Basis(Vector3.UP, 0.5), Vector3(x, 60, -20)), c); x += 1.9
 	one.call(RaidArt.canopy(), false, true, Transform3D(Basis.IDENTITY, Vector3(-4, 60, -20)), Color(0, 0, 0, 1))
 func _quad() -> QuadMesh: var q := QuadMesh.new(); q.size = Vector2(2, 2); return q
+## the four 비호 where they are at that second (--relief=<s from the fifth minute>, + after it; --turn=, --up=: where they look, --at=x,z;x,z;…: put there instead)
+func _relief(c: Coast) -> void:
+	var at := (args.get("at", "") as String).split(";", false); var rigs := c.relief()
+	for i in rigs.size():
+		var r := rigs[i]; c.dress(r, Color(0.022, 0.020, 0.016).lerp(Color(0.075, 0.072, 0.058), c.night.day), c.night.day); r.turn = float(args.get("turn", "0")); r.up = float(args.get("up", "14")); r.pod = r.up; r.radar = 40.0 + 70.0 * i; r.root.visible = true; r.dress("lamps", 1.0 - c.night.day)
+		if i < at.size(): var v := at[i].split_floats(","); r.root.transform = BihoDrive.new(r, [[v[0], v[1] + 1.0], [v[0], v[1]]], c.lay).lie(1.0)
+		else: BihoDrive.new(r, Rescue.WAYS[i], c.lay).step(float(Rescue.THERE[i]) - float(args.relief), 0.0)
+		r.pose()
 
 ## the film played through as the game plays it (thirty steps a second), its picture kept at the seconds asked for
 func _film(out: String) -> void:
 	Store.ephemeral = true; Cloud.mute(); Store.save = Store.save0(); Store.fix_save(); main.set_process(false); main.set_physics_process(false)
 	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
 	var no := int(args.get("stage", "25")); main.command("start %d intro" % no); if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
-	if args.has("close"): main.cut.finish(); main.game.ended = true; main.world.field.fight.sk.blind = true; main._on_result("clear")
 	var want := Array((args.film as String).split_floats(",")); var worst := 0.0; var all := 0.0; var n := 0
 	while main.state == "cutscene" and not want.is_empty():
-		var q := Time.get_ticks_usec(); main._cut_step(1.0 / 30.0); main.cut.tick_fade(1.0 / 30.0); var ms := (Time.get_ticks_usec() - q) / 1000.0; var f = main.cut.final_film if no == 25 else main.cut.field_film
+		var q := Time.get_ticks_usec(); main._cut_step(1.0 / 30.0); main.cut.tick_fade(1.0 / 30.0); var ms := (Time.get_ticks_usec() - q) / 1000.0; var f = main.cut.final_film
 		if f == null: continue
 		if f.shot >= 0:
 			worst = maxf(worst, ms); all += ms; n += 1
 			if ms > 5.0: print("  %.2f s: %.1f ms" % [f.t, ms])
 		else: await get_tree().process_frame
 		if f.t < float(want[0]): continue
-		if args.has("nogun"): var ab: Airbase = main.world.field if no == 26 else main.world.airbase; _hide(ab.posts.map(func(m: Mount) -> Node3D: return m.rig.root)); _hide([ab.crew.mi, ab.crew.stand, ab.crew.under, ab.crew.gunner.mi, ab.crew.gunner.stand])
+		if args.has("nogun"): var ab: Airbase = main.world.airbase; _hide(ab.posts.map(func(m: Mount) -> Node3D: return m.rig.root)); _hide([ab.crew.mi, ab.crew.stand, ab.crew.under, ab.crew.gunner.mi, ab.crew.gunner.stand])
 		for i in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var at: float = want.pop_front(); get_viewport().get_texture().get_image().save_png("%s/f%05.2f.png" % [out, at]); print("film %.2f s: draws %d tris %d" % [at, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])

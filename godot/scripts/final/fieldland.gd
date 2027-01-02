@@ -1,6 +1,6 @@
 class_name FieldLand
 extends RefCounted
-## How high the ground of 최종장2 is (1.110.0): the ridge the guns stand on and the bombs' craters; everywhere else it is
+## How high the ground of the base on foot is (1.110.0; Store.ST_FIELD): the ridge the guns stand on and the bombs' craters; everywhere else it is
 ## flat, and 0. The same reckoning as tools/field/ground.py's, which the ground is drawn from, so that feet stand on what is
 ## seen. Phys asks it (Phys.land): how high a place is (y), and where a shot or a look meets the ground (ray).
 const HILL := 15.0; const TOP_R := 8.5; const FOOT_R := 42.0; const RIDGE := 21.0

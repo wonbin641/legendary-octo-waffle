@@ -23,7 +23,7 @@ var SPO := 80.0
 var cells: Array = []
 var qstamp := 1
 var PIT = null  # {x0, x1, z0, z1, y} or null
-## the ground's own heights, where a stage has hills and hollows (최종장2, 1.110.0): FieldLand, or null and flat
+## the ground's own heights, where a place has hills and hollows (1.110.0): FieldLand, or null and flat
 var land: FieldLand = null
 var nav_mask: Callable = Callable()
 ## the height of the floor the ways are found on: the ground, or a floor far over it while you are up there (8-1's deck, 1.117.0: Palace._level)

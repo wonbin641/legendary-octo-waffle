@@ -17,7 +17,8 @@ extends "res://tests/fight.gd"
 ## drawn, so each of these can hold the game up a moment (no picture needed; slower than play). --arms: every gun in turn and
 ## stage 5's things thrown; --bare: without what is drawn ahead (Rehearsal); --ends: the stage brought to its end;
 ## --every=30, with --draw: only every thirtieth frame's picture is drawn, where a renderer in software is too slow for them all
-## (the most of its draw calls and triangles, and its memory, are right then; its means and its times are not; 1.110.0)
+## (the most of its draw calls and triangles, and its memory, are right then; its means and its times are not; 1.110.0), and none of
+## those before --skip=<s> ((다음 버전)); --from=<s>: 최종장2's night begun at that second (its end: 262)
 var o := {"stage": "1", "secs": "60", "level": "high", "out": "", "skip": "0"}
 func _ready() -> void:
 	OS.add_logger(watch); Store.ephemeral = true; Cloud.mute()
@@ -47,7 +48,7 @@ func _ready() -> void:
 	var rd := RenderingServer.get_rendering_device(); var passes := {}; var pn := 0   # (--passes, with godot -d: what each of the picture's passes costs the graphics card)
 	if o.has("passes") and rd != null and EngineDebugger.is_active(): EngineDebugger.profiler_enable("visual", true)
 	if o.has("funcs") and EngineDebugger.is_active(): EngineDebugger.profiler_enable("scripts", true)   # (--funcs, with godot -d: which functions the time goes to, told each second and at the end)
-	var ms := PackedFloat32Array(); var whole := PackedFloat32Array(); var worst: Array = []; var dr := {"calls": [], "tris": [], "gpu": [], "cpu": [], "setup": []}
+	var ms := PackedFloat32Array(); var whole := PackedFloat32Array(); var worst: Array = []; var dr := {"calls": [], "tris": [], "shade_calls": [], "shade_tris": [], "gpu": [], "cpu": [], "setup": []}
 	var path_t := 0.0; var path := Vector2.ZERO; var side := KEY_A; var side_t := 0.0; var last := Vector3.ZERO; var stuck := 0.0
 	var pl = main.player; var g = main.game; var en = main.enemies; var fd := 1.0 / 60.0; var was := _note()
 	var hits: Array = []; var pc := _pipes()   # (--hitch, with --draw: the frames much longer than those about them, what had just happened, and what the renderer made ready in them)
@@ -60,6 +61,7 @@ func _ready() -> void:
 			if o.has("first"): _first()
 		print("rehearsal: %d looks, %.0f ms in %d frames, the longest %.0f ms" % [main.game.rehearsal.shown, (Time.get_ticks_usec() - rt) / 1000.0, rn, long])
 	if o.has("first"): await get_tree().process_frame; _first()   # (what is there as the fight begins)
+	if o.has("from") and main.world.airbase != null: load("res://tests/raid_bot.gd").begin(main.world.airbase.raid, float(o.from))
 	var still := PackedFloat32Array()   # (how fast this computer was meanwhile: the same small sum over and over)
 	for i in int(float(o.secs) * 60.0):
 		if i % 15 == 0:
@@ -90,7 +92,7 @@ func _ready() -> void:
 		if stuck > 0.6: stuck = 0.0; _tap(KEY_SPACE)
 		last = Vector3(pl.pos)
 		if o.has("every"):   # (--every: the picture, and the one its shade in the corners is made of)
-			for v: SubViewport in [main.picture.scene_vp, main.world.ao]: if v != null and (v != main.world.ao or v.blur_h.render_target_update_mode != SubViewport.UPDATE_DISABLED): v.render_target_update_mode = SubViewport.UPDATE_ALWAYS if i % int(o.every) == 0 else SubViewport.UPDATE_DISABLED
+			for v: SubViewport in [main.picture.scene_vp, main.world.ao]: if v != null and (v != main.world.ao or v.blur_h.render_target_update_mode != SubViewport.UPDATE_DISABLED): v.render_target_update_mode = SubViewport.UPDATE_ALWAYS if i % int(o.every) == 0 and float(i) * fd >= float(o.skip) - 1.0 else SubViewport.UPDATE_DISABLED
 		var a := Time.get_ticks_usec(); main._process(fd); var b := Time.get_ticks_usec()
 		await get_tree().process_frame
 		var c := Time.get_ticks_usec(); var now := _note()
@@ -104,8 +106,11 @@ func _ready() -> void:
 			worst.push_back([snappedf((b - a) / 1000.0, 0.1), snappedf(i * fd, 0.01), _since(was, now)])
 			if worst.size() > 400: worst.sort_custom(func(p, q): return p[0] > q[0]); worst.resize(12)
 			if draw and o.has("hitch"): hits.push_back([snappedf((c - a) / 1000.0, 0.1), snappedf(i * fd, 0.01), _since(was, now), _pipes(pc)])
-			if draw:
+			if draw and (not o.has("every") or i % int(o.every) == 0):   # (with --every: of the pictures drawn alone)
 				dr.calls.push_back(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); dr.tris.push_back(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+				# (of them the light renderer's own shadow picture: at 낮음 it is drawn four times a second and not with every picture, so with --every=<k> it is told too often)
+				var sv: RID = main.world.moon_shadow.get_viewport_rid(); var once: bool = main.world.moon_shadow.render_target_update_mode != SubViewport.UPDATE_DISABLED
+				dr.shade_calls.push_back(RenderingServer.viewport_get_render_info(sv, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME) if once else 0); dr.shade_tris.push_back(RenderingServer.viewport_get_render_info(sv, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) if once else 0)
 				dr.gpu.push_back(RenderingServer.viewport_get_measured_render_time_gpu(vp)); dr.cpu.push_back(RenderingServer.viewport_get_measured_render_time_cpu(vp)); dr.setup.push_back(RenderingServer.get_frame_setup_time_cpu())
 			if o.has("passes") and rd != null:
 				pn += 1; var n := rd.get_captured_timestamps_count()

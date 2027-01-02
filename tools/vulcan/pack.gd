@@ -1,6 +1,6 @@
 extends SceneTree
 ## 모형 발칸의 메시(build.py의 vulcan.bin)를 Godot의 메시 파일로 옮깁니다:
-## godot --headless --path godot -s ../tools/vulcan/pack.gd -- <vulcan.bin>   (res://art/vulcan/vulcan.res, vulcan_shade.res)
+## godot --headless --path godot -s ../tools/vulcan/pack.gd -- <vulcan.bin>   (res://art/vulcan/vulcan.res, vulcan_shade.res, vulcan_shade_low.res)
 func _init() -> void:
 	var f := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.READ)
 	assert(f.get_buffer(4).get_string_from_ascii() == "VLC1")
@@ -25,10 +25,11 @@ func _init() -> void:
 	var refs := []; for q: Dictionary in info.ref: refs.push_back({"at": q.at, "rows": PackedFloat32Array(q.rows)})
 	m.set_meta("ref", refs)
 	save(m, "res://art/vulcan/vulcan.res"); print("points ", n, " triangles ", said, " box ", m.get_aabb())
-	n = f.get_32(); ni = f.get_32(); a = []; a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_CUSTOM0] = f.get_buffer(n * 4).to_float32_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(ni * 4).to_int32_array()
-	m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, one)
-	save(m, "res://art/vulcan/vulcan_shade.res"); print("points ", n, " triangles ", ni / 3)
+	for to: String in ["vulcan_shade", "vulcan_shade_low"]:
+		n = f.get_32(); ni = f.get_32(); a = []; a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_CUSTOM0] = f.get_buffer(n * 4).to_float32_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(ni * 4).to_int32_array()
+		m = ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, one)
+		save(m, "res://art/vulcan/%s.res" % to); print("points ", n, " triangles ", ni / 3)
 	quit()
 
 func vec(q: Array) -> Vector3: return Vector3(q[0], q[1], q[2])

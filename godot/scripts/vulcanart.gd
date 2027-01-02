@@ -39,7 +39,7 @@ static var _shader: Shader = null; static var _gshader: Shader = null; static va
 
 ## the mesh (its finest, with the lighter ones the engine takes by distance in it), and the light one that casts its shadow
 static func mesh() -> ArrayMesh: return Gfx.shape(DIR + "vulcan.res")
-static func shade_mesh() -> ArrayMesh: return load(DIR + "vulcan_shade.res")
+static func shade_mesh() -> ArrayMesh: return Gfx.shape(DIR + "vulcan_shade.res")      # (at 낮음 one of a tenth of the triangles: four guns' shadows were most of what the shadow picture drew, 다음 버전)
 
 static func shader() -> Shader:
 	# (on the computer it marks its pixels as the gun in hand does, and the game's occlusion leaves them be: its own corners are

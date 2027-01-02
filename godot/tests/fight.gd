@@ -41,9 +41,8 @@ extends Node
 # bring down: that it wounds him, wakes him, hears him roar and is hurt by him is what is asked. 최종장1 (25, 1.110.0) is fought from
 # a seat, by a piece of its own (_seat_fight): over nine seeds (7023 to 7031) the bot, whose hand is surer than anybody's, brought
 # down 53 to 56 of the 58 to 65 sent in its three minutes, and the base was not touched till it took its hands off: 25 at least; and somebody was in the gun's reach for 71 to
-# 85% of every wave: two thirds at least. 최종장2 (26, 1.110.0) is played whole, its five goals and both films, by its own bot
-# (tests/ground_bot.gd, a middling hand in 이지모드; _ground_fight): 81 to 92 fell of the 81 and more that stand and come down there
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3, 25: 25, 26: 60}
+# 85% of every wave: two thirds at least
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3, 25: 25, 30: 60}
 const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
@@ -83,8 +82,8 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (24: 1-3's duel, by a bot that sees his blows, 1.107.0, and the keys that do nothing there; 9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, the demon's wings and whisper (1.107.0), and 1-3's duel with real keys (1.107.0), 응애 put away and taken out with real keys ((다음 버전)); 25: 최종장1, from the menu through its film to the Vulcan; 26: 최종장2, from the menu to its result sheet (1.110.0)
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "palkeys", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 25", "fight 26", "fight 27", "fight 28", "fight 29",
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, the demon's wings and whisper (1.107.0), and 1-3's duel with real keys (1.107.0), 응애 put away and taken out with real keys ((다음 버전)); 25: 최종장1, from the menu through its film to the Vulcan
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "palkeys", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 25", "fight 27", "fight 28", "fight 29", "fight 30",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "view3 posts", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon", "roster"]
 const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
@@ -123,7 +122,7 @@ func _ready() -> void:
 		"third" when w[1] == "24": _duel_fight(true)
 		"fight":
 			if int(w[1]) == 25: await _seat_fight()      # (최종장1: from the seat at the Vulcan, 1.110.0)
-			elif int(w[1]) == 26: await _ground_fight()  # (최종장2: on foot, its goals one after the other, 1.110.0)
+			elif int(w[1]) == Store.ST_FINAL2: await _night_fight()      # (최종장2: the whole night, (다음 버전))
 			elif int(w[1]) == Store.ST_KOREA: _war_run()
 			elif int(w[1]) == Store.ST_PALACE: _palace_run()
 			elif int(w[1]) == Store.ST_BARRACKS: _home_run()
@@ -1721,27 +1720,58 @@ func _seat_fight() -> void:
 	check("left for the 메인메뉴 in the middle of it, its sky is empty and its sounds silent; and in the next stage you stand on your own feet, your own gun in hand", left_ == "menu" and sky == 0 and not loud and pl.seat == null and main.world.airbase == null and not main.guns.none and main.state == "playing" and seat.raid == null, [left_, sky, loud, pl.seat == null, main.world.airbase == null, main.guns.none, main.state])
 	main.command("menu")
 
-## 최종장2 (1.110.0) from the 메인메뉴 to its result sheet, in 이지모드 and with nothing bought: its files read in, its film skipped in the
-## middle, the five goals fought through by its own bot (tests/ground_bot.gd: it sees, aims and walks like a middling player, and uses
-## the game's own walking, crouching, trigger and E), the ending's film, the sheet. Then left, and another stage begun.
-func _ground_fight() -> void:
-	Store.set_mode("easy"); seed(7024 + off); Store.save.cleared = [25]; Store.save.asl = {"at": 0, "time": 0, "coins": 0}; Store.save.money = 0; Store.fix_save(); main.to_menu(); var ui = main.ui; ui.show_screen("menu"); ui.sel = 26; ui.refresh_menu(); ui.start_now(26); var way := [ui.cur, main.state]; var n := 0
+## how many of 최종장2's four 비호 stand there to be seen
+func _four(raid: NightRaid) -> int: return 0 if raid.rescue == null else raid.rescue.trucks.filter(func(v: Rescue.Van) -> bool: return v.d.there and v.n.is_visible_in_tree()).size()
+
+## 최종장2 ((다음 버전)), the whole night from the 메인메뉴 to the result, in 하드모드, through the game's own mouse and keys: its film ended by a
+## key; in the seat it turns to where the command post calls from, puts a flare up there (T) while there is nothing to be seen, lays the
+## crosshair on the yellow mark and fires, calls the Singung (F); while its belt takes the minute it gets down (G), runs to the next gun (W)
+## and takes that seat from the man in it. The five minutes held, the 비호 come and it is won
+func _night_fight() -> void:
+	Store.set_mode("hard"); seed(7031 + off); Store.save.cleared = [Store.ST_FINAL]; Store.save.money = 0; Store.fix_save(); main.to_menu(); var ui = main.ui; ui.show_screen("menu"); ui.sel = Store.ST_FINAL2; ui.refresh_menu(); ui.start_now(Store.ST_FINAL2); var way := [ui.cur]; var n := 0
 	while main.state != "cutscene" and n < 6000: n += 1; await get_tree().process_frame
-	way.append_array([main.state, main.cut.kind(), n > 1])
-	for i in 200: main._cut_step(DT)
-	_tap(KEY_SPACE); way.push_back(main.state); var f: Assault = main.world.field.fight; var g = main.game; var own: Array = [main.guns.none, main.guns.cur, f.lends()]; way.append_array([f.at, g.kills, Vector2(main.player.pos.x, main.player.pos.z).distance_to(Field.START) < 0.5])
-	var bot = load("res://tests/ground_bot.gd").new(); bot.hired = true; bot.main = main; bot.R.seed = 11 + off; bot.args = {"skill": "0.5", "secs": "1100", "ms": "240000"}; add_child(bot); if main.guns.slots.has("rifle"): main.guns.switch_to("rifle")
-	var r: Dictionary = await bot.play(); bot.queue_free(); var k := 0; var end := [main.state]; main.joy = Vector2.ZERO; main.guns.trigger = false
-	while main.state != "gameover" and k < 1200:      # (the flag up, the banner read, the ending's film to its end, the sheet)
-		k += 1; main._process(DT); if main.state != end[-1]: end.push_back(main.state)
-	var flag: bool = f.flag != null and f.flag.visible; var S: Dictionary = Store.save; var paid: int = int(g.stats.earned)
-	print("   stage 최종장2: %.0f s, each goal [seconds, hurt, kills] %s, kills %d, shots %d, hits %d, hurt %.0f, earned %d, a tick %.1f ms at worst, the end %s" % [r.time, str(r.by), r.kills, r.shots, r.hits, r.hurt, paid, r.worst, str(end)])
-	check("stage 최종장2 from the 메인메뉴: its own files read in behind their window, its film, a key ending it in the middle, and you are on your feet at the ridge with a rifle in your hands, nobody hurt yet; there a middling bot fights through all five goals in 이지모드 (%d of theirs down at least, none of the goals over in less than fifteen seconds, the whole within a quarter of an hour), hoists the flag, sees the ending's film and gets the sheet; the stage counts as cleared, what it earned is in the bag, and the next run begins from the first goal" % MIN_KILLS[26],
-		way == ["getting", "menu", "cutscene", "field", true, "playing", 0, 0, true] and own == [false, "rifle", true] and r.won and r.fell == "" and (r.by as Array).size() == 5 and (r.by as Array).all(func(q: Array) -> bool: return q[0] >= 15) and r.kills >= int(MIN_KILLS[26]) and r.time < 900.0 and end == ["playing", "cutscene", "gameover"] and g.result == "clear" and flag and S.cleared.has(26) and int(S.money) == paid and paid > 100000 and int(S.asl.at) == 0, [way, own, r, end, g.result, flag, S.cleared, int(S.money), paid, S.asl])
-	main.command("start 1"); var loud: bool = Snd._loops.keys().any(func(q: String) -> bool: return (q.begins_with("f1_") or q.begins_with("f2_")) and Snd._loops[q] != null and Snd._loops[q].playing)
-	for i in 30: main.tick(DT)
-	check("in the next stage nothing of it is left: no field, its loops silent, nobody crouches", main.world.field == null and not loud and not main.player.may_duck and f.sk == null and main.state == "playing", [main.world.field == null, loud, main.player.may_duck, f.sk == null, main.state])
-	main.command("menu")
+	way.append_array([main.state, main.cut.kind()])
+	for i in 100: main._cut_step(DT)
+	_tap(KEY_SPACE); way.push_back(main.state); main.look_mode = "drag"; main.guns.look_mode = "drag"
+	var pl = main.player; var g = main.game; var raid: NightRaid = main.world.airbase.raid; var seat: Flak = pl.seat; way.append_array([seat != null, main.guns.none, raid.guard]); raid.R.seed = 2331 + off; main.tick(DT)
+	var ticks := 0; var shots := 0; var called := 0; var belts := 0; var flares := 0; var seats := 0; var hot := false; var walk := 0; var trip: Array = []; var to_gun: Mount = null; var told := -1; var side = null; var side_t := 0.0; var heeded := 0; var over_at := 0.0; var low := 100.0
+	while ticks < int(350.0 / DT) and not g.ended and main.state == "playing":
+		ticks += 1; var best = null; var near := 1e9; low = minf(low, raid.guard); if raid.over and over_at == 0.0: over_at = ticks * DT
+		for f in raid.list:
+			if f.live and raid.seen(f): var d: float = f.at.distance_to(pl.pos) * (0.5 if f.kind == "msl" or f.state == "dive" else 1.0); if d < near: near = d; best = f
+		if not raid.calls.is_empty() and raid.calls[-1].grp != told: told = raid.calls[-1].grp; side = raid.calls[-1].deg; side_t = 8.0
+		side_t -= DT; if side_t <= 0.0: side = null
+		if not seat.on:
+			walk += 1; _fire(false)
+			if to_gun == null or to_gun.out > 0.0 or to_gun.reload_t > 0.0:
+				to_gun = null
+				for m: Mount in seat.ab.posts: if m.reload_t <= 0.0 and m.out <= 0.0 and m.belt > 250 and (to_gun == null or absf(m.at.x - pl.pos.x) < absf(to_gun.at.x - pl.pos.x)): to_gun = m
+				trip = seat.ab.way(pl.pos, to_gun.at + Vector3(0, 0, Flak.BACK)) if to_gun != null else []
+			while not trip.is_empty() and Vector2(trip[0].x - pl.pos.x, trip[0].z - pl.pos.z).length() < 0.5: trip.pop_front()
+			if trip.is_empty():
+				_key(KEY_W, false)
+				if to_gun != null and seat.here() == to_gun: _tap(KEY_G); seats += int(seat.on)
+			else: var h: Vector3 = trip[0] - pl.pos; var turn := wrapf(atan2(-h.x, -h.z) - pl.yaw, -PI, PI); _turn(pl, turn, -pl.pitch); _key(KEY_W, absf(turn) < 0.5)
+		elif best != null and near < 1150.0:
+			var to: Vector3 = ((seat.lead if seat.lead_on == best else best.at) - seat.eye()).normalized(); var dy := wrapf(atan2(-to.x, -to.z) - pl.yaw, -PI, PI); var dp: float = asin(clampf(to.y, -1.0, 1.0)) - pl.pitch
+			_turn(pl, clampf(dy, -5.0 * DT, 5.0 * DT), clampf(dp, -3.0 * DT, 3.0 * DT)); hot = seat.heat > (0.35 if hot else 0.85); _fire(seat.lead_on != null and seat.near() < 0.05 and not hot)
+		else:
+			_fire(false)
+			if side != null:
+				var off_ := wrapf(-deg_to_rad(side) - pl.yaw, -PI, PI); _turn(pl, clampf(off_, -5.0 * DT, 5.0 * DT), clampf(0.03 - pl.pitch, -DT, DT))
+				if absf(off_) < 0.1: heeded += int(side_t > 0.0); if raid.tubes > 0 and raid.night.on(raid.bearing(side) * 650.0 + Vector3(0, 40, 0)) < 0.25 and not raid.ups.any(func(u: Array) -> bool: return u[3]): var had_t: int = raid.tubes; _tap(KEY_T); flares += had_t - raid.tubes
+		if seat.on and seat.belt < 60 and seat.reload_t <= 0.0: _fire(false); _tap(KEY_R); _tap(KEY_R); belts += int(seat.reload_t > 0.0)
+		if seat.on and seat.reload_t > 12.0 and seat.ab.posts.any(func(m: Mount) -> bool: return m != seat.gun and m.reload_t <= 0.0 and m.out <= 0.0 and m.belt > 250): _tap(KEY_G); to_gun = null
+		if raid.can_call(): _tap(KEY_F); called += int(raid.crew_on != null)
+		var had: int = seat.belt; var at_: Mount = seat.gun; main.tick(DT); if at_ == seat.gun: shots += maxi(0, had - seat.belt)
+	_fire(false); _key(KEY_W, false); for i in int(20.0 / DT): if main.state == "playing": main.tick(DT)
+	var last := [main.state, main.cut.kind()]; for i in 60: main._cut_step(DT)
+	last.append_array([main.state, _four(raid)]); _tap(KEY_SPACE); last.push_back(main.state)      # (the four 비호 by the light of the morning, and a key goes on to the result)
+	var end := [main.state, g.result, Store.save.cleared.has(Store.ST_FINAL2), int(Store.save.money) == int(g.stats.earned) and int(g.stats.earned) > 0, raid.sent]
+	print("   stage 최종장2: %.0f s, shots %d, hits %d, kills %d of %d sent, the runway %.0f, health %.0f, belts %d, flares %d, the Singung %d times, %d other seats, %.1f s on its feet, the relief at %.0f s: %s" % [ticks * DT, shots, main.guns.hits, g.kills, raid.sent, raid.guard, pl.hp, belts, flares, called, seats, walk * DT, over_at, str(end)])
+	check("stage 최종장2 from the 메인메뉴 to its end with the game's own mouse and keys, in 하드모드: its film ended by a key, and you are at the grips; it turns where the command post calls from, puts up flares there, shoots what they show (%d at least), calls the Singung, and while its belt takes the minute gets down, runs to the next gun and takes that seat; the runway holds, after five minutes the four 비호 are there, and it is won and paid; they are shown by the light of the morning, and a key goes on from there to the result" % MIN_KILLS[30],
+		way == ["getting", "cutscene", "final", "playing", true, true, 100.0] and shots > 900 and g.kills >= int(MIN_KILLS[30]) and flares >= 2 and called > 0 and belts > 0 and seats > 0 and heeded > 0 and absf(over_at - NightRaid.LAST) < 2.0 and end == ["gameover", "clear", true, true, NightRaid.night_total()] and last == ["cutscene", "tour", "cutscene", 4, "gameover"] and raid.guard > 0.0, [way, shots, g.kills, flares, called, belts, seats, heeded, over_at, end, last, raid.guard, low])
+	main.to_menu(); main.command("menu")
 
 ## 8-1 (1.117.0) from its briefing to the result sheet, by the keys: the look over the palace skipped; W held from the square to his throne; his health
 ## halved, the lift behind the throne to the deck; he falls, and the film of the land taken, and the sheet; and played again
