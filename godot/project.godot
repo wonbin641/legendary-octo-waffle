@@ -88,6 +88,18 @@ yard_fog_end={
 "type": "float",
 "value": 100.0
 }
+yard_haze_sun={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+yard_haze_glow={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+yard_mist={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 yard_fog_shown={
 "type": "float",
 "value": 0.0

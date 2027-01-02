@@ -8,6 +8,9 @@ const RINGS := 9
 const TREE0 := [18.0, 26.0, 34.0, 44.0, 52.0, 60.0, 64.0, 70.0]; const TREE1 := [62.0, 84.0, 104.0, 124.0, 140.0, 156.0, 164.0, 180.0]; const PICS := 380.0
 const LOW0 := [14.0, 18.0, 24.0, 30.0, 34.0, 38.0, 40.0, 44.0]; const LOW1 := [46.0, 60.0, 76.0, 90.0, 100.0, 110.0, 116.0, 124.0]
 const ROCK0 := [12.0, 18.0, 24.0, 30.0, 34.0, 38.0, 42.0, 46.0]; const ROCK1 := [40.0, 54.0, 70.0, 84.0, 96.0, 106.0, 112.0, 120.0]; const ROCK2 := [120.0, 150.0, 190.0, 220.0, 240.0, 250.0, 260.0, 280.0]
+## the grass: layers of tufts round the one who looks [metres, tufts, blades, parts of a blade], and how many ferns, cones and stones, by the ladder's step
+const GRASS := [[[12.0, 3600, 9, 2], [30.0, 5200, 6, 1]], [[13.0, 6500, 11, 2], [34.0, 8500, 7, 2]], [[13.0, 9500, 13, 3], [30.0, 11500, 9, 2], [64.0, 12000, 6, 1]], [[13.0, 12500, 14, 3], [32.0, 14500, 10, 2], [72.0, 16000, 7, 1]], [[14.0, 15500, 14, 3], [34.0, 17500, 10, 2], [78.0, 19000, 7, 1]], [[14.0, 17500, 14, 3], [34.0, 20000, 10, 2], [80.0, 21000, 7, 1]], [[14.0, 19000, 15, 3], [36.0, 22500, 11, 2], [86.0, 24000, 8, 1]], [[15.0, 26000, 16, 4], [40.0, 31000, 12, 2], [96.0, 33000, 8, 2]]]
+const BITS := [0.35, 0.6, 1.0, 1.2, 1.4, 1.5, 1.6, 2.0]
 const SIDES := 6                      # the plainer trees and the pictures are kept by sixths of the circle, so that what is behind one is not drawn
 const STEP0 := 5.0; const STEP1 := 12.0; const STEP2 := 30.0      # so many metres driven, and the near list, the plainer, the pictures are put together anew
 var land: MarchLand; var key := ""; var cells := 128; var q := 3
@@ -18,7 +21,7 @@ var _n0 := Vector2(1e9, 0); var _n1 := Vector2(1e9, 0); var _n2 := Vector2(1e9, 
 func setup(l: MarchLand, world: World) -> void:
 	land = l; key = l.key; _world = world; q = clampi(Gfx.step, 0, 7); cells = [64, 96, 128, 128, 128, 128, 128, 160][q]; name = "March%d" % l.n
 	for k: String in ["near", "far", "mask", "wide", "way"]: _tex[k] = ImageTexture.create_from_image(l.pics[k])
-	_rings(); _plants(); _woods()
+	_rings(); _plants(); _woods(); _lows()
 	if l.level > -1e8:
 		var pm := PlaneMesh.new(); pm.size = Vector2(2560, 1400); river = MeshInstance3D.new(); river.mesh = pm; river.material_override = _tell(MarchArt.water(key)); river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; river.position = Vector3(0, l.level, 340.0); river.extra_cull_margin = 50.0
 		(river.material_override as ShaderMaterial).set_shader_parameter("level", l.level); add_child(river)
@@ -75,10 +78,10 @@ func _plants() -> void:
 	for k: int in there:
 		var nm: String = MarchLand.KINDS[k]
 		if k < MarchLand.LOW:
-			var tall := k < MarchLand.TREES; var a := t0 if tall else l0; var b := t1 if tall else l1
-			var m0 := _tell(MarchArt.tree("a" if tall else "c", key, true)); m0.set_shader_parameter("band", Vector4(-2, -1, a - 7.0, a)); near[k] = []
+			var tall := k < MarchLand.TREES; var a := t0 if tall else l0; var b := t1 if tall else l1; var f := 2.5
+			var m0 := _tell(MarchArt.tree("a" if tall else "c", key, true)); m0.set_shader_parameter("band", Vector4(-2, -1, a - f, a)); near[k] = []
 			for s in (3 if tall else 1): near[k].push_back(_many(MarchArt.plant(nm, 0), m0, a, s if tall else -1))
-			var m1 := _tell(MarchArt.tree("b" if tall else "d", key, true)); m1.set_shader_parameter("band", Vector4(a - 7.0, a, b - 16.0, b)); mid[k] = []
+			var m1 := _tell(MarchArt.tree("b" if tall else "d", key, true)); m1.set_shader_parameter("band", Vector4(a - f, a, b - 6.0, b)); mid[k] = []
 			for s in (SIDES if tall else 1): mid[k].push_back(_many(MarchArt.plant(nm, 1), m1, b, s if tall else -1))
 			if tall and Gfx.fplus:
 				var sh := _many(MarchArt.plant(nm, 1), MarchArt.shade(), b); sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.layers = Gfx.stand_layers(true); shade[k] = sh
@@ -89,7 +92,7 @@ func _plants() -> void:
 				ms.push_back(_many(MarchArt.plant(nm, i), m, r[i]))
 			low[k] = ms
 			if Gfx.fplus: var sh := _many(MarchArt.plant(nm, 1), null, r[0]); sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.layers = Gfx.stand_layers(true); shade[k] = sh
-	var fm := _tell(MarchArt.far_trees(key)); fm.set_shader_parameter("band", Vector4(t1 - 16.0, t1, PICS - 50.0, PICS))
+	var fm := _tell(MarchArt.far_trees(key)); fm.set_shader_parameter("band", Vector4(t1 - 6.0, t1, PICS - 50.0, PICS))
 	for s in SIDES: cards.push_back(_many(MarchArt.card(), fm, PICS, s))
 	# (rocks throw their shadows with no picture of their own)
 ## whole stands, where single trees are no longer told: on the land near by every 30 m, on the far one every 62 m
@@ -108,6 +111,23 @@ func _woods() -> void:
 				if key == "snow": k = 1
 				rows.append_array(PackedFloat32Array([s, k, 0, x, 0, s, 0, land.land(x, z) - 2.2 * s, 0, 0, s, z]))
 	wood = _many(MarchArt.card(), m, 4200.0); wood.custom_aabb = AABB(Vector3(-4200, -200, -4200), Vector3(8400, 1900, 8400)); _fill(wood, rows)
+## grass, ferns, cones, stones: laid out once, a square of each, and never touched again (MarchArt.SPRIG puts them where they belong)
+func _lows() -> void:
+	var W: Dictionary = MarchArt.LOWS[key]; var R := RandomNumberGenerator.new(); R.seed = 31; var g: Array = W.grass; var gt := ImageTexture.create_from_image(land.pics.grow); var was := 0.0; var n := 0
+	for L: Array in GRASS[q]:
+		var m := _tell(MarchArt.sprig("grass%d" % n, key, 0, {"reach": L[0], "from": was, "tall": g[0], "foot": _v3(g[1]), "tip": _v3(g[2]), "straw": _v3(g[3]), "dry": g[4], "where": Vector4(g[5][0], g[5][1], 0, 0), "thick": [1.0, 1.9, 3.2][n] * (1.5 if q == 0 else 1.0), "grow_tex": gt, "level": land.level}))
+		_strew(MarchArt.tuft(L[2], L[3]), m, L[0], L[1], R); was = float(L[0]) * 0.80; n += 1
+	var k: float = BITS[q]
+	if W.has("fern"): var f: Array = W.fern; _strew(MarchArt.frond("fern", Rect2(3584, 1024, 512, 512), 6, 0.95, 0.42), _tell(MarchArt.sprig("fern", key, 1, {"reach": 42.0, "tall": f[0], "tip": _v3(f[1]), "straw": _v3(f[2]), "dry": f[3], "where": Vector4(f[4][0], f[4][1], 0, 0), "grow_tex": gt, "level": land.level})), 42.0, int(2600 * k), R)
+	if W.has("cone"): var c: Array = W.cone; _strew(MarchArt.lump("cone", 1.45, 6), _tell(MarchArt.sprig("cone", key, 2, {"reach": 16.0, "tall": c[0], "foot": _v3(c[1]), "tip": _v3(c[2]), "where": Vector4(c[3][0], c[3][1], c[3][2], c[3][3]), "grow_tex": gt, "level": land.level})), 16.0, int(5200 * k), R)
+	var s: Array = W.stone; _strew(MarchArt.lump("stone", 0.62, 7), _tell(MarchArt.sprig("stone", key, 2, {"reach": 26.0, "tall": s[0], "foot": _v3(s[1]), "tip": _v3(s[2]), "where": Vector4(s[3][0], s[3][1], s[3][2], s[3][3]), "grow_tex": gt, "level": land.level})), 26.0, int(7000 * k), R)
+static func _v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+func _strew(mesh: Mesh, mat: Material, reach: float, n: int, R: RandomNumberGenerator) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = n; var a := PackedFloat32Array(); a.resize(n * 12); var side := int(ceil(sqrt(n)))
+	for i in n:      # (a grid, each shaken out of its place: no bare spots and no clumps but where the land wants them)
+		var x := ((i % side + R.randf()) / side * 2.0 - 1.0) * reach; var z := ((i / side + R.randf()) / side * 2.0 - 1.0) * reach; var t := R.randf() * TAU; var o := i * 12; var c := cos(t); var s := sin(t)
+		a[o] = c; a[o + 2] = s; a[o + 3] = x; a[o + 5] = 1.0; a[o + 8] = -s; a[o + 10] = c; a[o + 11] = z
+	mm.buffer = a; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3(-1e4, -1e4, -1e4), Vector3(2e4, 2e4, 2e4)); add_child(mi)
 func _fill(i: MultiMeshInstance3D, rows: PackedFloat32Array) -> void:
 	var n := rows.size() / 12; var mm := i.multimesh
 	if mm.instance_count < n or mm.instance_count > n * 3 + 600: mm.instance_count = n + n / 4
@@ -162,7 +182,8 @@ func _mid_list(e: Vector3) -> void:
 			if k < MarchLand.TREES:
 				if far < t: rows[k][s].append_array(d[k])
 				if far < t and all.has(k): all[k].append_array(d[k])
-			elif k < MarchLand.LOW: if far < l: rows[k][0].append_array(d[k])
+			elif k < MarchLand.LOW:
+				if far < l: rows[k][0].append_array(d[k])
 			elif far < rk: all[k].append_array(d[k])
 	for k: int in mid: for s in (mid[k] as Array).size(): _fill(mid[k][s], rows[k][s]); _box(mid[k][s], e)
 	for k: int in shade: if k < MarchLand.LOW: _fill(shade[k], all[k]); _box(shade[k], e)

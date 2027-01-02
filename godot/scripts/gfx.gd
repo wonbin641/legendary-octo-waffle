@@ -657,11 +657,23 @@ static func sky_shader() -> Shader:
 		+ "void vertex() {\n\tdir = VERTEX;\n" + SKY_BACK + "}\nvoid fragment() {\n\tfloat h = normalize(dir).y; vec3 c = mix(horizon, zenith, smoothstep(0.0, 0.6, h));\n" \
 		+ "\tc += glow * exp(-max(h, 0.0) * 12.0) * smoothstep(-0.08, 0.0, h);\n\tALBEDO = albedo_of(c);\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALPHA = 1.0;\n#endif\n}\n")
 
+## what the march north (최종장3, (다음 버전)) has in its air besides the stage's even fog, and no other stage (all of it 0): the sun's colour in it
+## toward the sun (yard_haze_sun: which way, how narrow; yard_haze_glow: that colour, to the power 0.45), and what lies low (yard_mist: up to what
+## height it is thickest, over how many metres more it thins out (1 / that), how thick a metre). For the fog layer, AirbaseArt.HAZE and the sky
+const AIR_GLSL := """
+global uniform vec4 yard_haze_sun; global uniform vec3 yard_haze_glow; global uniform vec4 yard_mist;
+vec3 air_col(vec3 c, vec3 d) { float k = pow(clamp(dot(d, yard_haze_sun.xyz) * 0.5 + 0.5, 0.0, 1.0), yard_haze_sun.w); return pow(mix(pow(max(c, vec3(0.0)), vec3(0.45)), yard_haze_glow, k), vec3(2.2222)); }
+float air_sum(float t) { return t < 0.0 ? t : 1.0 - exp(-t); }
+float air_low(float a, float b, float far) { a = (a - yard_mist.x) * yard_mist.y; b = (b - yard_mist.x) * yard_mist.y; float d = b - a; return yard_mist.z * far * (abs(d) > 0.004 ? (air_sum(b) - air_sum(a)) / d : (a < 0.0 ? 1.0 : exp(-a))); }
+"""
+static func set_air(sun := Vector4.ZERO, glow := Vector3.ZERO, mist := Vector4.ZERO) -> void:
+	RenderingServer.global_shader_parameter_set("yard_haze_sun", sun); RenderingServer.global_shader_parameter_set("yard_haze_glow", glow); RenderingServer.global_shader_parameter_set("yard_mist", mist)
+
 ## the fog over solid things, from the depth buffer: three.js r128's FogExp2 on the view depth, mixed over the finished
 ## picture. The colour given is the scene colour that tone maps to the fog colour, so the blend lands on it exactly
 static func fog_shader() -> Shader:
 	var sh := Shader.new()
-	sh.code = FOG_SHADER % UNSHOW_GLSL
+	sh.code = FOG_SHADER % [AIR_GLSL + ALBEDO_GLSL, UNSHOW_GLSL]
 	return sh
 ## (compatibility: col, the scene colour that tone maps to the fog colour, blended over the finished picture. Forward+ blends
 ## before its tone mapping, so there the layer reads the picture, mixes the fog colour into it as shown on the screen, as
@@ -671,7 +683,10 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, fog_disabled, shadows_disabled;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform vec3 col; uniform float density; uniform vec3 disp; uniform float exposure = 1.0;
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform vec3 scene_col;
+%s
+#else
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 %s
 vec3 show(vec3 l) {
@@ -704,6 +719,10 @@ void fragment() {
 #endif
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALBEDO = col; ALPHA = f;
+	if (yard_haze_sun.w > 0.0) {      // (the march north: Gfx.set_air)
+		vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v.xyz /= v.w; vec3 w = mat3(INV_VIEW_MATRIX) * v.xyz; float e = INV_VIEW_MATRIX[3].y; float l = length(w);
+		ALBEDO = albedo_of(air_col(scene_col, w / l)); if (d > 0.000001) ALPHA = 1.0 - (1.0 - f) * exp(-air_low(e, e + w.y, l));
+	}
 #else
 	if (f <= 0.0) discard;
 	ALBEDO = unshow(mix(show(texture(screen_tex, SCREEN_UV).rgb), disp, f)); ALPHA = 1.0;

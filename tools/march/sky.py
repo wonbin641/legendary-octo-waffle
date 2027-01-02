@@ -109,7 +109,7 @@ def make(src, out, k):
     q = (img * 255 + .5 + (np.random.default_rng(k['n']).random(img.shape) - .5) * (1.2 if k.get('night') else .7)).clip(0, 255).astype(np.uint8)
     os.makedirs(out, exist_ok=True)
     p = f'{out}/sky{k["n"]}.webp'
-    Image.fromarray(q).save(p, quality=84 if not k.get('night') else 90, method=6)
+    Image.fromarray(q).save(p, quality=96, method=6)
     # 빛: 위로 향한 면과 옆으로 향한 면이 받는 하늘빛
     wgt = np.cos(re) * np.gradient(el)[None, :, None].repeat(2, 0).reshape(-1, 1) * -1
     up = (img ** 2.2 * (np.maximum(np.sin(re), 0) * wgt)[..., None]).sum((0, 1)) / (np.maximum(np.sin(re), 0) * wgt).sum()

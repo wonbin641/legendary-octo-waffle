@@ -69,7 +69,12 @@ render_mode fog_disabled;
 #define HAZE
 #else
 global uniform float yard_fog_density; global uniform vec3 yard_fog_scene;
-#define HAZE float haze_q = yard_fog_density * VERTEX.z; FOG = vec4(yard_fog_scene, pow(1.0 - exp(-haze_q * haze_q), 1.8));
+""" + Gfx.AIR_GLSL + """
+vec4 haze_of(vec3 v, mat4 inv) {
+	float q = yard_fog_density * v.z; if (yard_haze_sun.w <= 0.0) return vec4(yard_fog_scene, pow(1.0 - exp(-q * q), 1.8));
+	vec3 w = mat3(inv) * v; float l = length(w); float e = inv[3].y; return vec4(air_col(yard_fog_scene, w / l), pow(1.0 - exp(-q * q - air_low(e, e + w.y, l)), 1.8));      // (the march north: the sun in it, and what lies low)
+}
+#define HAZE FOG = haze_of(VERTEX, INV_VIEW_MATRIX);
 #endif
 """
 const HEAD := HAZE_GLSL + """

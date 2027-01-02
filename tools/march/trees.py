@@ -122,49 +122,61 @@ class Card:
         return np.dstack([bleed(np.clip(c, 0, 1), a), a])
 
 
-def pine_pad(tw, seed, n=15):
-    """솔가지 한 아름(1.5 m 네모)을 위에서 본 것: 가지가 아래 가운데에서 갈라지고, 끝마다 솔잎 다발."""
+def pine_pad(tw, seed, n=11):
+    """솔가지 한 아름(1.5 m 네모)을 위에서 본 것: 가지가 갈라지고, 잔가지 끝마다 솔잎 다발. 다발과 다발 사이는 비어서 하늘이 보인다
+    (빽빽하게 채웠더니 게임에서 가지가 초록 판으로 보였다)."""
     r = np.random.default_rng(seed)
     C = Card(1024, 1024)
     T = np.linspace(0, 1, 16)
-    ax = np.stack([512 + 40 * np.sin(T * 2.6 + seed), 1016 - 800 * T], 1)
-    J = []
+    ax = np.stack([512 + 46 * np.sin(T * 2.6 + seed), 1016 - 860 * T], 1)
+    on = lambda t: np.array([np.interp(t, T, ax[:, 0]), np.interp(t, T, ax[:, 1])])
+    W, G = [], []                                               # 잔가지, 솔잎 다발 (x, y, 쪽, 나이)
     for i in range(n):
-        t = .12 + .84 * i / (n - 1)
-        p = np.array([np.interp(t, T, ax[:, 0]), np.interp(t, T, ax[:, 1])])
+        t = .10 + .80 * i / (n - 1) + r.uniform(-.02, .02)
+        p = on(t)
         sd = 1 if i % 2 else -1
-        a = sd * r.uniform(.70, 1.10) * (1.15 - .55 * t)
-        L = 430 * (1 - t) ** .6 * r.uniform(.72, 1.05) + 60
-        m = p + np.array([math.sin(a * .9), -math.cos(a * .9)]) * L * .5
-        e = m + np.array([math.sin(a * .72), -math.cos(a * .72)]) * L * .5
-        J.append((p, m, e, a))
-    G = []
-    for p, m, e, a in J:
-        L = np.linalg.norm(e - p)
-        k = max(3, int(L / 36))
-        for j in range(k + 1):
-            f = (j + .7) / (k + .7)
+        a = sd * r.uniform(.72, 1.05) * (1.12 - .45 * t)
+        L = (455 * (1 - t) ** .55 + 40) * r.uniform(.80, 1.05)
+        m = p + np.array([math.sin(a * .92), -math.cos(a * .92)]) * L * .5
+        e = m + np.array([math.sin(a * .74), -math.cos(a * .74)]) * L * .5
+        W.append(([p, (p + 2 * m + e) / 4 + r.normal(0, 4, 2), e], 3.8, 1.8))
+        G.append((*e, a * .74, 0))
+        k = max(2, int(L / 74))
+        for j in range(k):                                      # 곁가지의 잔가지: 번갈아 양쪽으로
+            f = (j + .55) / (k + .25)
             c = (1 - f) ** 2 * p + 2 * f * (1 - f) * m + f * f * e
-            for _ in range(2 if f < .9 else 1):
-                G.append((c[0] + r.normal(0, 9), c[1] + r.normal(0, 9), a * (1 - .25 * f) + r.normal(0, .62) * (1.25 - .6 * f), f))
-    for t in np.linspace(.2, 1, 16):
-        G.append((np.interp(t, T, ax[:, 0]), np.interp(t, T, ax[:, 1]), r.normal(0, .5), t))
+            b2 = a * (1 - .25 * f) + (1 if j % 2 else -1) * r.uniform(.55, .95)
+            l = r.uniform(62, 118) * (1.1 - .35 * f)
+            q = c + np.array([math.sin(b2), -math.cos(b2)]) * l
+            W.append(([c, q], 2.3, 1.2))
+            G.append((*q, b2, 0))
+            if r.random() < .45:
+                G.append((*(c * .45 + q * .55), b2 + r.normal(0, .25), 1))
+    for t in (.50, .66, .80, .91, 1.0):
+        x = on(t)
+        sd = r.choice([-1, 1])
+        b2 = r.normal(0, .22) + (sd * .55 if t < 1 else 0)
+        q = x + np.array([math.sin(b2), -math.cos(b2)]) * r.uniform(24, 70)
+        W.append(([x, q], 2.4, 1.3))
+        G.append((*q, b2, 0))
     lay = r.permutation(len(G))
-    for w, dark in enumerate((.34, .58, .84, 1.06)):
+    cut_ = int(len(G) * .42)
+    for w, (part, dark) in enumerate(((lay[:cut_], .62), (lay[cut_:], 1.02))):
         if w == 1:
-            C.stick(ax, 7.0, 2.4, (.24, .165, .115))
-            for p, m, e, a in J:
-                C.stick([p, (p + 2 * m + e) / 4 + r.normal(0, 3, 2), e], 3.6, 1.6, (.25, .175, .12))
-        part = lay if w == 0 else lay[(w - 1) * len(G) // 3:w * len(G) // 3]
+            C.stick(ax, 6.6, 2.4, (.235, .17, .125))
+        for k_, (pts, r0, r1) in enumerate(W):
+            if k_ % 2 == w:
+                C.stick(pts, r0, r1, (.245, .18, .13))
         for i in part:
-            x, y, a, f = G[i]
-            g = dark * r.uniform(.84, 1.16)
+            x, y, a, old = G[i]
+            g = dark * r.uniform(.84, 1.16) * (.80 if old else 1)
             yl = r.uniform(0, 1) ** 3
-            base = np.array([.10, .155, .060]) * g
-            tip = (np.array([.285, .395, .135]) * (1 - yl) + np.array([.40, .46, .16]) * yl) * g
-            C.needles(x, y, a, r, int(r.integers(44, 62)), r.uniform(82, 108), .78, base, tip, 2 if w else 3)
-            if w == 2 and r.random() < .10:
-                C.put(tw[r.integers(len(tw))], x, y + 10, r.uniform(150, 180), a, (g * 1.05, g * 1.15, g * .8), (.5, .95), r.random() < .5)
+            base = np.array([.105, .145, .070]) * g
+            tip = (np.array([.285, .365, .165]) * (1 - yl) + np.array([.39, .43, .19]) * yl) * g
+            # 다발 하나: 앞으로 벌어진 바늘과, 그 뒤 가지를 따라 난 성긴 바늘
+            C.needles(x, y, a, r, int(r.integers(34, 46)) if not old else 20, r.uniform(66, 92), .92 if not old else 1.15, base, tip, 2)
+            d = np.array([math.sin(a), -math.cos(a)])
+            C.needles(x - d[0] * 34, y - d[1] * 34, a, r, 16, r.uniform(60, 78), 1.05, base * .9, tip * .9, 2)
     return C.out()
 
 
@@ -359,7 +371,8 @@ def limb(M, pts, r0, r1, cell, red0, red1, n=8, sway=(0, 0), bell=0.0, span=None
         nn = np.cos(a)[:, None] * u + np.sin(a)[:, None] * w
         V.append(p[i] + r * nn)
         N.append(nn)
-        s = 1 - np.abs(1 - 2 * a / (2 * math.pi)) if n > 5 else np.abs(((a / math.pi) % 2) - 1)
+        # 무늬는 반 바퀴 돌고 되돌아온다: 되돌아오는 자리가 꼭짓점이어야 줄이 안 생긴다 (홀수 각이면 한 바퀴에 한 번)
+        s = np.abs(((a / math.pi) % 2) - 1) if n % 2 == 0 else a / (2 * math.pi)
         v = (i % 2) if span is None else 1 - abs(1 - (L[i] / span) % 2)
         T.append(uvc(cell, s, np.full(n + 1, float(v))))
         C.append(np.tile([1.0, red0 + (red1 - red0) * f, 0.0, sway[0] + (sway[1] - sway[0]) * f], (n + 1, 1)))
@@ -446,7 +459,7 @@ def pine(seed, fine):
     lean, bend, ph = r.uniform(-.7, .7, 2), r.uniform(-.32, .32, 2), r.uniform(0, 6, 2)
     tr = lambda t: np.array([lean[0] * t * t + bend[0] * (math.sin(t * 5 + ph[0]) - math.sin(ph[0])), t * H_ * .94, lean[1] * t * t + bend[1] * (math.sin(t * 5 + ph[1]) - math.sin(ph[1]))])
     R0 = r.uniform(.17, .215)
-    limb(M, [tr(t) - [0, .25 * (t == 0), 0] for t in np.linspace(0, 1, 18 if fine else 7)], R0, R0 * .20, 'bark1', .05, 1.0, 12 if fine else 5, (0, .22), .55, None if fine else 2.0)
+    limb(M, [tr(t) - [0, .25 * (t == 0), 0] for t in np.linspace(0, 1, 18 if fine else 7)], R0, R0 * .20, 'bark1', .05, 1.0, 12 if fine else 6, (0, .22), .55, None if fine else 2.67)
     lo = r.uniform(.50, .58)
     n = int(r.integers(17, 21))
     pads = []

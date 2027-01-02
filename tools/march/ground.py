@@ -7,6 +7,7 @@
 겹의 차례는 godot/scripts/final/marchart.gd의 LAYER와 같아야 합니다.
 """
 import os
+import subprocess
 import sys
 import cv2
 import numpy as np
@@ -45,6 +46,15 @@ def blur(a, s):
     return cv2.GaussianBlur(np.pad(a, [(N // 2, N // 2), (N // 2, N // 2)] + [(0, 0)] * (a.ndim - 2), mode='wrap'), (0, 0), s)[N // 2:-N // 2, N // 2:-N // 2]
 
 
+def webp(im, path, q):
+    """열여섯 장이 한 장에 나란히 있으므로, 칸과 칸 사이를 뭉개지 않게 담는다(ffmpeg의 icon 설정: 거르개 0). Pillow로 담았더니
+    옆 칸(눈)의 빛깔이 한 줄 번져서, 흙길에 2.9 m마다 푸른 줄이 그어졌다."""
+    t = path[:-5] + '.tmp.png'
+    im.save(t, compress_level=1)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', t, '-c:v', 'libwebp', '-preset', 'icon', '-quality', str(q), '-compression_level', '4', path], check=True)
+    os.remove(t)
+
+
 def make(src, out):
     C, B = np.zeros((4 * N, 4 * N, 3), np.float32), np.zeros((4 * N, 4 * N, 3), np.float32)
     for i, (n, k, sat, tint, flat) in enumerate(LAYERS):
@@ -71,8 +81,8 @@ def make(src, out):
     os.makedirs(out, exist_ok=True)
     for nm, a, q, qs in (('ground', C, 74, 74), ('ground_n', B, 72, 72)):
         im = Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
-        im.save(f'{out}/{nm}.webp', quality=q, method=4)
-        Image.fromarray(cv2.resize(np.asarray(im), (2 * N, 2 * N), interpolation=cv2.INTER_AREA)).save(f'{out}/{nm}_s.webp', quality=qs, method=4)
+        webp(im, f'{out}/{nm}.webp', q)
+        webp(Image.fromarray(cv2.resize(np.asarray(im), (2 * N, 2 * N), interpolation=cv2.INTER_AREA)), f'{out}/{nm}_s.webp', qs)
         print(nm, os.path.getsize(f'{out}/{nm}.webp') // 1024, 'KB', os.path.getsize(f'{out}/{nm}_s.webp') // 1024, 'KB')
 
 

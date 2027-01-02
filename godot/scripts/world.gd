@@ -114,6 +114,10 @@ const STAGE_STYLE := {
 	# there (NightSky, through lit_by and haze_to: hemi, moon and fog here are only what it begins from). stand: the shadows fall on a hilltop
 	30: {"airbase": true, "coast": true, "fog": [0.020, 0.026, 0.036], "density": 0.00062, "horizon": [0.030, 0.038, 0.050], "zenith": [0.012, 0.016, 0.024], "glow": [0.0, 0.0, 0.0], "hemi": ["2a3442", "14130f", 0.35], "moon": ["ffd9a0", 0.0], "exposure": 1.0,
 		"lamp": ["ff3b22", 0.0], "seed": 251, "sunOff": [-30.0, 60.0, -90.0], "stand": 15.0, "shadowFar": 60.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},
+	# 최종장3, the march north ((다음 버전), the owner's: "두돈반 북진"): seven stretches of land, each with its own light (MarchArt.LOOK, laid
+	# over this by March.enter: relight); 6 km to the mountains
+	31: {"airbase": true, "march": true, "day": false, "fog": [0.655, 0.665, 0.650], "density": 0.0030, "horizon": [0.60, 0.62, 0.62], "zenith": [0.40, 0.43, 0.47], "glow": [0.0, 0.0, 0.0], "hemi": ["c9d3dd", "5d5340", 0.74], "moon": ["ffdca6", 2.9], "exposure": 1.0,
+		"lamp": ["ffffff", 0.0], "seed": 311, "sunOff": [87.0, 22.5, -45.0], "stand": 0.0, "shadowFar": 110.0, "near": 0.06, "far": 6400.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},
 	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
 	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt)
 	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["dcb27c", "5a3c22", 0.85], "moon": ["ffe6c0", 0.75], "lamp": ["ffc478", 1.5],
@@ -343,7 +347,7 @@ const FAR := 640.0
 static var far_now := FAR   # ...and on the stage that is built (the palace is 700 m high, and all of Korea is seen from 500 m up: further, 1.117.0)
 func _process(_dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
-	if eye: dome.position = Vector3(eye.global_position.x, clampf(eye.global_position.y - 60.0, 0.0, 2000.0) if palace != null or korea != null else 0.0, eye.global_position.z)
+	if eye: dome.position = Vector3(eye.global_position.x, clampf(eye.global_position.y - 60.0, 0.0, 2000.0) if palace != null or korea != null else (eye.global_position.y if style.get("march", false) else 0.0), eye.global_position.z)
 	if eye and korea != null: shade_from(eye.global_position.y)
 	if sun_spr.visible:
 		var sc := get_viewport().get_camera_3d(); var so: Array = style.get("sunOff", [-30, 50, -20])
@@ -705,7 +709,7 @@ static func forget_textures(keep: String) -> void:
 	if keep != "safari": Safari._tx.clear()
 	if keep != "ship": Ship._tx.clear(); ShipArt.forget()
 	if keep != "korea": KoreaArt.forget()
-	if keep != "airbase": CoastArt.forget()
+	if keep != "airbase": CoastArt.forget(); MarchArt.forget()
 	if keep != "palace": PalaceArt.forget()
 
 func dispose() -> void:
@@ -729,7 +733,7 @@ func haze_to(fog_scene: Vector3, density: float) -> void: _fog_to(Gfx.display(fo
 func _fog_to(fogc: Vector3, fog_scene: Vector3, density: float) -> void:
 	var e: float = style.get("exposure", 1.15)
 	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", 0.0 if Gfx.fplus and style.get("airbase", false) else density)   # (the final chapter's things mix it in themselves there: AirbaseArt.HAZE_GLSL)
-	fog_mat.set_shader_parameter("disp", fogc); fog_mat.set_shader_parameter("exposure", Gfx.exposure(e))   # (Forward+: mixed as shown)
+	fog_mat.set_shader_parameter("scene_col", fog_scene); fog_mat.set_shader_parameter("disp", fogc); fog_mat.set_shader_parameter("exposure", Gfx.exposure(e))   # (Forward+: mixed as shown)
 	env.fog_light_color = Color(fog_scene.x, fog_scene.y, fog_scene.z).linear_to_srgb(); env.fog_depth_end = sqrt(3.0) / density
 	Gfx.set_view_globals(Gfx.exposure(e), Gfx.TONE_WHITE, density, fogc, fog_scene, env.fog_depth_end)   # (Forward+'s see-through layers)
 
@@ -885,6 +889,7 @@ func _build_stage(stage: int) -> void:
 	if S.get("airbase", false):   # (최종장1: the painted morning, the sun in it)
 		var dark: bool = S.get("coast", false); dome.material_override = CoastArt.sky() if dark else AirbaseArt.sky(S); sun_spr.visible = false
 		if dark: (get_node("Night") as Node3D).visible = false; airbase = Coast.new(); airbase.build(self, G, S); return   # (최종장2: the bluff over the night sea, (다음 버전))
+		if S.get("march", false): (get_node("Night") as Node3D).visible = false; airbase = March.new(); airbase.build(self, G, S); return   # (최종장3: the road north, (다음 버전))
 		if S.get("field", false): field = Field.new(); field.build(self, G, S); return   # (on foot in it)
 		airbase = Airbase.new(); airbase.build(self, G, S); return
 	if S.get("palace", false): palace = Palace.new(); palace.build(self, G, S); return   # (8-1: 700 m each way, 1.117.0)

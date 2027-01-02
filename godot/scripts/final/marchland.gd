@@ -148,7 +148,7 @@ func _sow() -> void:
 					var q := chance(j, i, seed_ + 5); var big := float(rk[2]) * (0.30 + 1.1 * pow((q & 0xFF) / 255.0, 2.2)) * (0.55 if u2 < wide + 3.0 else 1.0); var w := (q >> 8) & 0xFF
 					var t := 10 + w % 13 if w < 232 else (23 if w < 247 else 24)
 					if t == 24: big = maxf(big, 0.5) * (1.0 if sl > 2.5 else 0.6)
-					if u2 > wide + (2.6 if t == 24 else 1.4) * big + 0.8: _add(ks, t, x2, land(x2, z2) - 0.16 * big, z2, big, ((q >> 16) & 0xFFFF) * 0.0000958738)
+					if u2 > wide + (2.6 if t == 24 else 1.4) * big + 0.8: _add(ks, t, x2, land(x2, z2) - 0.30 * big, z2, big, ((q >> 16) & 0xFFFF) * 0.0000958738)
 				elif r > 1.0 - float(wd[0]) - float(wd[1]) and u2 > wide + 4.0 and sl < 2.2: _add(ks, 25 if r > 1.0 - float(wd[0]) else 26, x2, land(x2, z2) - 0.05, z2, 0.8 + 0.4 * (((e >> 24) & 0xFF) / 256.0), (e >> 8 & 0xFFFF) * 0.0000958738)
 		if ks.size() > 0: bins[b] = {"k": ks, "far": far, "at": at_}
 func _add(ks: Dictionary, t: int, x: float, y: float, z: float, k: float, turn: float) -> void:

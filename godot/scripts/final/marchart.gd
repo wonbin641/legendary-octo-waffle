@@ -4,32 +4,38 @@ class_name MarchArt
 const DIR := "res://art/march/"
 ## the ground's surfaces, in the order they lie in the picture (tools/march/ground.py), and how rough each is
 const LEAVES := 0; const MOSSY := 1; const EARTH := 2; const TRAIL := 3; const PEBBLES := 4; const GRAVEL := 5; const MUD := 6; const SAND := 7; const DIRT := 8; const SNOW := 9; const TROD := 10; const ROCK := 11; const CLIFF := 12; const MEADOW := 13; const CRAGS := 14; const MIRE := 15
+## ...and its mean colour in light (linear), by which the tints of LOOK are reckoned: there a surface is given the colour it is to have
+const MEAN := [[0.194, 0.107, 0.0472], [0.212, 0.182, 0.0887], [0.141, 0.102, 0.0591], [0.241, 0.183, 0.124], [0.202, 0.174, 0.141], [0.229, 0.198, 0.155], [0.0706, 0.0564, 0.0372], [0.274, 0.153, 0.0717], [0.199, 0.123, 0.0706], [0.837, 0.837, 0.836], [0.737, 0.737, 0.736], [0.222, 0.140, 0.0805], [0.206, 0.0897, 0.033], [0.127, 0.0931, 0.0195], [0.153, 0.110, 0.0459], [0.083, 0.0661, 0.0433]]
 const ROUGH := [0.76, 0.94, 0.90, 0.72, 0.62, 0.80, 0.90, 0.86, 0.86, 0.66, 0.70, 0.82, 0.86, 0.88, 0.86, 0.58]
 ## of each stretch. Light and air as World's stages have them (fog: the haze's colour as shown; density; hemi: light from above and below;
 ## moon: the sun or the moon; its way comes from the land's own file, as its baked shadows do). glow: what the haze has of the sun when
 ## one looks towards it, and how narrow that is; mist: what lies low: how high it reaches over the road, how much thicker it is there.
 ## a, b: the ground's two surfaces (which, how many metres a picture is wide), r: the road's, c: where it is too steep for earth,
-## v: what grows along the edges; ta, tb, tr, tc: their tints; has: what its shader is made with
+## v: what grows along the edges; ta, tb, tr, tc: the colour each is to come to (linear); has: what its shader is made with
 const LOOK := {
-	"pine": {"sky": 1, "gain": 1.16, "fog": [0.655, 0.665, 0.650], "density": 0.0030, "glow": [1.00, 0.90, 0.72, 5.0], "mist": [9.0, 0.0052], "hemi": ["c9d3dd", "5d5340", 0.74], "moon": ["ffdca6", 2.9], "exposure": 1.0, "disc": 0.35, "shadowFar": 110.0,
-		"a": [LEAVES, 2.3], "b": [MOSSY, 2.6], "r": [TRAIL, 2.5], "c": [ROCK, 5.0], "v": [MOSSY, 2.2], "ta": [0.92, 0.86, 0.80], "tb": [0.86, 1.0, 0.80], "tr": [1.0, 0.97, 0.92], "tc": [0.95, 0.95, 0.95], "strip": 0.55, "has": []},
+	"pine": {"sky": 1, "gain": 1.16, "fog": [0.585, 0.625, 0.650], "density": 0.0052, "glow": [0.93, 0.87, 0.74, 5.0], "mist": [10.0, 0.0040], "hemi": ["c9d3dd", "6d6350", 1.05], "moon": ["ffdca6", 2.9], "exposure": 1.0, "disc": 0.35, "shadowFar": 110.0,
+		"a": [LEAVES, 2.3], "b": [MOSSY, 2.6], "r": [DIRT, 2.9], "c": [ROCK, 5.0], "v": [MOSSY, 2.2], "ta": [0.125, 0.096, 0.066], "tb": [0.098, 0.093, 0.052], "tr": [0.225, 0.188, 0.140], "tc": [0.160, 0.140, 0.120], "strip": 0.55, "has": []},
 	"river": {"sky": 2, "gain": 1.25, "fog": [0.600, 0.660, 0.740], "density": 0.00052, "glow": [0.86, 0.88, 0.90, 4.0], "mist": [0.0, 0.0], "hemi": ["b9d2f2", "6b6b4c", 0.90], "moon": ["fff0d2", 3.2], "exposure": 0.95, "disc": 1.0, "shadowFar": 120.0,
-		"a": [MEADOW, 9.0], "b": [PEBBLES, 2.1], "r": [PEBBLES, 2.4], "c": [CRAGS, 14.0], "v": [MOSSY, 2.4], "ta": [0.80, 1.02, 0.78], "tb": [1.0, 1.0, 0.98], "tr": [1.02, 0.98, 0.92], "tc": [0.90, 1.0, 0.90], "strip": 0.35, "has": ["STREAM"]},
+		"a": [MEADOW, 9.0], "b": [PEBBLES, 2.1], "r": [PEBBLES, 2.4], "c": [CRAGS, 14.0], "v": [MOSSY, 2.4], "ta": [0.078, 0.104, 0.036], "tb": [0.215, 0.203, 0.178], "tr": [0.235, 0.208, 0.168], "tc": [0.125, 0.130, 0.095], "strip": 0.35, "has": ["STREAM"]},
 	"pass": {"sky": 3, "gain": 1.12, "fog": [0.690, 0.650, 0.590], "density": 0.00062, "glow": [1.0, 0.86, 0.58, 6.0], "mist": [0.0, 0.0], "hemi": ["b4c0d6", "7a6248", 0.72], "moon": ["ffcf8c", 3.5], "exposure": 0.95, "disc": 1.0, "shadowFar": 120.0,
-		"a": [MEADOW, 9.0], "b": [GRAVEL, 2.4], "r": [DIRT, 2.8], "c": [ROCK, 6.0], "v": [MOSSY, 2.4], "ta": [1.02, 0.96, 0.84], "tb": [1.0, 0.95, 0.88], "tr": [1.10, 1.04, 0.96], "tc": [1.06, 1.0, 0.94], "strip": 0.25, "has": []},
+		"a": [MEADOW, 9.0], "b": [GRAVEL, 2.4], "r": [DIRT, 2.8], "c": [ROCK, 6.0], "v": [MOSSY, 2.4], "ta": [0.172, 0.146, 0.078], "tb": [0.215, 0.183, 0.146], "tr": [0.270, 0.222, 0.170], "tc": [0.225, 0.188, 0.146], "strip": 0.25, "has": []},
 	"sand": {"sky": 4, "gain": 1.05, "fog": [0.560, 0.400, 0.360], "density": 0.00070, "glow": [1.0, 0.70, 0.36, 5.0], "mist": [6.0, 0.0012], "hemi": ["a892b0", "8a5a3c", 0.66], "moon": ["ffa458", 3.4], "exposure": 1.0, "disc": 1.0, "shadowFar": 110.0,
-		"a": [SAND, 2.6], "b": [SAND, 5.0], "r": [SAND, 2.0], "c": [CLIFF, 9.0], "v": [SAND, 2.0], "ta": [1.10, 0.90, 0.74], "tb": [1.16, 0.84, 0.62], "tr": [1.0, 0.88, 0.78], "tc": [1.05, 0.92, 0.84], "strip": 0.0, "has": ["DUNES"]},
+		"a": [SAND, 2.6], "b": [SAND, 5.0], "r": [SAND, 2.0], "c": [CLIFF, 9.0], "v": [SAND, 2.0], "ta": [0.430, 0.262, 0.148], "tb": [0.470, 0.262, 0.130], "tr": [0.370, 0.240, 0.148], "tc": [0.350, 0.208, 0.126], "strip": 0.0, "has": ["DUNES"]},
 	"night": {"sky": 5, "gain": 0.42, "fog": [0.050, 0.064, 0.092], "density": 0.00150, "glow": [0.085, 0.105, 0.140, 3.0], "mist": [7.0, 0.0030], "hemi": ["3c4c68", "14161c", 0.34], "moon": ["a9c0ee", 0.42], "exposure": 1.0, "disc": 1.0, "shadowFar": 90.0,
-		"a": [LEAVES, 2.3], "b": [MOSSY, 2.6], "r": [DIRT, 2.6], "c": [ROCK, 5.0], "v": [MOSSY, 2.2], "ta": [0.84, 0.84, 0.84], "tb": [0.84, 0.96, 0.84], "tr": [1.0, 1.0, 1.0], "tc": [0.95, 0.95, 0.95], "strip": 0.4, "has": ["WET", "NIGHT"]},
+		"a": [LEAVES, 2.3], "b": [MOSSY, 2.6], "r": [DIRT, 2.6], "c": [ROCK, 5.0], "v": [MOSSY, 2.2], "ta": [0.105, 0.086, 0.064], "tb": [0.072, 0.080, 0.042], "tr": [0.180, 0.158, 0.132], "tc": [0.140, 0.130, 0.120], "strip": 0.4, "has": ["WET", "NIGHT"]},
 	"mud": {"sky": 6, "gain": 1.22, "fog": [0.500, 0.520, 0.530], "density": 0.00215, "glow": [0.58, 0.59, 0.58, 2.0], "mist": [22.0, 0.0022], "hemi": ["b9c0c8", "5a564a", 0.92], "moon": ["e6e4da", 0.60], "exposure": 1.0, "disc": 0.0, "shadowFar": 90.0,
-		"a": [EARTH, 2.8], "b": [MOSSY, 2.6], "r": [MIRE, 2.4], "c": [ROCK, 5.0], "v": [MOSSY, 2.2], "ta": [0.72, 0.70, 0.66], "tb": [0.64, 0.84, 0.56], "tr": [1.02, 0.92, 0.80], "tc": [0.70, 0.70, 0.68], "strip": 0.3, "has": ["WET", "RAIN"]},
+		"a": [EARTH, 2.8], "b": [MOSSY, 2.6], "r": [MIRE, 2.4], "c": [ROCK, 5.0], "v": [MOSSY, 2.2], "ta": [0.090, 0.070, 0.048], "tb": [0.050, 0.074, 0.029], "tr": [0.108, 0.084, 0.058], "tc": [0.090, 0.088, 0.080], "strip": 0.3, "has": ["WET", "RAIN"]},
 	"snow": {"sky": 7, "gain": 1.30, "fog": [0.720, 0.750, 0.790], "density": 0.00105, "glow": [1.0, 0.92, 0.80, 4.0], "mist": [14.0, 0.0008], "hemi": ["c4d2ea", "9aa4b4", 0.72], "moon": ["ffe3bf", 1.9], "exposure": 0.92, "disc": 0.5, "shadowFar": 110.0,
-		"a": [SNOW, 3.4], "b": [TROD, 2.4], "r": [TROD, 2.2], "c": [ROCK, 6.0], "v": [SNOW, 2.6], "ta": [0.96, 0.98, 1.0], "tb": [0.94, 0.97, 1.0], "tr": [0.84, 0.83, 0.82], "tc": [0.72, 0.74, 0.78], "strip": 0.5, "has": ["SNOWY"]},
+		"a": [SNOW, 3.4], "b": [TROD, 2.4], "r": [TROD, 2.2], "c": [ROCK, 6.0], "v": [SNOW, 2.6], "ta": [0.800, 0.825, 0.865], "tb": [0.740, 0.772, 0.825], "tr": [0.500, 0.490, 0.482], "tc": [0.112, 0.117, 0.127], "strip": 0.5, "has": ["SNOWY"]},
 }
+## the green of it: how much of its colour the leaves keep, and what they are tinted with
+const PALE := {"pine": [0.80, Vector3(1.05, 1.0, 1.0)], "river": [0.80, Vector3(1.0, 1.0, 1.0)], "pass": [0.66, Vector3(1.06, 1.0, 0.90)], "sand": [0.55, Vector3(1.1, 0.95, 0.8)], "night": [0.5, Vector3(0.9, 0.95, 1.0)], "mud": [0.72, Vector3(0.84, 0.90, 0.84)], "snow": [0.55, Vector3(0.84, 0.90, 0.92)]}
 static var _m := {}; static var _n := {}
 
 static func forget() -> void: _m.clear(); _n.clear()
-static func pic(k: String) -> Texture2D: return Gfx.pic(DIR + k + ".webp")
+static func pic(k: String) -> Texture2D: return load(DIR + k + ".webp") if k.begins_with("sky") else Gfx.pic(DIR + k + ".webp")
+## the ground's sheets: sixteen pictures in one (an array of them: no one of them bleeds into the next)
+static func sheet(k: String) -> TextureLayered: return load(DIR + k + ("_s.webp" if Gfx.light_pics else ".webp"))
 static func _mat(name: String, code: String, set := {}) -> ShaderMaterial:
 	if not _m.has(name):
 		var sh := Shader.new(); sh.code = code; var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
@@ -99,13 +105,19 @@ void light() {
 	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR * o / PI;
 	if (SPECULAR_AMOUNT > 0.0 && nl > 0.0 && f0 > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float lh = clamp(dot(LIGHT, h), 0.0, 1.0); float nv = max(abs(dot(NORMAL, VIEW)), 1e-3);
-		float a = max(ROUGHNESS * ROUGHNESS, 0.0025); float d = (nh * a * a - nh) * nh + 1.0; float F = f0 + (1.0 - f0) * pow(1.0 - lh, 5.0);
+		float a = max(ROUGHNESS * ROUGHNESS, 0.0025); float d = (nh * a * a - nh) * nh + 1.0; float F = f0 + (max(1.0 - ROUGHNESS, f0) - f0) * pow(1.0 - lh, 5.0);
 		SPECULAR_LIGHT += F * (nl * (a * a / (PI * d * d)) * (0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 1e-4))) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT * o;
 	}
 }
 """
 const DITHER := """
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+// how much there must be of a leaf for it to be drawn. Near by: nearly half. Further off a point of the picture is many needles and the gaps
+// between them at once, and all of it was there or none: whole boughs became plates. So by chance then, each point its own (it lies on the
+// picture, not on the screen: it does not crawl)
+float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float cut(vec2 px, float lod) { float a = floor(lod); float h = mix(chance(floor(px / exp2(a))), chance(floor(px / exp2(a + 1.0)) + 0.37), fract(lod)); return mix(0.42, 0.10 + 0.80 * h, clamp((lod - 0.4) / 1.4, 0.0, 1.0)); }
+float shade_of(vec4 m, float y) { return mix(smoothstep(0.04, 0.80, m.g), 1.0, smoothstep(0.30, 0.72, y)); }      // the sun on a tree at a share y of its height: under the crowns only what comes through them
 """
 
 # ---------------- the ground ----------------
@@ -117,7 +129,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 %s
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray ground_tex : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2DArray ground_nrm : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec2 la; uniform vec2 lb; uniform vec2 lr; uniform vec2 lc; uniform vec2 lv; uniform vec3 ta; uniform vec3 tb; uniform vec3 tr; uniform vec3 tc; uniform vec4 rough_; uniform float strip = 0.4;
+uniform vec2 la; uniform vec2 lb; uniform vec2 lr; uniform vec2 lc; uniform vec2 lv; uniform vec3 ta; uniform vec3 tb; uniform vec3 tr; uniform vec3 tc; uniform vec3 tv; uniform vec4 rough_; uniform float strip = 0.4;
 uniform vec2 canopy = vec2(430.0, 620.0); uniform float shade_far = 100.0; uniform float cells = 128.0; uniform float fine = 1.0; uniform vec3 woods_col = vec3(0.05, 0.075, 0.03); uniform vec3 woods_col2 = vec3(0.08, 0.10, 0.035);
 uniform vec3 puffs[12];     // (where wheels throw up dust or water just now: not drawn here)
 varying vec3 wp; varying float high;
@@ -181,10 +193,10 @@ void fragment() {
 	float lane = exp(-pow((au - 0.915) / 0.36, 2.0)); float pool = 0.0; float worn = 0.0;
 	if (au < 9.0) {
 		float ve = (smoothstep(wide + 0.3, wide + 1.0, au) * (1.0 - smoothstep(wide + 2.2, wide + 4.6, au))) * smoothstep(0.30, 0.62, n1.b + n2.b * 0.5 - 0.1); vec2 b3;
-		if (ve > 0.01) { vec4 c3 = lay(lv, p * 1.07, dx, dy, 1.0, b3); c3.rgb *= tb; over(c, b1, rough, c3, b3, 0.94, ve * 0.9); }
+		if (ve > 0.01) { vec4 c3 = lay(lv, p * 1.07, dx, dy, 1.0, b3); c3.rgb *= tv; over(c, b1, rough, c3, b3, 0.94, ve * 0.9); }
 		if (road > 0.01) {
 			vec4 cr = spread(lr, p, dx, dy, far, n2.b - 0.5, b3); cr.rgb *= tr; float st = strip * (1.0 - smoothstep(0.18, 0.62, au + (n2.b - 0.5) * 0.5)) * smoothstep(0.36, 0.60, n1.b * 0.7 + n2.b * 0.5);
-			worn = lane * (0.55 + 0.45 * n1.b); cr.rgb *= mix(1.0, 0.86, worn) * (0.90 + 0.2 * n2.b); b3 *= 1.0 - 0.55 * worn; cr.a *= 1.0 - 0.6 * worn;
+			worn = lane * (0.55 + 0.45 * n1.b); cr.rgb *= mix(1.0, 0.92, worn) * (0.90 + 0.2 * n2.b); b3 *= 1.0 - 0.55 * worn; cr.a *= 1.0 - 0.6 * worn;
 			over(c, b1, rough, cr, b3, mix(rough_.z, rough_.z * 0.92, worn), road * (1.0 - st * 0.9));
 		}
 	}
@@ -209,9 +221,12 @@ void fragment() {
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	through = mix(1.0, through, smoothstep(shade_far * 0.72, shade_far * 0.98, far));      // (near by the trees cast their own)
 #endif
-	v_sun = mk.r * through; occ = mk.b * (0.72 + 0.28 * smoothstep(0.1, 0.6, hh)) * (1.0 - 0.25 * lane * road); f0 = 0.022; vec3 up = vec3(0.0);
+	v_sun = mk.r * through; occ = mk.b * (0.72 + 0.28 * smoothstep(0.1, 0.6, hh)) * (1.0 - 0.10 * lane * road); f0 = 0.0; vec3 up = vec3(0.0);
 #ifdef SNOWY
 	float gl = step(0.985, n3.g * 0.55 + texture(noise_tex, p * 3.1 + to.xz * 0.02).g * 0.55) * nk; f0 = 0.03 + gl * 0.4; rough = mix(rough, 0.35, gl);
+#endif
+#ifdef WET
+	f0 = 0.02;
 #endif
 	if (pool > 0.0) {
 		vec3 wn = vec3(0.0, 1.0, 0.0);
@@ -221,7 +236,7 @@ void fragment() {
 		wn = normalize(wn); vec3 v = normalize(to); float fr = 0.02 + 0.98 * pow(1.0 - clamp(-dot(v, wn), 0.0, 1.0), 5.0); vec3 r = reflect(v, wn); r.y = abs(r.y); up = unshow(min(painted(r), vec3(1.0))) * fr * pool * (0.35 + 0.65 * mk.g); n = normalize(mix(n, wn, pool)); rough = mix(rough, 0.07, pool); occ = mix(occ, mk.b, pool); col *= 1.0 - 0.5 * pool;
 	}
 #ifdef STREAM
-	{ float wl = smoothstep(0.55, 0.05, wp.y + (n2.b - 0.5) * 0.25); col *= mix(1.0, 0.50, wl); rough = mix(rough, 0.32, wl); }     // (wet by the river, and under it)
+	{ float wl = smoothstep(0.55, 0.05, wp.y + (n2.b - 0.5) * 0.25); col *= mix(1.0, 0.50, wl); rough = mix(rough, 0.32, wl); f0 = 0.02 * wl; }     // (wet by the river, and under it)
 #endif
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALBEDO = albedo_of(col); EMISSION = albedo_of(up); ROUGHNESS = clamp(rough, 0.05, 1.0); SPECULAR = 0.3; AO = occ; HAZE
 }
@@ -230,9 +245,10 @@ static func ground(key: String) -> ShaderMaterial:
 	var L: Dictionary = LOOK[key]; var has := ""
 	for h: String in L.has: has += "#define " + h + "\n"
 	var code := GROUND % [has + AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + "uniform float exposure = 1.0;\n" + Gfx.UNSHOW_GLSL + LIT, LAND_GLSL, SLOPE_GLSL, PAINTED] + LIGHT
-	var m := _mat("ground_" + key, code, {"ground_tex": pic("ground"), "ground_nrm": pic("ground_n"), "sky_tex": pic("sky%d" % int(L.sky)), "gain": float(L.gain), "exposure": Gfx.exposure(float(L.exposure)), "strip": float(L.strip)})
+	var m := _mat("ground_" + key, code, {"ground_tex": sheet("ground"), "ground_nrm": sheet("ground_n"), "sky_tex": pic("sky%d" % int(L.sky)), "gain": float(L.gain), "exposure": Gfx.exposure(float(L.exposure)), "strip": float(L.strip)})
 	for k: String in ["a", "b", "r", "c", "v"]: m.set_shader_parameter("l" + k, Vector2(L[k][0], L[k][1]))
-	for k: String in ["ta", "tb", "tr", "tc"]: m.set_shader_parameter(k, Vector3(L[k][0], L[k][1], L[k][2]))
+	for k: Array in [["ta", "a"], ["tb", "b"], ["tr", "r"], ["tc", "c"]]: var mean: Array = MEAN[L[k[1]][0]]; m.set_shader_parameter(k[0], Vector3(L[k[0]][0] / mean[0], L[k[0]][1] / mean[1], L[k[0]][2] / mean[2]))
+	var mv: Array = MEAN[L.v[0]]; m.set_shader_parameter("tv", Vector3(L.tb[0] / mv[0], L.tb[1] / mv[1], L.tb[2] / mv[2]))
 	m.set_shader_parameter("rough_", Vector4(ROUGH[L.a[0]], ROUGH[L.b[0]], ROUGH[L.r[0]], ROUGH[L.c[0]])); m.set_shader_parameter("shade_far", float(L.shadowFar))
 	return m
 
@@ -243,7 +259,7 @@ shader_type spatial;
 render_mode cull_disabled%s;
 %s
 uniform sampler2D leaf_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform vec4 band = vec4(-2.0, -1.0, 1e6, 2e6); uniform float snow = 0.0; uniform vec3 dye = vec3(1.0); uniform float wind = 1.0;
+uniform vec4 band = vec4(-2.0, -1.0, 1e6, 2e6); uniform float snow = 0.0; uniform vec3 dye = vec3(1.0); uniform float pale = 1.0; uniform float wind = 1.0; uniform float near_shade = 1e6;
 varying vec3 wn; varying float leafy; varying float fade; varying float tint; varying float occ; varying float v_sun; varying vec3 wp;
 %s
 %s
@@ -251,24 +267,24 @@ varying vec3 wn; varying float leafy; varying float fade; varying float tint; va
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float d = distance(o.xz, eye.xz); float a = smoothstep(band.x, band.y, d); float b = 1.0 - smoothstep(band.z, band.w, d); fade = a < 1.0 ? -a : b;
 	leafy = COLOR.b; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); tint = fract(o.x * 0.137 + o.z * 0.271) * 0.6 + COLOR.g * 0.4; occ = COLOR.r;
-	vec4 m = mask_at(o.xz); v_sun = m.r * mix(0.35, 1.0, smoothstep(0.1, 0.7, COLOR.r)); occ *= mix(1.0, m.b, 0.5);
+	vec4 m = mask_at(o.xz); v_sun = m.r * mix(0.35, 1.0, smoothstep(0.1, 0.7, COLOR.r)) * (d > near_shade ? shade_of(m, VERTEX.y / 16.5) : 1.0); occ *= mix(1.0, m.b, 0.5) * mix(mix(0.62, 1.0, m.b), 1.0, smoothstep(0.0, 9.0, VERTEX.y));
 	float t = TIME * 1.3 + o.x * 0.11 + o.z * 0.07; vec3 w = mat3(MODEL_MATRIX) * VERTEX; float g = COLOR.a * COLOR.a * wind;
 	VERTEX += (vec3(sin(t) + 0.5 * sin(t * 2.3 + w.y * 0.3), 0.0, 0.7 * cos(t * 0.8)) * 0.16 + vec3(sin(t * 4.1 + w.x * 1.7), sin(t * 5.3 + w.z * 1.7), cos(t * 4.7 + w.y * 1.3)) * 0.035) * g;
 	if (a <= 0.0 || b <= 0.0) VERTEX = vec3(0.0, -50.0, 0.0);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	float gr = grain(FRAGCOORD.xy); if (fade < 0.0 ? 1.0 - gr > -fade : gr > fade) discard;
-	vec4 t = texture(leaf_tex, UV); vec2 px = UV * vec2(4096.0, 2048.0); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))))); vec3 n = normalize(wn); vec3 c = lin(t.rgb); float a = 1.0;
+	vec2 px = UV * vec2(textureSize(leaf_tex, 0)); float gr = leafy > 0.5 ? chance(floor(px * 0.25) + 0.7) : grain(FRAGCOORD.xy); if (fade < 0.0 ? 1.0 - gr > -fade : gr > fade) discard;
+	vec4 t = texture(leaf_tex, UV); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))))); vec3 n = normalize(wn); vec3 c = lin(t.rgb); float a = 1.0;
 	if (leafy > 0.5) {
-		c *= mix(vec3(0.82, 0.90, 0.92), vec3(1.26, 1.14, 0.84), tint) * dye; a = clamp(t.a * (1.0 + lod * 0.22), 0.0, 1.0);
+		c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, pale) * mix(vec3(0.82, 0.90, 0.92), vec3(1.26, 1.14, 0.84), tint) * dye; a = t.a;
 		vec3 fx = normalize(cross(dFdx(wp), dFdy(wp))); float side = abs(dot(fx, normalize(CAMERA_POSITION_WORLD - wp))); a *= smoothstep(0.03, 0.20, side);      // (a card seen on its edge is not there)
 		if (snow > 0.0) { float k = smoothstep(0.05, 0.75, n.y * 0.75 + occ * 0.55 - 0.18 + (t.g - 0.35) * 0.7 + (texture(noise_tex, wp.xz * 0.21 + wp.y * 0.13).b - 0.5) * 0.7) * snow; c = mix(c, vec3(0.78, 0.81, 0.86), k); }
 	} else {
 		float h = t.a; n = normalize((INV_VIEW_MATRIX * vec4(bumped(normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz), VERTEX, h * 0.022, 1.0), 0.0)).xyz);
 		c *= mix(vec3(1.0), vec3(1.62, 0.98, 0.66), COLOR.g) * (0.55 + 0.6 * h); if (snow > 0.0) c = mix(c, vec3(0.78, 0.81, 0.86), snow * smoothstep(0.1, 0.6, n.y + n.x * 0.45 - 0.05 + (h - 0.5) * 0.3));
 	}
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALBEDO = albedo_of(c); ROUGHNESS = 0.9; SPECULAR = 0.0; AO = occ; ALPHA = a; ALPHA_SCISSOR_THRESHOLD = 0.42; %s HAZE
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALBEDO = albedo_of(c); ROUGHNESS = 0.9; SPECULAR = 0.0; AO = occ; ALPHA = a; ALPHA_SCISSOR_THRESHOLD = leafy > 0.5 ? cut(px, lod) : 0.42; %s HAZE
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); if (SPECULAR_AMOUNT < 0.001) { DIFFUSE_LIGHT += max(nl, 0.0) * ATTENUATION * LIGHT_COLOR * occ / PI; }
@@ -279,7 +295,7 @@ static func tree(name: String, key: String, near: bool) -> ShaderMaterial:
 	var L: Dictionary = LOOK[key]; var fp := Gfx.fplus and near
 	var code := TREE % [", alpha_to_coverage" if fp else "", AirbaseArt.HEAD + Gfx.ALBEDO_GLSL, LAND_GLSL, DITHER, AirbaseArt.BUMP, "ALPHA_ANTIALIASING_EDGE = 0.32; ALPHA_TEXTURE_COORDINATE = px;" if fp else ""]
 	if not Gfx.fplus: code = code.replace("shader_type spatial;", "shader_type spatial;\nstencil_mode write, compare_always, 2;")
-	return _mat("tree_%s_%s" % [name, key], code, {"leaf_tex": pic("trees"), "snow": 1.0 if L.has.has("SNOWY") else 0.0, "wind": 1.7 if L.has.has("RAIN") else 1.0})
+	return _mat("tree_%s_%s" % [name, key], code, {"leaf_tex": pic("trees"), "pale": PALE[key][0], "dye": PALE[key][1], "near_shade": float(L.shadowFar) * 0.9 if Gfx.fplus else 0.0, "snow": 1.0 if L.has.has("SNOWY") else 0.0, "wind": 1.7 if L.has.has("RAIN") else 1.0})
 ## what they throw shadows with (never seen)
 const SHADE := """
 shader_type spatial; render_mode cull_disabled, unshaded; uniform sampler2D leaf_tex : filter_linear_mipmap, repeat_disable; varying float leafy;
@@ -294,24 +310,24 @@ const CARD := """
 shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform, specular_disabled;
 %s
-uniform sampler2D tree_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform vec4 band = vec4(-2.0, -1.0, 1e6, 2e6); uniform float snow = 0.0; uniform vec3 dye = vec3(1.0);
-varying vec3 rt; varying vec3 fw; varying float fade; varying float tint; varying vec2 v_lit; varying vec2 cell;
+uniform sampler2D tree_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform vec4 band = vec4(-2.0, -1.0, 1e6, 2e6); uniform float snow = 0.0; uniform vec3 dye = vec3(1.0); uniform float pale = 1.0;
+varying vec3 rt; varying vec3 fw; varying float fade; varying float tint; varying vec2 v_lit; varying float v_low; varying vec2 cell;
 %s
 %s
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float s = MODEL_MATRIX[0].x; float which = MODEL_MATRIX[1].x; float d = distance(o.xz, eye.xz); float a = smoothstep(band.x, band.y, d); float b = 1.0 - smoothstep(band.z, band.w, d); fade = a < 1.0 ? -a : b;
 	vec3 to = CAMERA_POSITION_WORLD - o; to.y = 0.0; to = normalize(to + vec3(1e-5)); vec3 r = vec3(to.z, 0.0, -to.x); float flip = fract(o.x * 0.37 + o.z * 0.61) > 0.5 ? -1.0 : 1.0;
 	vec3 w = o + (r * VERTEX.x * %s + vec3(0.0, 1.0, 0.0) * VERTEX.y * %s) * s; if (a <= 0.0 || b <= 0.0) w = vec3(0.0, -1e4, 0.0);
-	cell = vec2(which, flip); rt = r; fw = to; tint = fract(o.x * 0.137 + o.z * 0.271); vec4 m = mask_at(o.xz); vec4 f = wide_at(o.xz); float k = seam(o.xz); v_lit = vec2(mix(m.r, f.r, k), mix(1.0, mix(m.b, f.b, k), 0.5));
+	cell = vec2(which, flip); rt = r; fw = to; tint = fract(o.x * 0.137 + o.z * 0.271); vec4 m = mask_at(o.xz); vec4 f = wide_at(o.xz); float k = seam(o.xz); v_lit = vec2(mix(m.r, f.r, k), mix(1.0, mix(m.b, f.b, k), 0.5)); v_low = shade_of(mix(m, vec4(1.0, 0.45, 1.0, 0.0), k), 0.0);
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; NORMAL = (VIEW_MATRIX * vec4(to, 0.0)).xyz;
 }
 void fragment() {
 	float gr = grain(FRAGCOORD.xy); if (fade < 0.0 ? 1.0 - gr > -fade : gr > fade) discard;
 	float x = cell.y < 0.0 ? 1.0 - UV.x : UV.x; x = clamp(x, 0.006, 0.994); float y = clamp(UV.y, 0.004, 0.996); vec2 t; vec2 t2; %s
 	vec4 c = texture(tree_tex, t); vec4 q = texture(tree_tex, t2); vec2 px = UV * %s; float lod = max(0.0, log2(max(length(dFdx(px)), length(dFdy(px))))); vec3 n; n.xy = q.rg * 2.0 - 1.0; n.z = sqrt(max(0.05, 1.0 - dot(n.xy, n.xy))); if (cell.y < 0.0) n.x = -n.x;
-	vec3 w = normalize(rt * n.x + vec3(0.0, 1.0, 0.0) * n.y + fw * n.z); vec3 col = lin(c.rgb) * mix(vec3(0.86, 0.92, 0.93), vec3(1.16, 1.08, 0.90), tint) * dye;
+	vec3 w = normalize(rt * n.x + vec3(0.0, 1.0, 0.0) * n.y + fw * n.z); vec3 col = lin(c.rgb); col = mix(vec3(dot(col, vec3(0.3, 0.6, 0.1))), col, pale) * mix(vec3(0.86, 0.92, 0.93), vec3(1.16, 1.08, 0.90), tint) * dye;
 	if (snow > 0.0) col = mix(col, vec3(0.78, 0.81, 0.86), snow * smoothstep(0.10, 0.75, w.y * 0.75 + q.b * 0.55 - 0.12 + (c.g - 0.35) * 0.8 + (texture(noise_tex, UV * 2.3 + tint).b - 0.5) * 0.6));
-	NORMAL = normalize((VIEW_MATRIX * vec4(w, 0.0)).xyz); occ = v_lit.y * q.b; f0 = 0.0; v_sun = v_lit.x * mix(0.35, 1.0, smoothstep(0.1, 0.7, q.b)); ALBEDO = albedo_of(col); ROUGHNESS = 1.0; AO = occ; ALPHA = clamp(c.a * (1.0 + lod * 0.26), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; HAZE
+	NORMAL = normalize((VIEW_MATRIX * vec4(w, 0.0)).xyz); occ = v_lit.y * q.b; f0 = 0.0; v_sun = v_lit.x * mix(0.35, 1.0, smoothstep(0.1, 0.7, q.b)) * mix(v_low, 1.0, smoothstep(0.30, 0.72, 1.0 - UV.y)); occ *= mix(mix(0.62, 1.0, v_low), 1.0, smoothstep(0.0, 0.55, 1.0 - UV.y)); ALBEDO = albedo_of(col); ROUGHNESS = 1.0; AO = occ; ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = cut(px, lod); HAZE
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); if (SPECULAR_AMOUNT < 0.001) { DIFFUSE_LIGHT += max(nl, 0.0) * ATTENUATION * LIGHT_COLOR * occ / PI; }
@@ -319,9 +335,9 @@ void light() {
 }
 """
 static func far_trees(key: String) -> ShaderMaterial:
-	return _mat("far_" + key, CARD % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + LIT, LAND_GLSL, DITHER, "9.6", "19.2", "float k = floor(cell.x + 0.5); t = vec2((mod(k, 8.0) + x) / 8.0, (floor(k / 8.0) + y) * 0.25); t2 = t + vec2(0.0, 0.5);", "vec2(256.0, 512.0)"], {"tree_tex": pic("far"), "snow": 1.0 if LOOK[key].has.has("SNOWY") else 0.0})
+	return _mat("far_" + key, CARD % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + LIT, LAND_GLSL, DITHER, "9.6", "19.2", "float k = floor(cell.x + 0.5); t = vec2((mod(k, 8.0) + x) / 8.0, (floor(k / 8.0) + y) * 0.25); t2 = t + vec2(0.0, 0.5);", "vec2(256.0, 512.0) * %s" % ("0.5" if Gfx.light_pics else "1.0")], {"tree_tex": pic("far"), "pale": PALE[key][0], "dye": PALE[key][1], "snow": 1.0 if LOOK[key].has.has("SNOWY") else 0.0})
 static func woods(key: String) -> ShaderMaterial:
-	return _mat("woods_" + key, CARD % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + LIT, LAND_GLSL, DITHER, "48.0", "24.0", "float k = floor(cell.x + 0.5); t = vec2((mod(k, 2.0) + x) * 0.5, (floor(k / 2.0) * 2.0 + y) * 0.25); t2 = t + vec2(0.0, 0.25);", "vec2(1024.0, 512.0)"], {"tree_tex": pic("woods"), "snow": 1.0 if LOOK[key].has.has("SNOWY") else 0.0})
+	return _mat("woods_" + key, CARD % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + LIT, LAND_GLSL, DITHER, "48.0", "24.0", "float k = floor(cell.x + 0.5); t = vec2((mod(k, 2.0) + x) * 0.5, (floor(k / 2.0) * 2.0 + y) * 0.25); t2 = t + vec2(0.0, 0.25);", "vec2(1024.0, 512.0) * %s" % ("0.5" if Gfx.light_pics else "1.0")], {"tree_tex": pic("woods"), "pale": PALE[key][0], "dye": PALE[key][1], "snow": 1.0 if LOOK[key].has.has("SNOWY") else 0.0})
 ## a card 1 wide and 1 high, standing on its foot
 static func card() -> ArrayMesh:
 	if not _n.has("card"):
@@ -331,6 +347,115 @@ static func card() -> ArrayMesh:
 ## the shape of one of MarchLand.KINDS, `lod` 0 the finest
 static func plant(name: String, lod: int) -> ArrayMesh:
 	var rocky := MarchLand.KINDS.find(name) >= MarchLand.LOW; var r: Resource = load(DIR + ("rocks.res" if rocky else "trees.res")); return r.get_meta("%s_%d" % [name, mini(lod, 2 if rocky else 1)])
+
+# ---------------- what is low: grass, ferns, cones, loose stones ----------------
+## none of them is anywhere: the same square of them is laid over and over round the one who looks (as Lawn does), and the shader asks the
+## land at each place how high it is and whether such a thing is to be there. how: 0 blades of grass (VERTEX across the blade, y 0 to 1 up it,
+## bent outward by NORMAL), 1 leaves of the trees' picture, 2 stones and cones
+const SPRIG := """
+shader_type spatial;
+render_mode cull_disabled%s;
+#define HOW %d
+%s
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform sampler2D grow_tex : filter_linear, repeat_disable; uniform sampler2D leaf_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float reach = 12.0; uniform float from = 0.0; uniform float tall = 0.4; uniform float broad = 0.006; uniform vec3 foot = vec3(0.03, 0.035, 0.012); uniform vec3 tip = vec3(0.12, 0.15, 0.05); uniform vec3 straw = vec3(0.22, 0.17, 0.08); uniform float dry = 0.3; uniform float thick = 1.0;
+uniform vec4 where = vec4(1.0, 1.0, 0.0, 0.0);      // how many of a hundred: where things grow, along the road's edges, on the road, everywhere
+uniform float snow = 0.0; uniform float wind = 1.0; uniform float shade_far = 100.0;
+varying vec3 v_col; varying vec3 wn; varying float v_cut; varying vec2 v_lit; varying vec3 wp;
+%s
+%s
+float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void vertex() {
+	vec2 o = MODEL_MATRIX[3].xz; float tile = reach * 2.0; vec2 c = floor((eye.xz - o) / tile + 0.5); vec2 p = o + c * tile; float d = distance(p, eye.xz); float r = h2(o + c * 3.7); float r2 = h2(o.yx + c * 7.1 + 0.3);
+	vec2 w = way_at(p); float au = abs(w.x); vec4 g = textureLod(grow_tex, (p + 1280.0) / 2560.0, 0.0); float drift = textureLod(noise_tex, p * 0.041, 0.0).b; float drift2 = textureLod(noise_tex, p * 0.173 + 0.4, 0.0).b;
+	float low = clamp(g.b * 1.0625, 0.0, 1.0); float edge = smoothstep(wide + 0.15, wide + 0.9, au) * (1.0 - smoothstep(wide + 2.4, wide + 5.5, au)); float away = smoothstep(wide + 0.1, wide + 1.0, au); float road = 1.0 - away;
+	float k = max(where.w, max(low * where.x * smoothstep(0.30, 0.62, drift * 0.55 + drift2 * 0.45 + low * 0.18), edge * where.y * smoothstep(0.28, 0.55, drift2 * 0.6 + drift * 0.4)) ) * away + road * where.z;
+	vec2 sl = vec2(near_at(p + vec2(1.0, 0.0)) - near_at(p - vec2(1.0, 0.0)), near_at(p + vec2(0.0, 1.0)) - near_at(p - vec2(0.0, 1.0))) * 0.5; k *= 1.0 - smoothstep(0.8, 1.15, length(sl)); float h = near_at(p); k *= smoothstep(level - 0.02, level + 0.25, h);
+	float last = reach * (0.80 + 0.20 * r2); float here = step(r, k) * (1.0 - smoothstep(last * 0.86, last, d)) * smoothstep(from * 0.80, from, d + r2 * from * 0.2);
+	if (here < 0.02) { VERTEX = vec3(0.0, -5000.0, 0.0); v_col = vec3(0.0); wn = vec3(0.0, 1.0, 0.0); v_cut = 1.0; v_lit = vec2(0.0); wp = vec3(0.0); }
+	else {
+		if (au < 8.0) h += ruts(w.x, w.y); h += uneven(p) * (1.0 - 0.72 * on_road(w.x)); vec3 up = normalize(vec3(-sl.x, 1.0, -sl.y)); vec4 m = mask_at(p); v_lit = m.rb; v_cut = 1.0; vec3 v;
+		float gust = sin(TIME * 1.35 + p.x * 0.27 + p.y * 0.19) * 0.6 + sin(TIME * 2.7 + p.x * 0.8 - p.y * 0.63 + r * 6.3) * 0.4;
+#if HOW == 0
+		float t = VERTEX.y; float size = tall * (0.45 + 0.75 * r2) * (0.55 + 0.75 * drift2) * mix(0.55, 1.0, max(low, edge)) * here; mat3 T = mat3(MODEL_MATRIX); vec3 lean = T * NORMAL;
+		v = vec3(0.0, t * size, 0.0) + lean * (t * t * size * (0.25 + 0.5 * UV2.x)) + T * vec3(UV2.y, 0.0, UV2.x - 0.5) * 0.10; v.y -= t * t * size * 0.16 * UV2.x; float px = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+		v += T * vec3(VERTEX.x, 0.0, VERTEX.z) * max(broad * thick * (1.0 - 0.85 * t), px * 0.55); v.xz += vec2(0.8, 0.6) * (0.10 + 0.20 * gust) * t * t * size * wind;
+		float q = fract(r * 7.3 + UV2.x * 3.1); vec3 cb = mix(foot, tip, t) * (0.72 + 0.56 * q); cb = mix(cb, straw * (0.45 + 0.75 * t) * (0.75 + 0.5 * q), smoothstep(1.0 - dry, 1.0 - dry * 0.4, q * 0.55 + drift * 0.45)); v_col = mix(cb, vec3(0.78, 0.81, 0.86), snow * smoothstep(0.1, 0.9, q) * 0.7);
+		wn = normalize(up + lean * 0.55); v_lit.y *= mix(0.45, 1.0, t);
+#elif HOW == 1
+		v = mat3(MODEL_MATRIX) * VERTEX * here * tall * (0.7 + 0.6 * r2); v.xz += vec2(0.8, 0.6) * (0.04 + 0.05 * gust) * COLOR.a * COLOR.a * wind; wn = normalize(mat3(MODEL_MATRIX) * NORMAL + up * 0.4); v_col = mix(tip, straw, smoothstep(1.0 - dry, 1.0, fract(r * 9.1))); v_lit.y *= COLOR.r;
+#else
+		v = mat3(MODEL_MATRIX) * VERTEX * tall * (0.35 + 1.3 * r2 * r2 * r2) * here; v.y += 0.15 * tall * r2; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); v_col = mix(foot, tip, r2) * (0.8 + 0.4 * fract(r * 5.7)); v_lit.y *= smoothstep(-0.6, 0.5, NORMAL.y + 0.3);
+		float sn = snow * smoothstep(0.2, 0.7, wn.y); v_col = mix(v_col, vec3(0.80, 0.83, 0.88), sn);
+#endif
+		float thr = smoothstep(0.04, 0.80, m.g);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		thr = mix(1.0, thr, smoothstep(shade_far * 0.72, shade_far * 0.98, d));
+#endif
+		v_lit.x *= thr; wp = vec3(p.x, h, p.y) + v; VERTEX = wp - MODEL_MATRIX[3].xyz; VERTEX = transpose(mat3(MODEL_MATRIX)) * VERTEX / max(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), 1e-6);
+	}
+}
+void fragment() {
+	if (v_cut < 0.5) discard; vec3 c = v_col; vec3 n = normalize(wn); float rough = 0.9;
+#if HOW == 1
+	vec4 t = texture(leaf_tex, UV); vec2 px = UV * vec2(textureSize(leaf_tex, 0)); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))))); c *= mix(vec3(dot(lin(t.rgb), vec3(0.3, 0.6, 0.1))), lin(t.rgb), 0.7) * 1.9; ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.36;
+	if (snow > 0.0) c = mix(c, vec3(0.78, 0.81, 0.86), snow * smoothstep(0.2, 0.7, n.y + (t.g - 0.3) * 0.6));
+#elif HOW == 2
+	vec4 q = texture(noise_tex, wp.xz * 2.3 + wp.y * 1.7); c *= 0.62 + 0.76 * q.b; n = normalize(n + (q.rgb - 0.5) * 0.35);
+#endif
+	v_sun = v_lit.x; occ = v_lit.y; f0 = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ALBEDO = albedo_of(c); ROUGHNESS = rough; SPECULAR = 0.0; AO = occ; HAZE
+}
+void light() {
+	float nl = dot(NORMAL, LIGHT); if (SPECULAR_AMOUNT < 0.001) { DIFFUSE_LIGHT += max(nl, 0.0) * ATTENUATION * LIGHT_COLOR * occ / PI; }
+	else { float at = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? v_sun : 1.0); float soft = HOW == 2 ? 0.0 : 1.0; DIFFUSE_LIGHT += LIGHT_COLOR / PI * at * mix(max(nl, 0.0), max(nl, 0.0) * 0.65 + 0.22 + 0.55 * pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 4.0), soft); }
+}
+"""
+static func sprig(name: String, key: String, how: int, set: Dictionary) -> ShaderMaterial:
+	var L: Dictionary = LOOK[key]; var m := _mat("sprig_%s_%s" % [name, key], SPRIG % ["" if how < 2 else ", specular_disabled", how, AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + LIT + "uniform float level = -1e6;\n", LAND_GLSL, ""], {"leaf_tex": pic("trees"), "snow": 1.0 if L.has.has("SNOWY") else 0.0, "wind": 1.6 if L.has.has("RAIN") else 1.0, "shade_far": float(L.shadowFar)})
+	for k: String in set: m.set_shader_parameter(k, set[k])
+	return m
+## a tuft: `n` blades of `seg` parts each, standing round its middle (UV2.x: the blade's own chance, UV2.y: how far out it stands)
+static func tuft(n: int, seg: int) -> ArrayMesh:
+	var key := "tuft%d_%d" % [n, seg]
+	if _n.has(key): return _n[key]
+	var R := RandomNumberGenerator.new(); R.seed = 77 + n; var v := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array()
+	for b in n:
+		var a := TAU * (b + R.randf() * 0.8) / n; var out := Vector3(cos(a), 0, sin(a)); var side := Vector3(-sin(a), 0, cos(a)); var r := R.randf(); var far := R.randf() * 0.9
+		for i in seg:
+			var t := float(i) / seg
+			for s: float in [-1.0, 1.0]: v.push_back(Vector3(side.x * s, t, side.z * s)); nn.push_back(out); uv.push_back(Vector2(r, far * signf(R.randf() - 0.5)))
+		v.push_back(Vector3(0, 1, 0)); nn.push_back(out); uv.push_back(Vector2(r, uv[uv.size() - 1].y)); var o := v.size() - seg * 2 - 1
+		for i in seg * 2: uv[o + i] = Vector2(r, uv[v.size() - 1].y)
+		for i in seg - 1: ix.append_array([o + i * 2, o + i * 2 + 1, o + i * 2 + 3, o + i * 2, o + i * 2 + 3, o + i * 2 + 2])
+		ix.append_array([o + seg * 2 - 2, o + seg * 2 - 1, o + seg * 2])
+	var m := ArrayMesh.new(); var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_NORMAL] = nn; ar[Mesh.ARRAY_TEX_UV] = uv; ar[Mesh.ARRAY_TEX_UV2] = uv; ar[Mesh.ARRAY_INDEX] = ix; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); _n[key] = m; return m
+## a fern (or a low leafy bush): fronds of the trees' picture leaning out round its middle. cell: where in it (x, y, w, h of 4096 x 2048); 1 m across
+static func frond(name: String, cell: Rect2, n: int, up: float, wide_: float) -> ArrayMesh:
+	if _n.has("frond_" + name): return _n["frond_" + name]
+	var R := RandomNumberGenerator.new(); R.seed = hash(name); var v := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var col := PackedColorArray(); var ix := PackedInt32Array(); var u := Rect2(cell.position / Vector2(4096, 2048), cell.size / Vector2(4096, 2048))
+	for b in n:
+		var a := TAU * (b + R.randf() * 0.7) / n; var out := Vector3(cos(a), 0, sin(a)); var side := Vector3(-sin(a), 0, cos(a)) * wide_ * 0.5; var l := R.randf_range(0.42, 0.56); var rise := up * R.randf_range(0.7, 1.2); var o := v.size()
+		for i in 4:
+			var t := i / 3.0; var p := out * l * t + Vector3.UP * rise * l * (sin(t * 2.2) * 0.95)
+			for s: float in [-1.0, 1.0]: v.push_back(p + side * s - Vector3.UP * 0.02); nn.push_back((Vector3.UP * 0.8 + out * 0.4 * t).normalized()); uv.push_back(u.position + Vector2((s * 0.5 + 0.5) * u.size.x, (1.0 - t) * u.size.y)); col.push_back(Color(0.45 + 0.55 * t, 0.5, 1.0, t))
+		for i in 3: ix.append_array([o + i * 2, o + i * 2 + 1, o + i * 2 + 3, o + i * 2, o + i * 2 + 3, o + i * 2 + 2])
+	var m := ArrayMesh.new(); var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_NORMAL] = nn; ar[Mesh.ARRAY_TEX_UV] = uv; ar[Mesh.ARRAY_COLOR] = col; ar[Mesh.ARRAY_INDEX] = ix; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); _n["frond_" + name] = m; return m
+## a pebble (flat: 0.6) or a cone (long: 1.5), 1 m big
+static func lump(name: String, tall: float, n: int) -> ArrayMesh:
+	if _n.has("lump_" + name): return _n["lump_" + name]
+	var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = tall; sm.radial_segments = n; sm.rings = maxi(2, n / 2 - 1); var a := sm.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size(): var p := v[i]; v[i] = p * (1.0 + 0.16 * sin(p.x * 9.0 + 1.3) * sin(p.z * 8.0) + 0.12 * sin(p.y * 11.0 + p.x * 5.0))
+	a[Mesh.ARRAY_VERTEX] = v; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _n["lump_" + name] = m; return m
+## what each stretch has of them: grass (how tall, foot, tip and dry colours, how many dry; where: of a hundred places where things grow, along the edges), ferns, cones, stones
+const LOWS := {
+	"pine": {"grass": [0.30, [0.060, 0.058, 0.026], [0.205, 0.200, 0.098], [0.330, 0.270, 0.150], 0.50, [0.50, 0.98]], "fern": [0.85, [0.50, 0.56, 0.34], [0.72, 0.56, 0.32], 0.22, [0.34, 0.05]], "cone": [0.042, [0.055, 0.040, 0.028], [0.135, 0.095, 0.064], [0.05, 0.60, 0.10, 0.10]], "stone": [0.075, [0.16, 0.148, 0.125], [0.29, 0.265, 0.23], [0.02, 0.45, 0.24, 0.02]]},
+	"river": {"grass": [0.40, [0.040, 0.056, 0.017], [0.165, 0.215, 0.065], [0.285, 0.250, 0.115], 0.20, [0.98, 0.92]], "stone": [0.16, [0.16, 0.155, 0.14], [0.37, 0.36, 0.33], [0.05, 0.35, 0.30, 0.16]]},
+	"pass": {"grass": [0.34, [0.085, 0.073, 0.033], [0.255, 0.220, 0.105], [0.370, 0.290, 0.155], 0.60, [0.88, 0.80]], "stone": [0.15, [0.18, 0.152, 0.12], [0.36, 0.305, 0.245], [0.10, 0.60, 0.30, 0.10]]},
+	"sand": {"grass": [0.38, [0.120, 0.088, 0.045], [0.310, 0.245, 0.125], [0.420, 0.310, 0.170], 0.75, [0.35, 0.05]], "stone": [0.09, [0.25, 0.165, 0.105], [0.42, 0.275, 0.175], [0.10, 0.12, 0.03, 0.020]]},
+	"night": {"grass": [0.32, [0.052, 0.056, 0.026], [0.165, 0.180, 0.088], [0.265, 0.225, 0.130], 0.35, [0.60, 0.97]], "fern": [0.85, [0.46, 0.54, 0.34], [0.66, 0.54, 0.32], 0.15, [0.34, 0.05]], "stone": [0.085, [0.14, 0.134, 0.122], [0.27, 0.26, 0.235], [0.02, 0.50, 0.28, 0.02]]},
+	"mud": {"grass": [0.46, [0.022, 0.036, 0.011], [0.090, 0.140, 0.038], [0.190, 0.170, 0.078], 0.15, [0.97, 0.98]], "fern": [1.0, [0.34, 0.48, 0.24], [0.50, 0.50, 0.26], 0.12, [0.55, 0.22]], "stone": [0.08, [0.08, 0.078, 0.07], [0.18, 0.175, 0.16], [0.02, 0.35, 0.10, 0.03]]},
+	"snow": {"grass": [0.28, [0.150, 0.118, 0.064], [0.330, 0.262, 0.142], [0.420, 0.330, 0.190], 0.80, [0.10, 0.16]], "stone": [0.11, [0.10, 0.10, 0.11], [0.22, 0.22, 0.235], [0.02, 0.20, 0.05, 0.02]]},
+}
 
 # ---------------- rocks, stumps, fallen trunks ----------------
 const ROCKS := """
@@ -348,10 +473,10 @@ void vertex() {
 void fragment() {
 	float gr = grain(FRAGCOORD.xy); if (fade < 0.0 ? 1.0 - gr > -fade : gr > fade) discard;
 	vec3 c = lin(texture(rock_tex, UV).rgb) * 1.55; vec3 q = texture(rock_nrm, UV).rgb; NORMAL_MAP = vec3(q.rg, 1.0); vec3 n = normalize((INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz); vec4 n1 = texture(noise_tex, wp.xz * 0.31 + wp.y * 0.23); vec4 n2 = texture(noise_tex, wp.xz * 1.9 + wp.yy * 1.3);
-	float lum = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(vec3(lum) * vec3(1.06, 1.0, 0.92), c, moss) * dye * (0.82 + 0.36 * n2.b); float rough = mix(q.b, 0.9, 0.3); c *= mix(0.55, 1.0, smoothstep(-0.05, 0.30, foot + (n1.b - 0.5) * 0.2));
+	float lum = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(vec3(lum) * vec3(1.06, 1.0, 0.92), c, moss) * dye * (0.82 + 0.36 * n2.b); float rough = mix(q.b, 0.9, 0.3); c *= mix(0.74, 1.0, smoothstep(-0.05, 0.25, foot + (n1.b - 0.5) * 0.2));
 	if (snow > 0.0) { float k = smoothstep(0.35, 0.62, n.y + (n1.b - 0.5) * 0.5 + (q.g - 0.5) * 0.4) * snow; c = mix(c, vec3(0.80, 0.83, 0.88), k); rough = mix(rough, 0.7, k); }
 	float w = max(wet, smoothstep(0.35, 0.0, wp.y - level)); c *= 1.0 - 0.42 * w; rough = mix(rough, 0.34, w); f0 = 0.03;
-	ALBEDO = albedo_of(c); ROUGHNESS = rough; SPECULAR = 0.3; v_sun = v_lit.x; occ = v_lit.y * mix(0.45, 1.0, smoothstep(-0.1, 0.45, foot)); AO = occ; HAZE
+	ALBEDO = albedo_of(c); ROUGHNESS = rough; SPECULAR = 0.3; v_sun = v_lit.x; occ = v_lit.y * mix(0.55, 1.0, smoothstep(-0.05, 0.35, foot)); AO = occ; HAZE
 }
 """
 static func rocks(name: String, key: String) -> ShaderMaterial:
@@ -388,7 +513,7 @@ void fragment() {
 	} else if (disc > 0.0) {
 		float ps = max(s, 0.0); c += sun_col * (0.34 * pow(ps, 900.0) + 0.16 * pow(ps, 90.0) + 0.07 * pow(ps, 12.0)) * disc; c = mix(c, mix(c, vec3(1.0, 0.985, 0.93), 0.35 + 0.65 * disc), smoothstep(0.99945, 0.99978, s) * step(0.01, disc));
 	}
-	c = mix(hz, c, smoothstep(-0.4, sink, el) * 0.72 + 0.28 * smoothstep(sink * 0.4, sink * 3.6, el)); c = min(c + flash, vec3(1.0)); ALBEDO = albedo_of(unshow(c));
+	c = mix(hz, c, smoothstep(-0.4, sink, el) * 0.72 + 0.28 * smoothstep(sink * 0.4, sink * 3.6, el)); c = clamp(c + flash + (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 160.0, vec3(0.0), vec3(1.0)); ALBEDO = albedo_of(unshow(c));
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALPHA = 1.0;
 #endif
