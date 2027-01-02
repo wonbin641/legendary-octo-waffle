@@ -2,7 +2,7 @@
    그래서 곳마다 사진 하나만 쓰고, 바뀌는 줄은 두 사진이 같은 색인 곳(크림색 줄)을 따라 지나가게 고른다(그래프 자르기). 색의 차이는 겉면을 따라 넓게 풀어 없앤다.
    사진의 부드러운 빛은 크림색 줄의 밝기와 법선에서 재서 지운다. 어느 사진에도 없는 곳은 둘레의 색을 번지게 한다.
    결과: W/coat.npz (칸마다의 색 C(로그, BGR), 얼룩의 정도 T, 믿을 만한 정도, 고른 사진), 미리 보는 그림 coat.png"""
-from place import W, O, U, K
+from place import W, O, U, K; from place import uv as uv_side
 import numpy as np, cv2, time, sys, rast, bones as BN, body as B, views as VW, scipy.sparse as sp, scipy.sparse.linalg as sl
 from scipy.spatial import cKDTree; from scipy.ndimage import distance_transform_edt as edt, maximum_filter, minimum_filter
 from unfold import TOR,NEK,STR,HEAD,EO as EIN,EI as EBK,MO,FLO,FLI,HLO,HLI,HOF,SOL,TAI,BEL
@@ -10,6 +10,9 @@ IX=BN.IX; ss=B.ss; lin=lambda a: np.clip((np.asarray(a,np.float32)/255.0)**2.2,8
 SHIFT=(-64,0); SHIN=((-44,0),(-88,0)); Y=np.array([.114,.587,.299],np.float32)
 # 쓰지 않는 자리(사진 픽셀): 배 뒤쪽의 가운데(둘레의 털로 덮는다), 꼬리에 가린 엉덩이, 땅의 그림자
 NO={'side':[[(1005,1222),(1085,1214),(1085,1275),(1005,1275)]],'front':[[(716,1222),(784,1222),(784,1300),(716,1300)]],'rear':[[(712,1205),(788,1205),(788,1300),(712,1300)]],'above':[],'below':[[(712,1385),(788,1385),(788,1560),(712,1560)]]}
+def manes():
+    """갈기가 덮은 자리: 옆 사진에서는 갈기의 뿌리 줄 위쪽 모두, 뒤와 위 사진에서는 한가운데의 좁은 띠"""
+    q=np.stack(uv_side(B.MANE[:,1],B.MANE[:,0]),-1); q=q[2:]+[-2.5,2.5]; NO['side'].append([tuple(a) for a in q]+[(q[-1,0]+60,q[-1,1]-40),(1100,300),(500,100),(430,200)]); NO['rear'].append([(741,212),(759,212),(759,722),(741,722)]); NO['above'].append([(741,420),(759,420),(759,1075),(741,1075)])
 def take(im,uv):
     n=len(uv); w=2048; h=(n+w-1)//w; q=np.zeros((h*w,2),np.float32); q[:n]=uv; q=q.reshape(h,w,2); r=cv2.remap(im,q[...,0],q[...,1],cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); return np.clip(r.reshape(h*w,-1)[:n],0,255) if im.ndim==3 else r.reshape(h*w,-1)[:n]
 def fillout(im,ok): i=edt(~ok,return_distances=False,return_indices=True); return im[i[0],i[1]]
@@ -37,7 +40,7 @@ def photo(v):
     if nm in('rear','above','front','side') and v.name!='inner':      # 하얀 귀는 배경과 색이 비슷해서 마스크에 구멍이 있다: 모델의 귀 윤곽으로 메운다
         k=v.a[:,2]>=.5; f=v.F[k[v.F].all(1)]; n=len(v.V); e_=np.zeros_like(m)
         for o in ((0,) if nm=='side' else (0,n)): tid,_,_=rast.raster(v.Q.copy(),f+o,*v.sz); e_|=(tid>=0).astype(np.uint8)
-        m|=cv2.erode(e_,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
+        m=np.where(cv2.dilate(e_,np.ones((15,15),np.uint8))>0,0,m)|cv2.erode(e_,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(15,15))) if nm!='side' else np.where(cv2.dilate(e_,np.ones((9,9),np.uint8))>0,np.where(v.im.astype(int).max(2)-v.im.astype(int).min(2)<7,0,m),m)|cv2.erode(e_,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(17,17)))      # (귀의 가장자리에 회색 배경이 묻지 않게 넉넉히 깎는다)
     ok=(g>0)&(m>0); a=v.im.astype(np.float32); a=np.clip(a+.55*(a-cv2.GaussianBlur(a,(0,0),1.1)),1,255); near=lambda k: np.clip(cv2.distanceTransform(k.astype(np.uint8),cv2.DIST_L2,5)/10.0,0,1).astype(np.float32); return fillout(a,ok),near(ok),near((g0>0)&(m>0))      # 마지막: 꼬리처럼 그 앞에 있는 것이 쓸 자리
 def prefer(nm,P,N,Wt,L,mb,sg):
     """사진마다 어디에 쓰고 싶은지(0이면 쓰지 않는다)"""
@@ -75,11 +78,11 @@ def shfit(N):
     x,y,z=N.T; return np.stack([y,z,x*x-.33,y*y-.33,y*z,np.ones(len(N))],1)
 def sample(S=2048):
     """칸마다 사진마다의 색(로그), 얼룩의 정도, 쓸 만한 정도를 읽어 둔다 -> sampled.npz"""
-    t0=time.time(); say=lambda *a: print(*a,'%.1fs'%(time.time()-t0),flush=True); T=np.load(W+'texel_%d.npz'%S); m,P,L,sg=T['m'],T['P'],T['L'],T['s'].astype(np.float32); N=T['Nl']*.5+T['Nh']*.5; N/=np.linalg.norm(N,axis=1,keepdims=True); Wt=T['W'].astype(np.float32); n=len(P); d=np.load(W+'mid.npz'); MV,MF,MW=d['V'].astype(float),d['F'],d['W'].astype(float); M0,M1=VW.member(P,Wt),VW.member(P,Wt,False); Na=N.copy(); Na[:,0]*=sg; say('읽기',n)      # Na: 왼쪽 반으로 비춘 법선
+    manes(); t0=time.time(); say=lambda *a: print(*a,'%.1fs'%(time.time()-t0),flush=True); T=np.load(W+'texel_%d.npz'%S); m,P,L,sg=T['m'],T['P'],T['L'],T['s'].astype(np.float32); N=T['Nl']*.5+T['Nh']*.5; N/=np.linalg.norm(N,axis=1,keepdims=True); Wt=T['W'].astype(np.float32); n=len(P); d=np.load(W+'mid.npz'); MV,MF,MW=d['V'].astype(float),d['F'],d['W'].astype(float); M0,M1=VW.member(P,Wt),VW.member(P,Wt,False); Na=N.copy(); Na[:,0]*=sg; say('읽기',n)      # Na: 왼쪽 반으로 비춘 법선
     idx=-np.ones((S,S),int); idx[m]=np.arange(n); gi,gj=np.mgrid[1:S:4,1:S:4]; nd=idx[gi,gj]; nd=nd[nd>=0]; nd=nd[L[nd]!=MO]; nn=len(nd); col=np.zeros((n,NA,3),np.float16); Q=np.zeros((n,NA),np.float32); Tt=np.zeros((n,NA),np.float16); nc=np.zeros((nn,NA,3),np.float32)
     def put(a,im,sp_,uv): col[:,a]=np.log(lin(take(im,uv))); Tt[:,a]=take(sp_,uv)[:,0]; nc[:,a]=np.log(lin(take(cv2.GaussianBlur(im,(0,0),1.8),uv[nd])))
     for a,nm in enumerate(NM[:6]):
-        v=VW.View(nm,MV,MF,MW); im,ok,ok0=photo(v); mb=M0 if v.low else M1; uv,dd=v.uv(P,mb); see=v.see(uv,dd,.022,P,mb); f=np.clip((N if nm not in('side','inner') else Na)@FACE[nm],0,1); hn=M0[:,3]>.5; f=np.where(hn,np.abs(Na[:,0]),f) if nm=='side' else f; see=np.where(hn&(Na[:,0]<0),1,see) if nm=='side' else see; g=f**1.5*ss(f,.10,.34); q=(prefer(nm,P,N,Wt,L,M0,sg)*see*g*np.where(M0[:,6]>.5,np.clip(rast.samp(ok0,uv)[:,0]*2.5,0,1),rast.samp(ok,uv)[:,0])).astype(np.float32); q[L==MO]=0; Q[:,a]=q; sp_,_,_=spots(im,nm); put(a,im,sp_,uv); say(nm,'쓰이는 칸 %.2f'%((q>.05).mean()))
+        v=VW.View(nm,MV,MF,MW); im,ok,ok0=photo(v); mb=M0 if v.low else M1; uv,dd=v.uv(P,mb); see=v.see(uv,dd,.022,P,mb); f=np.clip((N if nm not in('side','inner') else Na)@FACE[nm],0,1); hn=M0[:,3]>.5; f=np.where(hn,np.abs(Na[:,0]),f) if nm=='side' else f; see=np.where(hn&(Na[:,0]<0),1,see) if nm=='side' else see; g=f**1.5*ss(f,.10,.34)*np.where(np.isin(L,(EIN,EBK)),ss(f,.30,.48),1); q=(prefer(nm,P,N,Wt,L,M0,sg)*see*g*np.where(M0[:,6]>.5,np.clip(rast.samp(ok0,uv)[:,0]*2.5,0,1),rast.samp(ok,uv)[:,0])).astype(np.float32); q[L==MO]=0; Q[:,a]=q; sp_,_,_=spots(im,nm); put(a,im,sp_,uv); say(nm,'쓰이는 칸 %.2f'%((q>.05).mean()))
         if nm=='rear': tm=np.zeros(im.shape[:2],np.uint8); q2=np.r_[v.a,v.a][:,VW.PART.index('tail')]>.5; h=len(v.V); G=np.r_[v.F,v.F[:,::-1]+h]; [cv2.fillConvexPoly(tm,t_,1) for t_ in np.round(v.Q[G[q2[G].all(1)]][:,:,:2]).astype(np.int32)]; tm=cv2.GaussianBlur(cv2.dilate(tm,np.ones((25,25),np.uint8)).astype(np.float32),(0,0),2); Q[:,a]*=np.where(M0[:,6]>.5,1,1-rast.samp(tm,uv)[:,0])      # 꼬리의 얼룩이 엉덩이에 묻지 않게
         if nm=='rear': k=(np.isin(L,(TOR,TAI))&(P[:,2]<-.55)&(np.abs(P[:,0])<.20)&(P[:,1]>1.75)&(P[:,1]<2.86)&(M0[:,6]<.3)); u2=uv+np.where(P[:,:1]<0,-1,1)*np.array(SHIFT,float); Q[:,6]=(k*.30*ss(-N[:,2],.25,.65)*ss(P[:,1],2.26,2.40)*rast.samp(ok,u2)[:,0]).astype(np.float32); put(6,im,sp_,u2)
         if nm=='inner':
@@ -117,8 +120,9 @@ def main(S=2048):
             k=k&q; print('  ',NM[a],nm_,k.sum(),np.round(np.median(nc[k,a]-nc[k,0],0),2) if k.sum()>40 else '')
     # ---- 사진 고르기
     e=graph(P[nd],N[nd],None,sg[nd]); q=np.maximum(nq,1e-4); best=q.max(1,keepdims=True); Dc=np.minimum(.42*np.log(best/q),3.0)+np.where(nq<.012,3.0,0); un=best[:,0]<.02; Dc[un]=0; force=(L[nd]==NEK); Dc[:,1]=np.where(force,50,Dc[:,1]); sr=(sg[nd]<0); lab=expand(Dc.astype(float),nc.astype(float),e,np.full(len(e),.50),np.where(un,0,q.argmax(1))); print('고른 사진',{NM[a]:int((lab==a).sum()) for a in range(NA)}); say('자르기')
-    cut=lab[e[:,0]]!=lab[e[:,1]]; i,j=e[:,0],e[:,1]; r=np.arange(nn); dl=.5*((nc[i,lab[i]]-nc[i,lab[j]])+(nc[j,lab[i]]-nc[j,lab[j]])); dl=np.where(cut[:,None],np.clip(dl,-.5,.5),0); both=(nq[i,lab[j]]>.01)&(nq[j,lab[i]]>.01); dl*=both[:,None]; print('솔기의 마디 짝',cut.sum(),'색 차이(절대값) 50%%/90%% %s'%np.round(np.percentile(np.abs(dl[cut]).mean(1),[50,90]),2))
-    G=sp.coo_matrix((np.ones(len(e)),(i,j)),(nn,nn)).tocsr(); G=G+G.T; Lp=sp.diags(np.asarray(G.sum(1)).ravel())-G; rh=np.stack([np.bincount(i,-dl[:,c],nn)+np.bincount(j,dl[:,c],nn) for c in range(3)],1); sv=sl.splu((Lp+sp.identity(nn)*.0025).tocsc()); g=np.stack([sv.solve(rh[:,c]) for c in range(3)],1); g=np.clip(g,-.35,.35); say('색 잇기')
+    cut=lab[e[:,0]]!=lab[e[:,1]]; i,j=e[:,0],e[:,1]; r=np.arange(nn); dl=.5*((nc[i,lab[i]]-nc[i,lab[j]])+(nc[j,lab[i]]-nc[j,lab[j]])); both=(nq[i,lab[j]]>.01)&(nq[j,lab[i]]>.01); ci,cj=nc[i,lab[i]],nc[j,lab[j]]; pl=lambda q,h:(q[:,2]-q[:,0]<np.where(P[nd[h],1]<1.35,1.25,.62))&(q@Y>np.log(.085)); on=(nq[i,lab[i]]>.01)&(nq[j,lab[j]]>.01)&pl(ci,i)&pl(cj,j); lim=np.where(on,1.3,.5)[:,None]; dl=np.where(on[:,None],(ci-cj)*.95,np.where(both[:,None],dl,0)); dl=np.where(cut[:,None],np.clip(dl,-lim,lim),0)      # (둘이 함께 본 자리가 없는 솔기는, 둘 다 옅은 털일 때 색의 차이 그대로)
+    print('솔기의 마디 짝',cut.sum(),'색 차이(절대값) 50%%/90%% %s'%np.round(np.percentile(np.abs(dl[cut]).mean(1),[50,90]),2))
+    G=sp.coo_matrix((np.ones(len(e)),(i,j)),(nn,nn)).tocsr(); G=G+G.T; Lp=sp.diags(np.asarray(G.sum(1)).ravel())-G; rh=np.stack([np.bincount(i,-dl[:,c],nn)+np.bincount(j,dl[:,c],nn) for c in range(3)],1); sv=sl.splu((Lp+sp.identity(nn)*.0025).tocsc()); g=np.stack([sv.solve(rh[:,c]) for c in range(3)],1); g=np.clip(g,-.65,.65); say('색 잇기')
     # ---- 마디에서 칸으로
     tr=cKDTree(np.c_[P[nd],N[nd]*.02,sg[nd]*np.where(L[nd]==STR,.03,0)]); dq,iq=tr.query(np.c_[P,N*.02,sg*np.where(L==STR,.03,0)],k=6,workers=4); ww=np.exp(-.5*(dq/.0048)**2)+1e-12; ww/=ww.sum(1,keepdims=True); C=np.zeros((n,3),np.float32); Tc=np.zeros(n,np.float32); cf=np.zeros(n,np.float32); wl=np.zeros((n,NA),np.float32)
     for a in range(NA): wl[:,a]=((lab[iq]==a)*ww).sum(1)*(Q[:,a]>.004)
@@ -126,9 +130,9 @@ def main(S=2048):
     for a in range(NA): C+=wl[:,a:a+1]*col[:,a]; Tc+=wl[:,a]*Tt[:,a]; cf+=wl[:,a]*np.clip(Q[:,a]/.06,0,1)
     C+=gt.astype(np.float32)+(np.clip(la,0,.50)[iq]*ww).sum(1)[:,None]; cf[s_<1e-8]=0; say('칸으로')
     # ---- 어느 사진에도 없는 곳: 둘레의 색이 겉면을 따라 번진다
-    kn=cf[nd]; pale=np.where(np.isin(L[nd],(HOF,SOL)),1,.02+.98*(1-ss(Tc[nd],.10,.45))); base=C[nd]; A_=Lp+sp.diags(kn*3.0*pale+1e-5); F_=sl.splu(A_.tocsc()); fill=np.stack([F_.solve(kn*3.0*pale*base[:,c]+1e-5*np.log(.45)) for c in range(3)],1); q=ss(cf,.05,.85)[:,None]      # (옅은 털의 색만 번진다)
+    kn=cf[nd]; pale=np.where(np.isin(L[nd],(HOF,SOL)),1,.02+.98*(1-ss(Tc[nd],.10,.45))); base=C[nd]; er=np.isin(L[nd],(EIN,EBK)); pale=np.maximum(pale,(1-ss(base[:,2]-base[:,0],.45,.90))*ss(base@Y,np.log(.10),np.log(.20))); pale=np.where(er,ss(base@Y,np.log(.22),np.log(.36)),pale); A_=Lp+sp.diags(kn*3.0*pale+1e-5); F_=sl.splu(A_.tocsc()); pr=np.where(er[:,None],np.median(base[er&(kn>.5)&(pale>.8)],0),np.median(base[~er&(kn>.5)&(pale>.8)],0)); fill=np.stack([F_.solve(kn*3.0*pale*base[:,c]+1e-5*pr[:,c]) for c in range(3)],1); q=ss(cf,.05,.85)[:,None]      # (옅은 털의 색만 번진다. 귀는 검은 털만 빼고 제 색이)
     im=cv2.imread(U+'front.png').astype(np.float32); lg=np.log(lin(im)); lg-=np.log(lin(cv2.GaussianBlur(im,(0,0),7.0))); hair=spot(lg[1645:1745,651:680],p=26,n=26000); an=np.abs(N)**5; an/=an.sum(1,keepdims=True); an/=np.sqrt((an**2).sum(1,keepdims=True)); tx=np.pad(hair,((0,1),(0,1),(0,0)),'wrap'); f=lambda a,b: rast.samp(tx,np.c_[(a/.00268)%1024,(b/.00268)%1024]); x,y,z=P.T; gr=f(z*sg,-y)*an[:,:1]+f(z*sg+.31,x+.17)*an[:,1:2]+f(x+.4,-y+.2)*an[:,2:]; say('잔털')
-    C=C*q+((fill[iq]*ww[...,None]).sum(1)+gr*.9*np.where(np.isin(L,(HOF,SOL)),.2,1)[:,None])*(1-q); Tc=Tc*q[:,0]; say('번짐')
+    C=C*q+((fill[iq]*ww[...,None]).sum(1)+gr*.9*np.where(np.isin(L,(HOF,SOL)),.2,np.where(np.isin(L,(EIN,EBK)),.30,1))[:,None])*(1-q); Tc=Tc*q[:,0]; say('번짐')
     print('값 없음',int((~np.isfinite(C).all(1)).sum())); np.savez(W+'coat.npz',C=C.astype(np.float32),T=Tc.astype(np.float16),cf=cf.astype(np.float16),lab=wl.argmax(1).astype(np.uint8)); draw(m,C,S); say('끝')
 def draw(m,C,S,name='coat'):
     q=np.zeros((S,S,3),np.float32); q[m]=np.exp(np.minimum(C,0)); i=edt(~m,return_distances=False,return_indices=True); q=q[i[0],i[1]]; im=(np.clip(q,0,1)**(1/2.2)*255+.5).clip(0,255).astype(np.uint8); cv2.imwrite(W+name+'.png',im); cv2.imwrite(O+name+'.jpg',cv2.resize(im,(1400,1400),interpolation=cv2.INTER_AREA),[1,90])
