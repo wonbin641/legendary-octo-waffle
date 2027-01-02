@@ -97,7 +97,7 @@ func _plants() -> void:
 	# (rocks throw their shadows with no picture of their own)
 ## whole stands, where single trees are no longer told: on the land near by every 30 m, on the far one every 62 m
 func _woods() -> void:
-	var m := _tell(MarchArt.woods(key)); m.set_shader_parameter("band", Vector4(PICS - 50.0, PICS, 3600.0, 4200.0)); var w: Image = land.pics.wide; var rows := PackedFloat32Array(); var mix_: Array = MarchLand.GROWS[key].mix
+	var m := _tell(MarchArt.woods(key)); m.set_shader_parameter("band", Vector4(PICS - 50.0, PICS, 3600.0, 4200.0)); var c0 := 0.25 if cells >= 128 else 0.3125; m.set_shader_parameter("stand", c0 * cells * 0.5); m.set_shader_parameter("grid", c0); var w: Image = land.pics.wide; var rows := PackedFloat32Array(); var mix_: Array = MarchLand.GROWS[key].mix
 	for far in 2:
 		var d := 62.0 if far else 30.0; var box := 3300.0 if far else MarchLand.BOX; var n := int(box / d)
 		for j in range(-n, n):

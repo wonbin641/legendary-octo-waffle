@@ -181,68 +181,123 @@ def pine_pad(tw, seed, n=11):
 
 
 def fir_bough(tw, seed):
-    """전나무 가지 하나(길이 1.8 m, 너비 1.5 m)를 위에서 본 것: 곧은 축의 양쪽에 잔가지가 층층이, 잔가지마다 실물 가지 조각."""
+    """전나무 가지 하나(길이 1.8 m, 너비 1.5 m)를 위에서 본 것: 곧은 축의 양쪽에 잔가지가 층층이, 잔가지마다 실물 가지 조각.
+    잔가지와 잔가지 사이는 틈이 보인다(메우면 게임에서 가지가 초록 판이 된다)."""
     r = np.random.default_rng(seed)
     C = Card(1024, 1024)
     T = np.linspace(0, 1, 16)
     ax = np.stack([512 + 16 * np.sin(T * 3 + seed), 1018 - 950 * T], 1)
     P = []
-    n = 17
+    n = 12
     for i in range(n):
-        t = .03 + .90 * i / (n - 1)
+        t = .05 + .86 * i / (n - 1)
         for sd in (-1, 1):
-            p = np.array([np.interp(t, T, ax[:, 0]), np.interp(t, T, ax[:, 1])]) + [0, r.uniform(-14, 14)]
+            p = np.array([np.interp(t, T, ax[:, 0]), np.interp(t, T, ax[:, 1])]) + [0, sd * 16 + r.uniform(-10, 10)]
             a = sd * r.uniform(.80, 1.0) * (1.06 - .30 * t)
-            L = (455 * (1 - t) ** .72 * (.55 + .45 * min(1, t * 5)) + 70) * r.uniform(.82, 1.05)
+            L = (450 * (1 - t) ** .72 * (.55 + .45 * min(1, t * 5)) + 66) * r.uniform(.74, 1.06)
             P.append((p, a, L, t))
-    for w, dark in enumerate((.42, .70, 1.0)):
+    for w, dark in enumerate((.50, 1.0)):
         if w == 1:
             C.stick(ax, 7, 2.2, (.25, .19, .13))
         for p, a, L, t in P:
-            k = max(2, int(L / 92))
+            k = max(2, int(L / 84))
             d = np.array([math.sin(a), -math.cos(a)])
             if w == 1:
                 C.stick([p, p + d * L * .9], 2.8, 1.2, (.25, .19, .13))
             for j in range(k):
-                f = (j + (.15 if w == 2 else .5 if w == 1 else .0)) / k
-                q = p + d * L * f * .94 + r.normal(0, 8, 2)
-                g = dark * r.uniform(.86, 1.14) * (.90 + .18 * f)
-                C.put(tw[r.integers(len(tw))], q[0], q[1], r.uniform(200, 262) * (1.06 - .30 * t) * (1.0 if f < .7 else .9), a * (1 - .12 * f) + r.normal(0, .16), (g * .98, g * 1.02, g * .92), (.5, .97), r.random() < .5)
-        for t in np.linspace(.15, 1, 9):
+                f = (j + (.15 if w == 1 else .55)) / k
+                if w == 0 and r.random() < .35:
+                    continue
+                q = p + d * L * f * .94 + r.normal(0, 5, 2)
+                g = dark * r.uniform(.84, 1.16) * (.86 + .24 * f)
+                C.put(tw[r.integers(len(tw))], q[0], q[1], r.uniform(128, 176) * (1.10 - .28 * t), a * (1 - .12 * f) + r.normal(0, .18), (g * .98, g * 1.02, g * .92), (.5, .97), r.random() < .5)
+        for t in np.linspace(.12, 1, 11):
             g = dark * r.uniform(.9, 1.1)
-            C.put(tw[r.integers(len(tw))], np.interp(t, T, ax[:, 0]), np.interp(t, T, ax[:, 1]) + 60, 230 * (1.05 - .25 * t), r.normal(0, .12), (g, g * 1.03, g * .92), (.5, .97), r.random() < .5)
+            C.put(tw[r.integers(len(tw))], np.interp(t, T, ax[:, 0]), np.interp(t, T, ax[:, 1]) + 50, 160 * (1.05 - .25 * t), r.normal(0, .16), (g, g * 1.03, g * .92), (.5, .97), r.random() < .5)
     return C.out()
 
 
 def leaf_twig(lv, seed, n, size, tint, stem=(.25, .21, .155)):
+    """잎가지 하나(1.5 m 네모): 휘어 오르는 대 하나에서 잔가지가 어긋나게 나오고, 잔가지마다 잎이 어긋나게 붙음. 잎 사이로 하늘이 보인다."""
     r = np.random.default_rng(seed)
     C = Card(1024, 1024)
-    br = []
-
-    def grow(p, a, l, d):
-        q = (p[0] + math.sin(a) * l, p[1] - math.cos(a) * l)
-        br.append((p, q, d))
-        if d < 4:
-            for s in (-1, 1):
-                f = r.uniform(.45, .75)
-                grow((p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f), a + s * r.uniform(.5, .95), l * r.uniform(.55, .70), d + 1)
-            grow(q, a + r.normal(0, .25), l * r.uniform(.58, .74), d + 1)
-    grow((512, 1020), 0.0, 370, 0)
-    for w, dark in enumerate((.36, .60, .82, 1.04)):
+    T = np.linspace(0, 1, 16)
+    ax = np.stack([512 + 60 * np.sin(T * 2.4 + seed * 1.7), 1020 - 860 * T], 1)
+    on = lambda t: np.array([np.interp(t, T, ax[:, 0]), np.interp(t, T, ax[:, 1])])
+    tw = [(ax, 0.0, 860, .30)]
+    for i in range(n):
+        t = .14 + .80 * i / (n - 1) + r.uniform(-.02, .02)
+        sd = 1 if i % 2 else -1
+        a = sd * r.uniform(.66, 1.02) * (1.12 - .40 * t)
+        L = (470 * (1 - t) ** .62 * (.62 + .38 * min(1, t * 4)) + 70) * r.uniform(.78, 1.08)
+        p = on(t)
+        m = p + np.array([math.sin(a), -math.cos(a)]) * L * .5
+        e = m + np.array([math.sin(a * .70), -math.cos(a * .70)]) * L * .5
+        q = np.array([(1 - f) ** 2 * p + 2 * f * (1 - f) * m + f * f * e for f in np.linspace(0, 1, 9)])
+        tw.append((q, a, L, .12))
+        for j in range(int(L / 150)):                            # 더 잔 가지
+            f = r.uniform(.25, .8)
+            c = (1 - f) ** 2 * p + 2 * f * (1 - f) * m + f * f * e
+            b = a + (1 if j % 2 else -1) * r.uniform(.5, .9)
+            l = r.uniform(90, 170)
+            tw.append((np.array([c, c + np.array([math.sin(b), -math.cos(b)]) * l]), b, l, .15))
+    leaves = []
+    for q, a, L, f0 in tw:
+        seg = np.cumsum(np.r_[0, np.linalg.norm(np.diff(q, axis=0), axis=1)])
+        k = max(2, int(L / (size * .62)))
+        for j in range(k + 1):
+            f = f0 + (1 - f0) * j / k
+            x, y = np.interp(f * seg[-1], seg, q[:, 0]), np.interp(f * seg[-1], seg, q[:, 1])
+            f2 = min(1, f + .05)
+            d = math.atan2(np.interp(f2 * seg[-1], seg, q[:, 0]) - np.interp((f2 - .05) * seg[-1], seg, q[:, 0]), -(np.interp(f2 * seg[-1], seg, q[:, 1]) - np.interp((f2 - .05) * seg[-1], seg, q[:, 1])))
+            leaves.append((x, y, d + (0 if j == k else (1 if j % 2 else -1) * r.uniform(.6, 1.25)), r.uniform(.72, 1.18)))
+    lay = r.permutation(len(leaves))
+    for w, (part, dark) in enumerate(((lay[:int(len(lay) * .45)], .58), (lay[int(len(lay) * .45):], 1.0))):
         if w == 1:
-            for p, q, d in br:
-                C.stick([p, q], 6.0 / (d + 1) + .7, 4.2 / (d + 1) + .6, stem)
-        for i in range(n):
-            p, q, d = br[r.integers(len(br))]
-            if d <= 1 and r.random() < .8:
-                continue
-            f = r.random()
-            x, y = p[0] + (q[0] - p[0]) * f + r.normal(0, 10), p[1] + (q[1] - p[1]) * f + r.normal(0, 10)
-            a = math.atan2(q[0] - p[0], -(q[1] - p[1])) + r.choice([-1, 1]) * r.uniform(.3, 1.4)
-            g = dark * r.uniform(.80, 1.2)
-            yl = r.random() ** 4 * .35
-            C.put(lv[r.integers(len(lv))], x, y, size * r.uniform(.72, 1.2), a, (g * tint[0] * (1 + yl), g * tint[1], g * tint[2] * (1 - yl * .5)), (.5, .98), r.random() < .5)
+            for q, a, L, f0 in tw:
+                C.stick(q, 1.0 + L / 210, .9 + L / 900, stem)
+        for i in part:
+            x, y, a, k = leaves[i]
+            g = dark * r.uniform(.78, 1.22)
+            yl = r.random() ** 5 * .5
+            C.put(lv[r.integers(len(lv))], x, y, size * k, a, (g * tint[0] * (1 + yl), g * tint[1], g * tint[2] * (1 - yl * .5)), (.5, .98), r.random() < .5)
     return C.out()
+
+
+def fern_frond(seed):
+    """고사리 잎 하나(세로로 선 칸): 가운데 줄기 양쪽으로 깃꼴 조각이 마주나고, 조각마다 다시 잘게 갈라짐. 밑에서 3분의 1쯤이 가장 넓음."""
+    r = np.random.default_rng(seed)
+    k = 3
+    im = np.zeros((512 * k, 512 * k, 4), np.float32)
+    n = 30
+    for w, g0 in enumerate((.62, 1.0)):
+        for i in range(n):
+            t = .09 + .90 * i / (n - 1)
+            y = 508 - 496 * t
+            wide = 232 * (min(1, t / .30) ** .7) * (1 - t) ** .62 + 5
+            for sd in (-1, 1):
+                if (i + (sd > 0)) % 2 != w and w == 0:
+                    continue
+                a = sd * (1.42 - .50 * t + r.normal(0, .04))
+                L = wide * r.uniform(.92, 1.06)
+                m = max(4, int(L / 9))
+                g = g0 * r.uniform(.84, 1.16)
+                for j in range(m + 1):                               # 깃꼴 조각의 조각
+                    f = j / m
+                    b = a - sd * .30 * f * f
+                    x0, y0 = 256 + math.sin(b) * L * f, y - math.cos(b) * L * f
+                    l = (30 * (1 - f) ** .8 + 5) * (.55 + .45 * (1 - t))
+                    for q in (-1, 1):
+                        c = b + q * 1.05
+                        x1, y1 = x0 + math.sin(c) * l, y0 - math.cos(c) * l
+                        col = np.array([.235, .40, .125]) * g * (.80 + .35 * f) + np.array([.05, .03, 0]) * r.random()
+                        cv2.line(im, (int(x0 * k * 16), int(y0 * k * 16)), (int(x1 * k * 16), int(y1 * k * 16)), (*[float(v) for v in col], 1.0), max(1, int(k * 4.6 * (1 - .5 * f))), cv2.LINE_AA, 4)
+                e = (256 + math.sin(a - sd * .30) * L, y - math.cos(a - sd * .30) * L)
+                cv2.line(im, (int(256 * k * 16), int(y * k * 16)), (int(e[0] * k * 16), int(e[1] * k * 16)), (.27 * g, .38 * g, .14 * g, 1.0), k, cv2.LINE_AA, 4)
+    cv2.line(im, (256 * k, 511 * k), (256 * k, 14 * k), (.33, .34, .15, 1.0), 3 * k, cv2.LINE_AA)
+    q = cv2.resize(im, (512, 512), interpolation=cv2.INTER_AREA)
+    a = np.clip(q[..., 3], 0, 1)
+    return np.dstack([bleed(np.clip(q[..., :3] / np.maximum(a, 1e-4)[..., None], 0, 1), a), a])
 
 
 def parts(im, op, least):
@@ -302,7 +357,7 @@ def atlas(ph, old):
         A[y:y + h, x:x + w] = im if im.shape[:2] == (h, w) else cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA)
     from concurrent.futures import ThreadPoolExecutor as Ex
     jobs = dict(pine1=lambda: pine_pad(tw, 1), pine2=lambda: pine_pad(tw, 2, 12), fir1=lambda: fir_bough(fir, 3), fir2=lambda: fir_bough(fir, 4),
-                leaf1=lambda: leaf_twig(lv, 5, 560, 78, (1.00, .96, .66)), leaf2=lambda: leaf_twig(lv, 6, 760, 62, (.90, .92, .62)))
+                leaf1=lambda: leaf_twig(lv, 5, 11, 84, (.86, .98, .66)), leaf2=lambda: leaf_twig(lv, 6, 13, 70, (.78, .92, .62)))
     with Ex(4) as ex:
         for n, q in zip(jobs, ex.map(lambda f: f(), jobs.values())):
             cell(n, q)
@@ -313,14 +368,7 @@ def atlas(ph, old):
         for j in range(16):
             C.needles(256 + r.normal(0, 5), 480 - 24 * j, r.normal(0, .75) * (1 - j / 22), r, 46, 180, .62, np.array([.10, .155, .06]) * g, np.array([.30, .41, .14]) * g, 2)
     cell('tip', C.out())
-    from glob import glob
-    wp = load(sorted(glob(old + '/../models/weed_plant_02/**/*diff*', recursive=True))[0], old + '/weed_plant_02/Alpha.png')
-    wl = [upright(cut(wp, *b)) for b in ((146, 500, 600, 297), (270, 0, 420, 270), (768, 164, 256, 400))]
-    C = Card(512, 512)
-    for i in range(16):
-        g = .5 + .55 * i / 15
-        C.put(wl[r.integers(len(wl))], 256 + r.normal(0, 20), 508, r.uniform(330, 500), r.normal(0, .62), (g * 1.05, g * 1.15, g * .9), (.5, .98), r.random() < .5)
-    cell('fern', C.out())
+    cell('fern', fern_frond(12))
     cell('bark1', bark(ph + '/surfaces/pine_bark/diff.jpg', ph + '/surfaces/pine_bark/disp.jpg', 1024, 1024, (.43, .38, .34)))
     cell('bark2', bark(P + 'fir_tree_01/bark_diff.jpg', P + 'fir_tree_01/bark_disp.jpg', 512, 1024, (.42, .40, .36)))
     return np.clip(A, 0, 1)
@@ -612,11 +660,11 @@ def leafy(seed, fine, tall=None, cells=('leaf1', 'leaf2')):
             return unit(unit(x - c) * .40 + (x - mid) / span * .80 + [0, .30, 0])
         hue = r.uniform(.15, .85)
         out = (c - mid) / span
-        for j in range(7 if fine else 4):
-            d = unit(r.normal(size=3) * .8 + [0, .35, 0] + out * .7)
+        for j in range(11 if fine else 6):
+            d = unit(r.normal(size=3) * .9 + [0, .35, 0] + out * .7)
             s = np.cross(d, unit(r.normal(size=3)))
-            h = R * r.uniform(1.40, 1.85) * (1 if fine else 1.22)
-            card(M, c - d * h * .30, d, s, h * 1.02, h, cells[int(r.random() < .5)], puff, hue, .8, .12, 1, 2 if fine and j < 4 else 1, 0, r.random() < .5)
+            h = R * r.uniform(1.45, 2.05) * (1 if fine else 1.22)
+            card(M, c - d * h * .30, d, s, h * 1.02, h, cells[int(r.random() < .5)], puff, hue, .8, .12, 1, 2 if fine and j < 5 else 1, 0, r.random() < .5)
     return shade(M.done())
 
 
@@ -629,7 +677,7 @@ def bush(seed, fine, cells=('leaf1', 'leaf2')):
     for c, R in cl:
         puff = lambda x: unit((x - mid) * [1, .9, 1] + [0, .35, 0])
         hue = r.uniform(.2, .8)
-        for j in range(6 if fine else 4):
+        for j in range(10 if fine else 6):
             d = unit(np.array([c[0], .55, c[2]]) + r.normal(0, .45, 3))
             if d[1] < 0:
                 d[1] *= -.4
