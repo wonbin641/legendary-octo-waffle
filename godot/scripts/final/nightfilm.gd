@@ -1,6 +1,6 @@
 class_name NightFilm
 extends FinalFilm
-## 최종장2's opening ((다음 버전)): the war's first night at ten, on the bluff by the sea. The weather's voice, the command post's, the
+## 최종장2's opening (1.121.0): the war's first night at ten, on the bluff by the sea. The weather's voice, the command post's, the
 ## radar's: a north-easter of 8 m/s, low snow clouds, a sea too high for the radar to see over, and at daybreak the runway will be whole,
 ## so they come before. Then nothing but the surf, and in it an engine. Three flares go up from behind you and open, and the sea is
 ## gold, with three AN-2s low on it. Then the fight, from the very same eye, under the very same flares (NightRaid.first_light). In the

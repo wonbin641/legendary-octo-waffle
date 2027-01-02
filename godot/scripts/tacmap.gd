@@ -15,7 +15,7 @@ const THEME := {
 	21: {"bg": "3a3526", "grid": [240, 232, 210, 0.06], "block": "6f6a5c", "blockHi": "8b8676", "wall": "c2c4bd", "label": "최후의 방벽"},   # (2-1, 1.102.0: the field's dry earth, the wall's concrete)
 	23: {"bg": "35291f", "grid": [245, 220, 190, 0.06], "block": "6e6151", "blockHi": "8a7a66", "wall": "c4b8a6", "label": "방벽과 마당"},   # (2-N, 1.107.0: the same ground at dusk)
 	25: {"bg": "46503a", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 공군 기지"},   # (최종장1, 1.110.0: the field's grass; drawn by BaseMap)
-	30: {"bg": "16303d", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 앞바다"},   # (최종장2, (다음 버전): the sea by night; drawn by CoastMap)
+	30: {"bg": "16303d", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 앞바다"},   # (최종장2, 1.121.0: the sea by night; drawn by CoastMap)
 	26: {"bg": "46503a", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 공군 기지"},   # (Store.ST_FIELD, 1.110.0: the same base on foot; drawn by FieldMap)
 	22: {"bg": "20262b", "grid": [215, 230, 240, 0.06], "block": "565c60", "blockHi": "7d8488", "wall": "a5acaf", "label": "폐허 도시"},   # (2-2, 1.102.0: the wet street, the broken concrete)
 	3: {"bg": "2a3138", "grid": [200, 230, 235, 0.08], "block": "55606a", "blockHi": "76828c", "wall": "9aa6ae", "label": "동물 연구소"},
@@ -51,7 +51,7 @@ const KINDS := {
 	22: [["zombie", "9be88f", "거인을 따르는 좀비"]],
 	23: [["zombie", "9be88f", "좀비"]],
 	25: BaseMap.KINDS,   # (최종장1, 1.110.0)
-	30: CoastMap.KINDS,   # (최종장2, (다음 버전))
+	30: CoastMap.KINDS,   # (최종장2, 1.121.0)
 	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "격투 순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],
 	3: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "고릴라 졸개"], ["tame", "5ed6b0", "길들인 동물"]],
@@ -229,7 +229,7 @@ func draw(ci, size: Vector2) -> void:
 		list.sort_custom(func(a: Phys.Box, b: Phys.Box) -> bool: return a.maxy < b.maxy)
 	for b: Phys.Box in list:
 		if b.kind == "wood" and b.ref != null: continue
-		if not toy and (b.grate or b.tower or b.door or b.step or b.miny > (3.0 if b.fine == null else 1.0)): continue   # (a broken crane's legs: their feet, not the bends over them, (다음 버전))
+		if not toy and (b.grate or b.tower or b.door or b.step or b.miny > (3.0 if b.fine == null else 1.0)): continue   # (a broken crane's legs: their feet, not the bends over them, 1.121.0)
 		var bw := b.maxx - b.minx; var bd := b.maxz - b.minz
 		if bw * bd < 0.5: continue
 		var col: String = T.blockHi if b.maxy > 5.0 or b.fine != null else T.block
@@ -682,7 +682,7 @@ static func _radial(ci, c: Vector2, r: float, stops: Array) -> void:
 			else: ci.draw_polygon(pts, PackedColorArray([c0, c1, c1, c0]))
 
 # ---------------- stage 6-1: a map nearly eight times as long as it is wide ----------------
-## The Silverwood is 338 m from west to east and 44 m across (308 until (다음 버전)). On the map's square it is folded once: the
+## The Silverwood is 338 m from west to east and 44 m across (308 until 1.121.0). On the map's square it is folded once: the
 ## west half is the upper band, the east half the lower one (you cross the upper band from left to right, then the lower). A
 ## dashed line shows the fold (FOLD: the middle of its length). Only the path and the two bridges between the boughs cross it.
 const STRIP_W := (ElfWood.X1 - ElfWood.X0) * 0.5; const STRIP_D := 48.0; const STRIP_GAP := 16.0

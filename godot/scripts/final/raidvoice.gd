@@ -12,7 +12,7 @@ const GUN := 0.62         # the gun is on nearly all the time: under what goes o
 const NEXT := 0.40        # another gun of the ridge, ten metres from you
 const BUZZ := {"dart": ["f1_buzz", 0.75, 1.0], "cross": ["f1_buzz", 0.66, 1.26], "hexa": ["drone_hum", 0.90, 0.92]}   # each drone's loop, how loud, how high (four of them a hundred metres off: a little under your gun)
 const DIVE := 1.4         # ...and one that comes down on you, as loud as the gun by the time it is there
-const BIG := {"an2": "a2", "s9": "s9", "s4": "s4", "jet": "s4"}      # (jet: 최종장2's, (다음 버전): the same kind of engine, with f3_jet as it goes over)
+const BIG := {"an2": "a2", "s9": "s9", "s4": "s4", "jet": "s4"}      # (jet: 최종장2's, 1.121.0: the same kind of engine, with f3_jet as it goes over)
 var raid
 var _late: Array = []     # [when, name, gain, at]: on their way
 var bed := "f1_amb"; var more: Array = []      # what is heard all the time; what else is read in before the fight (NightRaid)

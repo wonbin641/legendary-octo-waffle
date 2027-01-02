@@ -1,6 +1,6 @@
 class_name NightLook
 extends Node3D
-## What is to be seen of the flares over 최종장2's coast ((다음 버전), NightSky keeps them): the star itself and the glare round it, the
+## What is to be seen of the flares over 최종장2's coast (1.121.0, NightSky keeps them): the star itself and the glare round it, the
 ## parachute it hangs from, lit from below, and the smoke it leaves, a long slanting thread, gold by the flare and grey further up,
 ## that goes on drifting a while after the flare has gone out. And the lamps the aeroplanes are lit by (FLYER, a render layer of
 ## their own): one stands where each of the night's lights is, so that a plane gets it from the side it is really on; the stage's

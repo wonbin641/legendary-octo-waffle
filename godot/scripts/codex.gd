@@ -333,4 +333,4 @@ static func foes() -> Array:
 		war.call("sam", "대공 미사일", "한 대 · 비행기만 쏨"),
 		war.call("tel", "탄도 미사일", "한 대 · 한반도 어디든 닿음 · 핵탄두도 실음"),
 		{"st": ["8"], "name": "비행기", "hp": "2~9발", "speed": ms(WarAir.KIND.an2.v) + " ~ " + ms(WarAir.KIND.kf21.v), "arms": "미사일 · 기관포 · 폭탄", "dmg": "폭탄 6~14개", "trait": "국군 KF-21, F-15K, 폭격기 · 북한군 MiG-29, Su-25, IL-28, AN-2", "skill": "AN-2는 낙하산병을 내리고 폭격기는 핵폭탄을 떨어뜨림"},
-	] + AirRaid.cards() + NightRaid.cards()   # (최종장1, 1.110.0; 최종장2, (다음 버전))
+	] + AirRaid.cards() + NightRaid.cards()   # (최종장1, 1.110.0; 최종장2, 1.121.0)

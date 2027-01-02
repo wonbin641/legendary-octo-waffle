@@ -18,7 +18,7 @@ const NAMES := {"elf": "달빛 첨탑", "dwarf": "룬 대장간", "orc": "전쟁
 const BODY := {"elf": [4.4, 15.0], "dwarf": [6.4, 9.5], "orc": [5.4, 13.0], "demon": [4.8, 12.0]}   # what of it can be struck: the radius of its middle, its height
 const RING := 30.0                 # the ring road round the middle
 const STONES := 10.0               # the crossing stones' circle
-const ROW := 26.5; const APART := 2.27   # where each people's twelve stand in one straight row before the battle ((다음 버전), C-ㄷ-16: the four lines the owner drew on this map): so far out from the middle toward their own landmark, so far one from the next
+const ROW := 26.5; const APART := 2.27   # where each people's twelve stand in one straight row before the battle (1.121.0, C-ㄷ-16: the four lines the owner drew on this map): so far out from the middle toward their own landmark, so far one from the next
 const GRID := 9.0                  # the others' waypoints: one every so many metres over the open ground
 
 const C_GRASS := Color("5f7d3a"); const C_GRASS2 := Color("6f8e44"); const C_GRASS3 := Color("4f6c32"); const C_ROAD := Color("9a8462"); const C_ROAD2 := Color("85704f")

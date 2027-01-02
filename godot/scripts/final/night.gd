@@ -1,6 +1,6 @@
 class_name NightSky
 extends RefCounted
-## The night over 최종장2's coast ((다음 버전)): a snow cloud from edge to edge, no moon. All there is to see by burns: the flares
+## The night over 최종장2's coast (1.121.0): a snow cloud from edge to edge, no moon. All there is to see by burns: the flares
 ## under their parachutes, which the wind off the sea carries in over you, what is on fire, what bursts. They are kept here in one
 ## list; each step the MOST strongest of them, as bright as they are at the guns, are told to every material of the coast (CoastArt:
 ## it reckons with where each one is), and the first is the stage's moon as well (World.lit_by): the one that throws the live

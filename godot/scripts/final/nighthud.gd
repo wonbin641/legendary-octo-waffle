@@ -1,6 +1,6 @@
 class_name NightHud
 extends FinalHud
-## 최종장2's screen ((다음 버전)): 최종장1's, and what the night needs besides. In the box the time till the 비호 are there and the parts of
+## 최종장2's screen (1.121.0): 최종장1's, and what the night needs besides. In the box the time till the 비호 are there and the parts of
 ## the night, the runway in place of the base. Under it a strip of the bearings that turns with you: on it stands what the command post
 ## has told of, by its kind's own shape and how many, till that fades; fainter, as waves, where an engine is heard of something that is
 ## not to be seen (for who cannot hear it). What is said on the radio, and by whom, at the foot of the view. The flares you have left.

@@ -64,7 +64,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 
 static func _show(mi, on: bool) -> void: if mi != null: mi.visible = on
 
-# ---------------- what the guns, the men and the raid ask of the place they are in (Coast has its own answers, (다음 버전)) ----------------
+# ---------------- what the guns, the men and the raid ask of the place they are in (Coast has its own answers, 1.121.0) ----------------
 ## how high the ground is; where somebody stands on it; the way on foot from a to b; whether a place is out in the water (or within `more` m of it)
 func lay(x: float, z: float) -> float: return AirbaseArt.lay(x, z)
 func stand(x: float, z: float) -> Vector3: return Vector3(x, lay(x, z), z)

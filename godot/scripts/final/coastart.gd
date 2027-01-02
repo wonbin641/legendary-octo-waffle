@@ -1,6 +1,6 @@
 class_name CoastArt
 extends RefCounted
-## 최종장2's coast as it is drawn ((다음 버전), the owner's: "발칸 야간사격", "해안가 맵을 다시 새로 만들거야"): a bluff over the
+## 최종장2's coast as it is drawn (1.121.0, the owner's: "발칸 야간사격", "해안가 맵을 다시 새로 만들거야"): a bluff over the
 ## East Sea on a night without a moon. tools/coast builds it and bakes what does not change: at every corner how much of the sky
 ## it sees, how much of the seaward sky (where the flares hang), what the few red lamps give, what comes back off its
 ## surroundings of a light over the sea. How bright each of these is just now is the night's own (NightSky): the flares, the

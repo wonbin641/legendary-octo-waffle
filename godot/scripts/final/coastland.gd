@@ -1,6 +1,6 @@
 class_name CoastLand
 extends FieldLand
-## The ground of 최종장2's coast ((다음 버전)) as bullets, feet and the smoke ask for it: two pictures tools/coast/build.py measured on
+## The ground of 최종장2's coast (1.121.0) as bullets, feet and the smoke ask for it: two pictures tools/coast/build.py measured on
 ## the very land that is drawn: the hilltop every 25 cm, all the coast every 4 m (with how far the water's edge is from there).
 ## Under the sea it goes on down; what flies is stopped by the water itself, at 0.
 

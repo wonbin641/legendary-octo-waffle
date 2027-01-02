@@ -171,7 +171,7 @@ func setup(S: Dictionary, phone: bool) -> void:
 	for m in mats:
 		m.set_shader_parameter("sun_dir", AirbaseArt.SUN.normalized()); m.set_shader_parameter("haze", Vector3(S.fog[0], S.fog[1], S.fog[2])); m.set_shader_parameter("fogD", float(S.density)); m.set_shader_parameter("exposure", Gfx.exposure(float(S.get("exposure", 1.15))))
 	_tick()
-## on 최종장2's coast ((다음 버전)): the wind from the sea, and no sun: every puff lit by what burns in the night (NightSky tells it each step)
+## on 최종장2's coast (1.121.0): the wind from the sea, and no sun: every puff lit by what burns in the night (NightSky tells it each step)
 var dark := false
 ## whoever wants to know of all that goes off: (where, how big, how long from now). NightRaid: it lights up the sea
 var told := Callable()

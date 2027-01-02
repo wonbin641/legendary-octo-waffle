@@ -6,7 +6,7 @@ extends CrewHosted
 ## As many times more of theirs as the owner's rule says: so many more of a landmark's standing at once (cap), called as much more often
 ## (every), more of them at home (guards); each as many times harder to bring down, and the landmarks with them. Ours stay three, who
 ## strike and stand as so many. A coming-back is each one's own, while our landmark stands; once it is down whoever has fallen looks on
-## The rows they all stand in before it begins ((다음 버전), C-ㄷ-16) are there on every copy already, each man of them with the same number
+## The rows they all stand in before it begins (1.121.0, C-ㄷ-16) are there on every copy already, each man of them with the same number
 ## (_init); twelve of a people, however many of us. Theirs are as many times harder to bring down, and as many times more go out at once
 ## (sally); who has left his row is told (went)
 

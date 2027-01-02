@@ -1,6 +1,6 @@
 class_name BihoArt
 extends RefCounted
-## The final chapter's 비호 복합 ((다음 버전), the owner's: "이걸보고 비호복합대공포를 최고화질3d모델로 만들어줘.", with ten pictures and a
+## The final chapter's 비호 복합 (1.121.0, the owner's: "이걸보고 비호복합대공포를 최고화질3d모델로 만들어줘.", with ten pictures and a
 ## film to go by): the tracked anti-air gun to look at, its shape and its paint taken by eye from those pictures (tools/biho builds the
 ## meshes and the pictures in art/biho). An outward shape, no drawing: nothing inside it is made. Who puts four of them on the road is Rescue.
 ## One mesh and one material, every piece on one of 44 bones posed here and given to the shader in a uniform (no Skeleton3D); its two

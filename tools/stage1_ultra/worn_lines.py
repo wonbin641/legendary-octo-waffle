@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The yard's yellow lines and the number on its ground, worn ((다음 버전), C-ㅁ-15, the owner's "노란 선과 바닥의 07도 낡게 해. 하지만 스테이지1이니까 바닥
+"""The yard's yellow lines and the number on its ground, worn (1.121.0, C-ㅁ-15, the owner's "노란 선과 바닥의 07도 낡게 해. 하지만 스테이지1이니까 바닥
 숫자는01로 바꾸고"): two pictures for YardUltra.LINE_SHADER.
 
     python3 tools/stage1_ultra/worn_lines.py godot/art/stage1 [preview.jpg]

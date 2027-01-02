@@ -1,5 +1,5 @@
 extends SceneTree
-## Makes Godot's meshes of the yard's broken cranes ((다음 버전), C-ㅁ-15): godot --headless --path godot -s ../tools/stage1_ultra/crane_pack.gd -- <folder> [abcd]
+## Makes Godot's meshes of the yard's broken cranes (1.121.0, C-ㅁ-15): godot --headless --path godot -s ../tools/stage1_ultra/crane_pack.gd -- <folder> [abcd]
 ## reads crane_wreck.py's wreck_<k>.bin and .json, writes res://art/stage1/crane_<k>.res: one surface with its plainer levels in it (the engine
 ## takes one by how big it is on the screen), and what CraneWreck asks of it as its metadata: "legs" (six numbers a box: the room each leg
 ## takes up over its foot), "beacon", "hook" (left, middle, right), "solid" (how many of its first triangles are the legs)

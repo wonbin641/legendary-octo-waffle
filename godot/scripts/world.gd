@@ -110,12 +110,12 @@ const STAGE_STYLE := {
 	# (Store.ST_FIELD, 1.110.0) the same morning, the same base, on foot in it (Field); its live shadow reaches further
 	26: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
-	# 최종장2, the bluff over the night sea ((다음 버전), the owner's: "발칸 야간사격"): snow clouds, no moon; what lights it is what burns
+	# 최종장2, the bluff over the night sea (1.121.0, the owner's: "발칸 야간사격"): snow clouds, no moon; what lights it is what burns
 	# there (NightSky, through lit_by and haze_to: hemi, moon and fog here are only what it begins from). stand: the shadows fall on a hilltop
 	30: {"airbase": true, "coast": true, "fog": [0.020, 0.026, 0.036], "density": 0.00062, "horizon": [0.030, 0.038, 0.050], "zenith": [0.012, 0.016, 0.024], "glow": [0.0, 0.0, 0.0], "hemi": ["2a3442", "14130f", 0.35], "moon": ["ffd9a0", 0.0], "exposure": 1.0,
 		"lamp": ["ff3b22", 0.0], "seed": 251, "sunOff": [-30.0, 60.0, -90.0], "stand": 15.0, "shadowFar": 60.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},
 	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
-	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt), softer since 다음 버전, the
+	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt), softer since 1.121.0, the
 	# owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘". From then on who moves there is lit whiter and stronger than
 	# the ship, from below too, so that they stand out of its gold; only what is truly bright gets a haze (post), a gun's flash is weaker (flash)
 	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["e8ebf0", "a89f96", 1.40], "moon": ["fffaf0", 1.0], "lamp": ["ffead0", 0.75],
@@ -186,7 +186,7 @@ var lawn: Lawn = null
 var moon_shadow: MoonShadow          # the moon's shadow picture (see MoonShadow)
 var shadow_mat: ShaderMaterial       # and the layer that lays it over the frame
 var tame: TameLine                   # (1.104.0) the green line round the animals you have tamed: 3, 3-1, 3-2
-var shadow_fur: ShaderMaterial       # (1.103.0) its second pass, over the lion and the rhino (MoonShadow.FUR), where there are any, and the docks' broken cranes ((다음 버전))
+var shadow_fur: ShaderMaterial       # (1.103.0) its second pass, over the lion and the rhino (MoonShadow.FUR), where there are any, and the docks' broken cranes (1.121.0)
 var shadow_layer: MeshInstance3D
 var ao: AoView                       # the computer's ambient occlusion (see AoView), and its layer
 var ao_mat: ShaderMaterial
@@ -239,7 +239,7 @@ var _tex := {}
 var dome: MeshInstance3D   # the sky dome (sky_mat, or the docks' YardUltra.sky)
 var ultra: YardUltra = null   # (1.82.0) the docks' night round the yard as the owner's file draws it (stage 1, and 1-1 and 1-2 since 1.83.0), built the first time one of them is
 var _ultra_on := false
-var wrecks: Array[CraneWreck] = []   # ((다음 버전)) the docks' broken cranes, one for each that stands there
+var wrecks: Array[CraneWreck] = []   # (1.121.0) the docks' broken cranes, one for each that stands there
 var prints: BootPrints = null   # (1.85.0) your boot prints in stage 1's snow, made the first time it is built
 var _ao_strength := 0.9   # the AO layer's strength (AoView.tune)
 var _ao_mul := 0.0        # what the see-through things were last told of it (the global yard_ao_mul)
@@ -480,7 +480,7 @@ func gfx_apply(l: int) -> void:
 		if Gfx.fplus:   # (Forward+: the moon's own shadow, filtered more finely up the ladder)
 			var q: int = [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][filter_q]
 			RenderingServer.directional_soft_shadow_filter_set_quality(q)
-	for q in wrecks: q.grade(gfx_level)   # (the docks' cranes, (다음 버전))
+	for q in wrecks: q.grade(gfx_level)   # (the docks' cranes, 1.121.0)
 	if on_level.is_valid(): on_level.call(L)
 	Finest.dress(self)   # (what 최고, chosen by hand, has besides: 1.106.0)
 	for b: Airbase in [airbase, field]: if b != null: b.regrade()   # (최종장's base: its grass, and how far off its small things are drawn, 1.110.0)
@@ -728,7 +728,7 @@ func dispose() -> void:
 ## see-through, and the globals Forward+'s see-through layers read
 func _set_fog(fogc: Vector3, density: float) -> void:
 	_fog_to(fogc, Gfx.scene_for(fogc, style.get("exposure", 1.15)), density)   # (three.js mixed the fog colour into the finished picture; this scene colour tone maps to it)
-## the same from the scene's side: 최종장2's haze, which takes the colour of what burns in it, some ten times a second (NightSky, (다음 버전))
+## the same from the scene's side: 최종장2's haze, which takes the colour of what burns in it, some ten times a second (NightSky, 1.121.0)
 func haze_to(fog_scene: Vector3, density: float) -> void: _fog_to(Gfx.display(fog_scene, style.get("exposure", 1.15)), fog_scene, density)
 func _fog_to(fogc: Vector3, fog_scene: Vector3, density: float) -> void:
 	var e: float = style.get("exposure", 1.15)
@@ -793,7 +793,7 @@ func _light(S: Dictionary, U: bool) -> void:
 		_shade_set("fill_col", Vector3(fc.r, fc.g, fc.b) * float(S.fill[1])); _shade_set("fill_dir", Vector3(fo[0], fo[1], fo[2]).normalized())
 	else: _shade_set("fill_col", Vector3.ZERO)
 
-## the stage's lamps as the night's lights have them just now (최종장2, NightSky, each step; (다음 버전)): the first of them, `off` away and `key`
+## the stage's lamps as the night's lights have them just now (최종장2, NightSky, each step; 1.121.0): the first of them, `off` away and `key`
 ## bright (raw linear numbers: lin() makes the colour whose decoded value they are), its shadows `shade` dark; what comes from above and from below
 var _shadow_way := Vector3.ZERO
 func lit_by(off: Vector3, key: Vector3, shade: float, up: Vector3, down: Vector3) -> void:
@@ -833,7 +833,7 @@ func _build_stage(stage: int) -> void:
 	if Gfx.fplus:   # Forward+ lights a shadowed moon in the main pass, as three.js does: its own shadow, cast only by what casts there
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	shadow_mat.next_pass = shadow_fur if S.get("ride", false) or U else null   # (the stages with animals: 3, 3-1, 3-2; and the docks', for their broken cranes, (다음 버전))
+	shadow_mat.next_pass = shadow_fur if S.get("ride", false) or U else null   # (the stages with animals: 3, 3-1, 3-2; and the docks', for their broken cranes, 1.121.0)
 	tame.stage(S.get("ride", false), Gfx.exposure(e))
 	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao and _ao_fits())
 	ao_mat.set_shader_parameter("shown_mul", 1.0 if U else 0.0)   # (stage 1: multiplied into what shows, as the owner's file does)
@@ -888,7 +888,7 @@ func _build_stage(stage: int) -> void:
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
 	if S.get("airbase", false):   # (최종장1: the painted morning, the sun in it)
 		var dark: bool = S.get("coast", false); dome.material_override = CoastArt.sky() if dark else AirbaseArt.sky(S); sun_spr.visible = false
-		if dark: (get_node("Night") as Node3D).visible = false; airbase = Coast.new(); airbase.build(self, G, S); return   # (최종장2: the bluff over the night sea, (다음 버전))
+		if dark: (get_node("Night") as Node3D).visible = false; airbase = Coast.new(); airbase.build(self, G, S); return   # (최종장2: the bluff over the night sea, 1.121.0)
 		if S.get("field", false): field = Field.new(); field.build(self, G, S); return   # (on foot in it)
 		airbase = Airbase.new(); airbase.build(self, G, S); return
 	if S.get("palace", false): palace = Palace.new(); palace.build(self, G, S); return   # (8-1: 700 m each way, 1.117.0)
@@ -944,7 +944,7 @@ func _build_stage(stage: int) -> void:
 	if duel:
 		for f: Array in DuelRing.FENCE: stack.call(f[0], f[1], true, f[2], f[3])
 
-	# rubber-tyred gantry cranes straddling some blocks (as the owner's file draws the docks they are about to come down: CraneWreck, (다음 버전))
+	# rubber-tyred gantry cranes straddling some blocks (as the owner's file draws the docks they are about to come down: CraneWreck, 1.121.0)
 	var crane_mat: Material = null if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
 	for c: Array in ([[-24.0, -22.0], [24.0, 22.0], [-48.0, 22.0], [48.0, -22.0]] if stage == 1 else [[24.0, 22.0], [-24.0, -22.0], [48.0, 22.0]]):
 		var cx: float = c[0]; var cz: float = c[1]; var parts := []; var wr: CraneWreck = CraneWreck.new(cx, cz) if U else null
@@ -1035,7 +1035,7 @@ func _build_stage(stage: int) -> void:
 		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not (duel and DuelRing.inside(x, z, 0.8)) and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
 		false, YardUltra.box(Vector3(1.2, 1.2, 1.2)) if U else null, YardUltra.crate(snow) if U else null)
 
-	# lane paint (stage 1: worn, (다음 버전))
+	# lane paint (stage 1: worn, 1.121.0)
 	var line_mat: ShaderMaterial = YardUltra.line(gmat, snow) if U else null; var num_mat: ShaderMaterial = YardUltra.line(gmat, snow, true) if U else null
 	if U and not snow: Finest.polish(line_mat, 0.25, 0.0, 0.6); Finest.polish(num_mat, 0.25, 0.0, 0.6)   # (as wet at 최고 as the ground they are on)
 	var dash_x := []; var dash_y := 0.0 if U else 0.012   # (stage 1: on the ground itself, YardUltra.LINE_SHADER draws it before the ground)
@@ -1050,7 +1050,7 @@ func _build_stage(stage: int) -> void:
 	if U: dashes.name = "Lines"; dashes.layers = 1 << (Gfx.MAIN_ONLY - 1)   # (paint is flat: the occlusion's camera need not see it)
 	if duel: DuelRing.paint(G)
 	# the yard number painted on the ground: the browser game's canvas "07", lit like the asphalt it lies on
-	# (stage 1: where and as large as the owner's file has it, but a 01 and worn, (다음 버전))
+	# (stage 1: where and as large as the owner's file has it, but a 01 and worn, 1.121.0)
 	var lm: Material = num_mat
 	if not U:
 		var img := Image.create(256, 128, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0))

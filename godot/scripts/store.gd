@@ -9,8 +9,8 @@ const ST_GIANT := 22  # the inner number of stage 2-2 (the ruined city and the g
 const ST_DUEL := 24   # the inner number of stage 1-3 (the duel with the man of two light-sabers, 1.107.0)
 const ST_ENDLESS := 23   # the inner number of stage 2-N (the wall again, and wave after wave without end, 1.107.0): never "cleared"; runs keeps how far you have held
 const ST_FINAL := 25  # the inner number of stage 최종장1 (the air base by the sea, the Vulcan and the raid: 1.110.0)
-const ST_FINAL2 := 30 # the inner number of stage 최종장2 (the night on the bluff by the sea: four Vulcans, the Singung's post, five minutes to hold; (다음 버전), the owner's). Not 26: old saves have that stage's times
-const ST_FIELD := 26  # the air base to be walked through (Field). From 1.110.0 to 1.119.0 최종장2 was fought on it; the owner had that fight taken out (다음 버전) and the place kept for later: no stage of the game now, and no part of what is shipped. Old saves have its times (t26)
+const ST_FINAL2 := 30 # the inner number of stage 최종장2 (the night on the bluff by the sea: four Vulcans, the Singung's post, five minutes to hold; 1.121.0, the owner's). Not 26: old saves have that stage's times
+const ST_FIELD := 26  # the air base to be walked through (Field). From 1.110.0 to 1.119.0 최종장2 was fought on it; the owner had that fight taken out 1.121.0 and the place kept for later: no stage of the game now, and no part of what is shipped. Old saves have its times (t26)
 const ST_PALACE := 28  # stage 8-1 (the 주석궁, 1.117.0)
 const ST_BARRACKS := 29  # stage 8-2 (the 내무반, nobody's fight, 1.117.0)
 const ST_KOREA := 27  # the inner number of stage 8 (the map of Korea and the joint exercise on it, 1.117.0)
@@ -119,7 +119,7 @@ func load_save() -> void:
 ## easyCorpse (1.70.0, the owner's): 이지모드's two switches, auto-fire (the Android app's and a tablet's only: elsewhere it is
 ## always on in 이지모드) and the zombie corpse shot, both on to begin with (main.apply_settings). hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
 ## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's. palAi (1.85.0, the owner's):
-## what 응애 at your side is to do, "coop" (협동), "free" (자율) or "stow" (수납: put away, (다음 버전)) (MitePal). shopCur (1.86.0): the coin shop's money, "KRW" (won: a card,
+## what 응애 at your side is to do, "coop" (협동), "free" (자율) or "stow" (수납: put away, 1.121.0) (MitePal). shopCur (1.86.0): the coin shop's money, "KRW" (won: a card,
 ## an easy payment) or "USD" (dollars: PayPal), "" till chosen (then won on a Korean device, dollars elsewhere: Ui.shop_cur).
 ## view3 (1.95.0, the owner's): 3인칭, the fight seen from behind you (View3), off to begin with; hero: whose body that is, the
 ## "man"'s or the "woman"'s (HeroArt.KINDS). tryRace (1.107.0): developer mode's, the people whose reward is tried (Law.tried);

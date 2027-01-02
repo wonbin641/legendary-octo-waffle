@@ -3,7 +3,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver vulkan --resolution 1600x900 --path godot res://tests/final_show.tscn -- --out=<dir> --cams=seat,left
 ## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (no gun drawn, nor the men at them) --time
-## --stage=30: 최종장2's coast at night (Coast, (다음 버전)), with --flares=x,y,z,power,age;… hung over it and --tide=<s> (its clock), --day=0..1, --lit=x,y,z,power;… (what else burns), --raider=x,y,z,yaw,bank,power;… (the enemy's jet, RaiderArt)
+## --stage=30: 최종장2's coast at night (Coast, 1.121.0), with --flares=x,y,z,power,age;… hung over it and --tide=<s> (its clock), --day=0..1, --lit=x,y,z,power;… (what else burns), --raider=x,y,z,yaw,bank,power;… (the enemy's jet, RaiderArt)
 ## --relief=<s>: ...and the four 비호 on their way or there, at so many seconds from the fifth minute (--turn= --up= --at=x,z;…)
 ## --stage=26: the base to be walked instead, which no stage has now (Field, Store.ST_FIELD).  --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
 ## --tarps (the guns not bought yet under their tarpaulins, also with --nogun)  --pulled=0..1 (how far these have been pulled off)

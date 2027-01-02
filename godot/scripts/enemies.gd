@@ -349,7 +349,7 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 				if disc < 0.0: continue
 				t = -b - sqrt(disc)
 				if t < 0.0: t = -b + sqrt(disc)
-				if e.zb != null:   # ((다음 버전) a zombie, its head's ball first of all: a shot into the head is not stopped by the outside of the chest's ball before it, where nothing of it is drawn)
+				if e.zb != null:   # (1.121.0 a zombie, its head's ball first of all: a shot into the head is not stopped by the outside of the chest's ball before it, where nothing of it is drawn)
 					if p.weak: to_head = t > 0.0
 					elif to_head and pr * pr - disc > graze * graze: continue
 			if t > 0.0 and (t < best - 0.02 or (t < best + 0.02 and p.weak and hit == e and not r_weak)): best = t; hit = e; r_mult = p.mult; r_weak = p.weak; r_bomb = p.get("bomb", false); r_part = p
@@ -531,7 +531,7 @@ func _damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet: 
 ## health: its head bursts (ZombieArt.Rig.pop, HeadPop) and it is dead at once, for good: with no head it does not get up
 ## again after 3 seconds, as one shot in the body does (_down). The body stands a moment, blood pumping out of its neck, and
 ## drops; one already lying on the ground stays as it lies.
-## (다음 버전) C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": the head that counts is the one you see (ZombieArt.Rig.balls), and
+## 1.121.0 C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": the head that counts is the one you see (ZombieArt.Rig.balls), and
 ## of a blast of shot one pellet in it is enough, whichever of them felled it (Guns.fire). Of a burst it is the round that fells it that counts,
 ## however many went into its head before (C-ㅂ-18: the owner had a rule taken out that counted those)
 func _behead(e: Foe, dir: Vector3) -> void:
@@ -558,7 +558,7 @@ func _down(e: Foe, dir) -> void:
 	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 뒤 다시 일어납니다 · 그 안에 한 번 더 쏘거나, 머리를 맞혀 잡으면 끝")
 
 ## where the body is once it lies flat, for bullets: along the fall direction, just off the ground
-## ((다음 버전) a zombie's head is not there yet: it is where it is drawn, all the way down and up again, ZombieArt.Rig.balls)
+## (1.121.0 a zombie's head is not there yet: it is where it is drawn, all the way down and up again, ZombieArt.Rig.balls)
 func lying(e: Foe) -> Array:
 	var l := []
 	for i in e.parts.size():

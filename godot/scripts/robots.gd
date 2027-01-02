@@ -121,7 +121,7 @@ func _part(o: Vector3, r: float, weak := false) -> Dictionary: return {"o": o, "
 func _kit() -> StandardMaterial3D:   # the plating: vertex colours on a semi-metal (three.js roughness 0.42, metalness 0.55)
 	if not _mats.has("kit"): var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.42; m.metallic = 0.55; _mats.kit = m
 	return _mats.kit
-func _kit_up() -> StandardMaterial3D:   # the same plating two and a half times as light: a spider mine that is up and after you ((다음 버전): in the hall it was as dark as the floor it ran over; asleep in the floor it is as it was)
+func _kit_up() -> StandardMaterial3D:   # the same plating two and a half times as light: a spider mine that is up and after you (1.121.0: in the hall it was as dark as the floor it ran over; asleep in the floor it is as it was)
 	if not _mats.has("kit_up"): var m := _kit().duplicate() as StandardMaterial3D; m.albedo_color = Color(1.5, 1.5, 1.5); _mats.kit_up = m
 	return _mats.kit_up
 func _basic(hex: String) -> StandardMaterial3D:   # a MeshBasicMaterial: lit by nothing, tone mapped

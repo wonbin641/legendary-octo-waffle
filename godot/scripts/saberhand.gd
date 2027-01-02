@@ -22,7 +22,7 @@ const CUTS := [
 const GUARD := [Vector3(0.265, -0.075, -0.50), Vector3(-0.90, 0.40, -0.17)]      # (over the crosshair, which stays free)
 const PARRY := [[0.0, GUARD[0], GUARD[1]], [0.05, Vector3(0.12, -0.02, -0.61), Vector3(-0.63, 0.73, -0.27)], [0.12, Vector3(0.24, 0.04, -0.58), Vector3(0.03, 0.95, -0.31)], [0.22, Vector3(0.36, 0.01, -0.49), Vector3(0.55, 0.82, -0.12)], [0.46, REST[0], REST[1]]]
 const BROKEN := [[0.0, GUARD[0], GUARD[1]], [0.10, Vector3(0.38, 0.0, -0.41), Vector3(0.58, 0.78, 0.22)], [0.36, Vector3(0.40, -0.34, -0.45), Vector3(0.52, -0.28, -0.81)], [0.66, Vector3(0.39, -0.35, -0.45), Vector3(0.46, -0.20, -0.86)], [0.9, REST[0], REST[1]]]
-# thrown back from his crossed blades (튕김, 다음 버전, C-ㅁ-14): each cut the way it came, as it was when they met; flung wide, held there by
+# thrown back from his crossed blades (튕김, 1.121.0, C-ㅁ-14): each cut the way it came, as it was when they met; flung wide, held there by
 # its own weight, and only then gathered in again
 const OFF := [
 	[[0.0, Vector3(0.037, -0.062, -0.558), Vector3(-0.28, 0.23, -0.93)], [0.045, Vector3(0.125, -0.005, -0.535), Vector3(0.0, 0.58, -0.81)], [0.10, Vector3(0.255, 0.05, -0.465), Vector3(0.38, 0.88, -0.28)], [0.17, Vector3(0.36, 0.055, -0.39), Vector3(0.64, 0.75, 0.18)], [0.27, Vector3(0.402, 0.005, -0.365), Vector3(0.74, 0.60, 0.30)], [0.40, Vector3(0.392, -0.105, -0.392), Vector3(0.66, 0.72, 0.20)], [0.55, Vector3(0.34, -0.215, -0.45), Vector3(0.32, 0.92, -0.18)], [0.70, REST[0], REST[1]]],

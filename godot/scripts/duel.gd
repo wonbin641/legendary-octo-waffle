@@ -12,7 +12,7 @@ extends RefCounted
 ## half his health a whirl. Yellow can be held off with your blade, red can not: step out of it. After all but the first he
 ## has to find his feet again, and a cut then goes deepest.
 ## A cut at him while he walks he catches on his crossed blades: nothing of it reaches him, and yours is thrown back (튕김):
-## for a moment you can neither cut nor guard nor step (다음 버전, C-ㅁ-14: the owner would have a cut at him while he guards cost
+## for a moment you can neither cut nor guard nor step (1.121.0, C-ㅁ-14: the owner would have a cut at him while he guards cost
 ## you a delay and him nothing; till then a third of it got through and nothing befell you). One you begin further off than WARD
 ## and carry in to him at a run he never catches (C-ㅁ-16, the owner's: "멀리서 휘두르기 시작해 뛰어들며 벤 칼은 … 막지 못하게 해").
 ##
@@ -29,7 +29,7 @@ const PARRY := 0.22; const PARRY_EASY := 0.32; const PARRY_GAP := 0.35   # (how 
 const STEP := {"v": 13.0, "t": 0.22, "safe": 0.28, "wait": 0.55}
 const EASY := {"hurt": 0.5, "cut": 1.3}               # (이지모드: how much of a blow of his is left, how much harder yours lands)
 const DEEP := 1.5                                     # (a cut while he is open)
-const BOUNCE := 0.7; const BOUNCE_EASY := 0.45        # (튕김, 다음 버전: a cut caught on his crossed blades: for so long you do nothing)
+const BOUNCE := 0.7; const BOUNCE_EASY := 0.45        # (튕김, 1.121.0: a cut caught on his crossed blades: for so long you do nothing)
 const BOUNCE_LAST := 0.15                             # (he begins nothing of his own while more of it than this is left: no blow of his lands before you can answer it)
 # ---- him ----
 const MOVES := {
@@ -178,7 +178,7 @@ func you(dt: float) -> void:
 	if guns.trigger_edge: guns.trigger_edge = false; press()
 	if guns.trigger and want <= 0.0: want = 0.02
 	# in 이지모드 it cuts by itself while he is in reach (as the guns fire by themselves there), not into a blow that is about to fall, nor
-	# (다음 버전) into his crossed blades: it would only be thrown back
+	# 1.121.0 into his crossed blades: it would only be thrown back
 	if guns.auto_fire and up and want <= 0.0 and not guns.ads_held and gap < REACH - 0.15 and off_look() < 0.6 and not wards() and (mark.is_empty() or float(mark.left) > 0.5): want = 0.001   # (now, or not: he may have closed by the next frame)
 	# the guard
 	var g := up and guns.ads_held and not stuck() and step_t >= float(STEP.t) and not (cut >= 0 and cut_t < float(CUTS[cut].at) + 0.05)
@@ -220,7 +220,7 @@ func _cut_lands(C: Dictionary) -> void:
 	en.cause = ""
 	if e != null and e.alive and not angry and e.hp <= e.max_hp * HALF and mode != "move": _talk()
 
-## 튕김 (다음 버전): his crossed blades catch your cut. Nothing of it reaches him: he stands as he stood and pushes it off; yours is
+## 튕김 1.121.0: his crossed blades catch your cut. Nothing of it reaches him: he stands as he stood and pushes it off; yours is
 ## thrown back the way it came, you with it half a step, and for a while you neither cut nor guard nor step. (No cross in the
 ## middle of the screen for it, nor a hit in the count of them: it was none.) What was pressed before is forgotten; what is
 ## pressed or held in the last of it is done as it ends

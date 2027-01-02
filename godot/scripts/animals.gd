@@ -204,7 +204,7 @@ static func quad_spec(type: String) -> Dictionary:
 # ---------------- the gorillas: GorillaArt's body, and under it the browser game's KongKit: a rig of joints, posed every frame ----------------
 const KNUCKLE := {"lean": 0.6, "twist": 0.0, "head": -0.35, "aLx": -1.1, "aLy": 0.0, "aRx": -1.1, "aRy": 0.0, "fL": 0.15, "fR": 0.15, "lL": 0.0, "lR": 0.0, "sL": 0.0, "sR": 0.0, "y": 0.0}
 const KONG_HIP := 0.62
-## a gorilla: one sculpted body ((다음 버전), the owner's five photographs and two films: GorillaArt) for the giant of 3 and 3-2, the ones
+## a gorilla: one sculpted body (1.121.0, the owner's five photographs and two films: GorillaArt) for the giant of 3 and 3-2, the ones
 ## he calls and 3-1's troops, moving by where the fight takes it and what it is at. The old one's joints are kept, empty, for the
 ## fight's code to turn. Its balls for the bullets (HITS) are as many and as big as they were, set on the new body: the head's and
 ## the breast's go with them (GorillaArt.Rig)
@@ -477,7 +477,7 @@ func strike(e: Enemies.Foe, dmg: float, kx: float, kz: float, kick: float) -> vo
 	if kick > 8.0: player.vel.y = 5.0; player.grounded = false
 
 ## a beast's voice; the lions have their own (1.103.0), and their mouths go with it: a call, a growl, a snap (LionArt.Rig.cry); so have
-## the gorillas ((다음 버전)): called on to be heard (stage 3's opening, 3-1's stampede) they bark
+## the gorillas (1.121.0): called on to be heard (stage 3's opening, 3-1's stampede) they bark
 static func cry(e: Enemies.Foe, how := "call") -> void:
 	if e.art is LionArt.Rig: Snd.play("lion_" + how, 1.0, e.pos); e.art.cry(how)
 	elif e.art is GorillaArt.Rig: kong_say(e, "bark")
@@ -1268,7 +1268,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 			if k.mode in ["roar", "beat", "cbeat"]: randi()   # (its mouth is busy)
 			else: kong_say(e, kong_word(e))
 
-## a gorilla's voice and the noise of what it does ((다음 버전): tools/make_gorilla_sounds.py, measured from the owner's two films), the
+## a gorilla's voice and the noise of what it does (1.121.0: tools/make_gorilla_sounds.py, measured from the owner's two films), the
 ## giant's its own takes; its mouth goes with what comes out of it (GorillaArt.Rig.cry). Where one sound was, one is: the fights'
 ## random numbers go on as they did
 static func kong_say(e: Enemies.Foe, what: String) -> void:

@@ -12,7 +12,7 @@ const STAGES := {
 	22: {"name": "폐허 도시", "enemy": "zombie", "goal": 1, "unit": "마리", "label": "좀비", "intro": "폭풍이 몰아치는 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16m 거인 하나 · 주변 좀비를 움켜쥐어 먹으면 체력을 되찾으니 그 손이나 입을 쏘아 떨어뜨리세요 · 숨을 들이마시면 온몸의 머리가 함께 울부짖습니다: 벽이나 차 바로 뒤로 · 빨간 상처를 계속 맞히면 무릎을 꿇습니다 · 체력 1,000에 감염과 중독까지"},   # (2-2, 1.102.0)
 	23: {"name": "무한 웨이브", "enemy": "zombie", "goal": 0, "unit": "마리", "label": "좀비", "intro": "해 질 녘의 방벽으로 좀비가 끝없이 몰려옵니다 · 웨이브마다 수가 늘고 더 질기고 빨라집니다 · 고정 기관총 포대 6곳과 엎드려서 쏘는 진지 3곳 · 관문 셋을 두드려 부수고 마당으로 들어옵니다 · 웨이브 사이에 탄약 보급과 수리"},   # (2-N, 1.107.0: it is never cleared, how far you held is what counts)
 	25: {"name": "강릉 공군 기지", "enemy": "raid", "goal": 100, "unit": "대", "label": "적기", "intro": "남북전쟁의 첫 아침 · 주인공은 발칸포 부사수, 일병 " + HERO + " · 폭격이 휩쓸고 간 공군 기지로 드론과 적기 100대가 다섯 번에 나눠 옵니다 · 발칸포 자리에 앉아 막아 내세요 · 큰 표적은 신궁에 맡길 수 있습니다 · 기지 방어도가 0이 되면 패배"},   # (최종장1, 1.110.0: the owner's)
-	30: {"name": "강릉 앞바다 해안 진지", "enemy": "raid", "goal": 128, "unit": "대", "label": "적기", "intro": "남북전쟁의 첫날 밤 · 북동풍이 부는 밤 22시, 적은 동해 바다 쪽에서 옵니다 · 네 대의 발칸 가운데 하나에 앉아 사령부의 무전을 듣고, 조명탄으로 밝히고, 쏘세요 · 5분을 버티면 비호가 와서 도와줍니다 · 활주로가 0이 되면 패배"},   # (최종장2, (다음 버전): the owner's; NightRaid)
+	30: {"name": "강릉 앞바다 해안 진지", "enemy": "raid", "goal": 128, "unit": "대", "label": "적기", "intro": "남북전쟁의 첫날 밤 · 북동풍이 부는 밤 22시, 적은 동해 바다 쪽에서 옵니다 · 네 대의 발칸 가운데 하나에 앉아 사령부의 무전을 듣고, 조명탄으로 밝히고, 쏘세요 · 5분을 버티면 비호가 와서 도와줍니다 · 활주로가 0이 되면 패배"},   # (최종장2, 1.121.0: the owner's; NightRaid)
 	26: {"name": "강릉 공군 기지", "enemy": "", "goal": 0, "unit": "", "label": "", "intro": ""},   # (Store.ST_FIELD: a place to walk through and nobody in it, kept for a later stage; only the tests and final_show open it)
 	3: {"name": "동물 연구소", "enemy": "animal", "goal": 48, "unit": "마리", "label": "동물", "intro": "우리 10개 · 10초 뒤 첫 우리가 열리고 15초마다 하나씩 · 얼룩말 → 기린 → 코끼리 순서로 올라탈 수 있음 · 보스 고릴라는 방탄유리 우리에"},
 	7: {"name": "사파리 감시탑", "enemy": "animal", "goal": 93, "unit": "마리", "label": "동물", "intro": "넓은 사파리의 동물 93마리 · 5분 뒤 모두 가운데 감시탑으로 습격 · 탑 체력 10,000 · 기린은 긴 목으로 탑 위까지 칩니다"},
@@ -41,7 +41,7 @@ const MEN := {1: "elder", 6: "elder", 5: "saber", 24: "saber"}
 const HERO := "봉준서"
 const BOSS := {
 	1: {"type": "thug", "name": "조직 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},
-	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.11, "hp": 3200, "dmgMul": 1.0, "helmet": true, "look": "saber", "kit": "saber"},   # (1.107.0, the owner's: the man with one light-saber, about 2 m tall; one cut of it is the 300 every light-saber's is; 다음 버전, the owner's: twice the health it had, 1,600)
+	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.11, "hp": 3200, "dmgMul": 1.0, "helmet": true, "look": "saber", "kit": "saber"},   # (1.107.0, the owner's: the man with one light-saber, about 2 m tall; one cut of it is the 300 every light-saber's is; 1.121.0, the owner's: twice the health it had, 1,600)
 	2: {"type": "zombie", "name": "거대 좀비", "josa": "가", "scale": 1.7, "hp": 2200, "dmgMul": 1.0},
 	3: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
@@ -49,7 +49,7 @@ const BOSS := {
 	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 30000, "dmgMul": 1.0},   # (2-2: Colossus, 1.102.0)
 	28: {"type": "thug", "name": "김정은", "josa": "이", "scale": 1.0, "hp": 6000, "dmgMul": 1.0, "kit": "deagle"},   # (8-1, 1.117.0: on his throne, Palace.populate)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
-	24: {"type": "thug", "name": "쌍검 두목", "josa": "이", "scale": 1.2, "hp": 50000, "dmgMul": 1.0, "look": "saber", "kit": "duel"},   # (1-3, 1.107.0: fought with the light-saber alone, Duel; about 2.2 m; 다음 버전, the owner's: ten times the health it had, 5,000)
+	24: {"type": "thug", "name": "쌍검 두목", "josa": "이", "scale": 1.2, "hp": 50000, "dmgMul": 1.0, "look": "saber", "kit": "duel"},   # (1-3, 1.107.0: fought with the light-saber alone, Duel; about 2.2 m; 1.121.0, the owner's: ten times the health it had, 5,000)
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
 }
@@ -259,7 +259,7 @@ func begin(stage_: int) -> void:
 		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
 		elif e.type == "gdrone": tiny.append_array(QueenArt.warm(e.art))
 		elif e.type == "patrol": tiny.append_array(PatrolArt.warm(e.art)); enemies.robots.kicks().warm(e.pos)
-		elif e.art is GorillaArt.Rig: tiny.append_array(GorillaArt.warm(e.art))   # (the ones he calls come down in the middle of the fight, (다음 버전))
+		elif e.art is GorillaArt.Rig: tiny.append_array(GorillaArt.warm(e.art))   # (the ones he calls come down in the middle of the fight, 1.121.0)
 		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else (LionArt.warm(e.art) if e.art is LionArt.Rig else RhinoArt.warm(e.art)))
 	if duel != null: tiny.append_array(duel.marks.warm())
 	if enemies.colossus != null: tiny.append_array(enemies.colossus.warm())   # (2-2's giant: his other meshes, the road's wave and what he breaks, 1.102.0)
@@ -585,7 +585,7 @@ func mite_answer(spare: bool) -> void:
 	if ended or boss == null or not boss.alive: return
 	enemies.robots._mite().answer(boss, spare)
 	say_feed("응애를 살려 주었습니다" if spare else "응애를 처치하기로 했습니다")
-## what 응애 is to do, changed in a fight (1.85.0, the owner's: "AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해"; (다음 버전),
+## what 응애 is to do, changed in a fight (1.85.0, the owner's: "AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해"; 1.121.0,
 ## the owner's: "아에 수납하고 혼자 싸울수 있게도 해줘. 자율,협동,수납"): the one picked in the pause menu (Ui), or the next of the
 ## three (T, a pad's D-pad left: main), kept with the settings; 응애 says so. Nothing without 응애; in 1-3, where it only looks on, T
 ## has it say that and no more

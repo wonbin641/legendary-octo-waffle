@@ -55,7 +55,7 @@ func _rooms() -> void:
 func gone() -> void:
 	for q: Array in sitters: q[0].gone()
 	sitters.clear(); _tufts.clear(); _reach.clear(); Phys.land = null; super.gone()
-## The fight that was here, 1.110.0 to 1.119.0, the owner had taken out (다음 버전, "최종장2의 맵만남기고 스테이즈는삭제하라고해"), and the place
+## The fight that was here, 1.110.0 to 1.119.0, the owner had taken out (1.121.0, "최종장2의 맵만남기고 스테이즈는삭제하라고해"), and the place
 ## kept for later ("맵은 최종장2에 쓸것이 아니야. 나중에 쓸거니까"): no stage opens it (Store.ST_FIELD), and res://art/field goes into no
 ## build (export_presets.cfg) till one does. It is seen with tests/final_show.tscn -- --stage=26, and its tests go on running.
 ## a run begun (Game.populate): the ridge manned once

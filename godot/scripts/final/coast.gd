@@ -1,6 +1,6 @@
 class_name Coast
 extends Airbase
-## Stage 최종장2's place ((다음 버전), the owner's: "발칸 야간사격", "발칸과 발칸은 종심으로부터 서로12m 떨어지게 4대를 배치하고,
+## Stage 최종장2's place (1.121.0, the owner's: "발칸 야간사격", "발칸과 발칸은 종심으로부터 서로12m 떨어지게 4대를 배치하고,
 ## 발칸 20m 정도 뒤쪽에 신궁1대를 배치해 … 발칸포대 언덕의 높이는 해수면으로부터 15m정도이고 모래주머니는1m정도 높이로 발칸 주위에
 ## 쌓아"): a bluff over the East Sea on the war's first night. Four Vulcans in a row on it, twelve metres from middle to middle, each in
 ## a ring of sandbags open at the back; twenty metres behind them the Singung's post, a block 5 by 5 and 6 m high with the stair

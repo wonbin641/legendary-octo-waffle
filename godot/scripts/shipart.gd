@@ -84,7 +84,7 @@ static func shine_tex(nm: String) -> ImageTexture:
 # =====================================================================================================================
 # the shaders
 # =====================================================================================================================
-## how much of the light traced for it is shown (다음 버전, the owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘"). As it was made it
+## how much of the light traced for it is shown (1.121.0, the owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘"). As it was made it
 ## filled the screen with strong orange, rows of lamps burnt out white in it, and neither a white robot nor a dark drone stood out of
 ## that. Its red is taken down the most (so gold stays gold: less of all three alike and it goes rusty), the brightest of it a little
 ## more than the rest; the big rooms, lit from more sides, more than the corridor (SOFT_BY). A gun's flash and an explosion light the
@@ -156,7 +156,7 @@ void vertex() {
 	if (m == 3 && k == 1) { v_par.y = 4.0; v_par.z = 1.0; v_gain.y *= PAD_K; }   // (the padded door has a square of its own)
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; $SPOT
 }
-vec3 glow_of(int k, vec2 uv) {   // a light's own look: brightest along its middle, amber at its edges. Only as bright as it takes to look lit (until 다음 버전 two to three times what the screen can show: white bars with a haze round them)
+vec3 glow_of(int k, vec2 uv) {   // a light's own look: brightest along its middle, amber at its edges. Only as bright as it takes to look lit (until 1.121.0 two to three times what the screen can show: white bars with a haze round them)
 	float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)); float c = smoothstep(0.0, 0.5, e);
 	if (k == 1) return vec3(0.46, 0.245, 0.095);   // (the lines at the walls' feet and along the steps: there are hundreds)
 	if (k == 5) return vec3(1.0, 0.042, 0.016) * (1.5 + 0.5 * c);
@@ -461,7 +461,7 @@ void fragment() {
 	float nv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0); float a = atan(at.z, at.x) / 6.2831853;
 	float n1 = texture(noise_tex, vec2(a * 2.0 + at.y * 0.021, at.y * 0.055 - TIME * 0.16)).b; float n2 = texture(noise_tex, vec2(a * 4.0 - at.y * 0.043, at.y * 0.13 - TIME * 0.43)).b;
 	float v = 0.72 + 0.46 * smoothstep(0.30, 0.75, n1 * 0.6 + n2 * 0.4); float hot = pow(nv, 2.5);
-	ALBEDO = albedo_of(mix(col * vec3(0.95, 0.60, 0.30), (col * 0.75 + max(col.r, max(col.g, col.b)) * 0.25) * vec3(1.45, 1.05, 0.62), hot) * (v * 0.5));   // (half as bright since 다음 버전: a white bar down the middle of the hall, and 응애 before it)
+	ALBEDO = albedo_of(mix(col * vec3(0.95, 0.60, 0.30), (col * 0.75 + max(col.r, max(col.g, col.b)) * 0.25) * vec3(1.45, 1.05, 0.62), hot) * (v * 0.5));   // (half as bright since 1.121.0: a white bar down the middle of the hall, and 응애 before it)
 }
 """
 ## upright panes with all their corners cut: each [x, half its width, its foot, its top, the corners' cut], facing +z

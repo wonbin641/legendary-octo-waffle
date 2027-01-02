@@ -167,7 +167,7 @@ func _ready() -> void:
 	await _queen_check()   # (1.102.0: stage 4-2's queen bee drawn, after them all)
 	await _tame_check()   # (1.104.0: the green line round the animals you have tamed, drawn, after them all)
 	await _ship_check()   # (1.107.0: stage 4's ship drawn, after them all)
-	await _ship_dazzle_check()   # ((다음 버전): it does not dazzle, and its enemies stand out of it)
+	await _ship_dazzle_check()   # (1.121.0: it does not dazzle, and its enemies stand out of it)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1336,7 +1336,7 @@ func _queen_check() -> void:
 		var c := whole.get_pixel(int(tail.x), y); var k: String = "yellow" if yellow.call(c) else ("black" if c.r + c.g + c.b < 0.45 and none.get_pixel(int(tail.x), y) != c else ""); if k != "" and k != was: bands += 1; was = k
 	var look := [_apart(whole, none, mid), _apart(whole, shorn, mid), _apart(shorn, bare, all), _share(whole, mid, yellow), _share(whole, mid, func(c: Color) -> bool: return minf(c.r, minf(c.g, c.b)) > 0.75), bands]
 	var gold := func(c: Color) -> bool: return c.r > 0.8 and c.g > 0.5 and c.b < c.r * 0.8
-	var hot := func(c: Color) -> bool: return c.r > 0.8 and c.g > 0.45 and c.r > c.b * 1.2   # (0.9 before (다음 버전): by that half of what was counted was her own yellow, a little lighter in the fire's light; the whiter light on her since then has it there without any fire. The fire itself is what it was, 0.31 % of the picture then and now)
+	var hot := func(c: Color) -> bool: return c.r > 0.8 and c.g > 0.45 and c.r > c.b * 1.2   # (0.9 before 1.121.0: by that half of what was counted was her own yellow, a little lighter in the fire's light; the whiter light on her since then has it there without any fire. The fire itself is what it was, 0.31 % of the picture then and now)
 	var L := {}
 	lead.call("charge", 0.0, 2.2); var a: Array = await with_and_without.call(fx); L.gather = [_apart(a[0], a[1], all), _share_new(a[0], a[1], all, gold)]
 	lead.call("charge", 2.2, 2.55); a = await with_and_without.call(fx); L.burst = [_apart(a[0], a[1], all), _mean(a[0], a[1], all).snappedf(0.0001)]
@@ -1466,7 +1466,7 @@ func _ship_check() -> void:
 	check("4-3 (1.107.0, the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out, and is white, not grey", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.78 and q[1] < 0.88 and q[2] < 0.12), hull)
 	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
-## (다음 버전) the ship does not dazzle, and who is in it stands out of it (the owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘"), by the
+## 1.121.0 the ship does not dazzle, and who is in it stands out of it (the owner's: "지금 우주선 화면이 너무 눈부셔. 그래서 적이 잘 안보여. 개선해줘"), by the
 ## renderer it is run with, at 높음 (from there up what is bright has a haze round it). First its rooms with nobody in them, from where you walk in 4-1, 4-2 and
 ## 4-3: how much of the picture is near white, how much as bright as the screen gets in any colour (a strong orange dazzles as white does: that was 5 to 19 % of
 ## it), how light it is on the whole; and the same as the strongest of the guns goes off beside a wall (13 % of the picture as bright as it gets). Then its enemies,
@@ -1520,7 +1520,7 @@ func _ship_dazzle_check() -> void:
 	e = first.call("patrol"); put.call(e, Vector3(33.0, 0.0, -128.0), -2.4); foes.hall = await seen.call(e, Vector3(24.0, 1.62, -106.0), Vector3(33.0, 1.1, -128.0), 40.0)
 	e = first.call("mine"); put.call(e, Vector3(33.0, Phys.ground_at(33.0, 1.0, -128.0, 0.3), -128.0)); e.bs = "run"; main.enemies.robots._mine_legs(e, 0.03, 8.5); foes.mine = await seen.call(e, Vector3(33.0, Phys.ground_at(33.0, 1.0, -124.5, 0.3) + 1.62, -124.5), e.pos + Vector3(0, 0.1, 0), 60.0)   # (awake, and after you)
 	e = main.game.boss; foes.mite = await seen.call(e, Vector3(66.5, 1.62, -108.0), Vector3(66.5, -4.0, -145.0), 60.0)
-	check("the ship does not dazzle, drawn by %s ((다음 버전), the owner's: \"지금 우주선 화면이 너무 눈부셔\"): from where you walk in 4-1, 4-2 and 4-3 next to nothing of the picture is near white or as bright as the screen gets, nor when the strongest gun goes off by a wall (its flash 0.6 times what it is elsewhere), and it is still a lit place (%% near white, %% as bright as it gets, mean brightness)" % RenderingServer.get_current_rendering_method(),
+	check("the ship does not dazzle, drawn by %s (1.121.0, the owner's: \"지금 우주선 화면이 너무 눈부셔\"): from where you walk in 4-1, 4-2 and 4-3 next to nothing of the picture is near white or as bright as the screen gets, nor when the strongest gun goes off by a wall (its flash 0.6 times what it is elsewhere), and it is still a lit place (%% near white, %% as bright as it gets, mean brightness)" % RenderingServer.get_current_rendering_method(),
 		out.values().all(func(q: Array) -> bool: return q[0] < 0.5 and q[1] < 1.5 and q[2] > 0.10 and q[2] < 0.24) and absf(own - 0.6) < 0.01, [out, own])
 	check("...and who is in it stands out of it (\"그래서 적이 잘 안보여\"): the white robot in the corridor and on the hall's steps is several times as light as what is behind it, the dark drone, a spider mine once it is awake and 응애's robot are lighter than it too (points, how many times as light, how far off in colour)",
 		foes.patrol[0] > 800 and foes.patrol[1] > 9.0 and foes.drone[0] > 400 and foes.drone[1] > 3.0 and foes.hall[0] > 500 and foes.hall[1] > 5.0 and foes.mine[0] > 1000 and foes.mine[1] > 1.6 and foes.mite[0] > 25000 and foes.mite[1] > 1.4, foes)
@@ -1554,7 +1554,7 @@ func _patrol_check() -> void:
 				var hi := maxf(c.r, maxf(c.g, c.b)); var lo := minf(c.r, minf(c.g, c.b)); n += 1; pale += 1 if lo > 0.42 and hi - lo < 0.25 else 0; dark += 1 if hi < 0.22 else 0; burnt += 1 if lo > 0.97 else 0; tone += Vector3(c.r, c.g, c.b)
 		var m := maxf(n, 1.0); return [n, snappedf(pale / m, 0.001), snappedf(dark / m, 0.001), snappedf(burnt / m, 0.001), (tone / m).snappedf(0.001)]
 	var blue := func(c: Color) -> bool: return c.b > 0.6 and c.b > c.r * 1.25 and c.b >= c.g
-	var gold := func(c: Color) -> bool: return c.r > 0.7 and c.g > 0.42 and c.b < c.r * 0.85   # (0.85 and 0.5 until the ship's walls were softened, (다음 버전): the strands are laid over the wall behind them, the sparks added to it, and it no longer lifts them so far)
+	var gold := func(c: Color) -> bool: return c.r > 0.7 and c.g > 0.42 and c.b < c.r * 0.85   # (0.85 and 0.5 until the ship's walls were softened, 1.121.0: the strands are laid over the wall behind them, the sparks added to it, and it no longer lifts them so far)
 	var eyes := func() -> Rect2: var p := cam.unproject_position(r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.845, 0.09))) / W; return Rect2(p - Vector2(0.035, 0.04), Vector2(0.07, 0.08))
 	# ---- itself, its fists up
 	stand.call(Vector3(0.25, 1.45, 2.5), Vector3(0, 1.02, 0), 50.0); lead.call("", 0.0, 1.2); var whole: Image = await pic.call(); r.mi.visible = false; var none: Image = await pic.call(); r.mi.visible = true
@@ -2026,7 +2026,7 @@ func _worn_check() -> void:
 	var look := func(from: Vector3, to: Vector3) -> void:
 		var cam: Camera3D = main.cam; cam.fov = 75.0; cam.position = from; cam.look_at(to); main.player.pos = Vector3(from.x, 0.0, from.z)
 		for i in 5: w.update_world(0.2, 1.0, 0, 9.0)
-	# ((다음 버전)) the number on the ground from where one stands, 7 m before it: how much darker (on snow; on the wet asphalt lighter) each part of its
+	# (1.121.0) the number on the ground from where one stands, 7 m before it: how much darker (on snow; on the wet asphalt lighter) each part of its
 	# two figures is than the ground beside it, ten parts round the 0 and five down the 1, as a share of the lighter one: [the least, the mean, all of them]
 	var mask := (load("res://art/stage1/stencil_01.webp") as Texture2D).get_image(); var read := {}
 	var figures := func(dark: bool) -> Array:
@@ -2055,7 +2055,7 @@ func _worn_check() -> void:
 		var q: Array = await measure.call(them, a, b)
 		seen[Store.STAGE_TAG[st]] = q.slice(0, 4); ok = ok and q[0] > 0.15 and q[5] and q[1] < 0.33 and q[2] < 0.06 and q[3] < 0.02
 		if b != null: wear = q[4]
-		for what: String in WORN_YARD_VIEWS.get(st, {}):   # (the cranes by their names, so that any look of theirs can be put to this: till (다음 버전) by how big they were, and each is bent now)
+		for what: String in WORN_YARD_VIEWS.get(st, {}):   # (the cranes by their names, so that any look of theirs can be put to this: till 1.121.0 by how big they were, and each is bent now)
 			var those := [w.crate_mmi] if what == "crate" else w.group.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.name.begins_with("Crane_"))
 			look.call(WORN_YARD_VIEWS[st][what][0], WORN_YARD_VIEWS[st][what][1]); var y: Array = await measure.call(those, await shot.call(), null)
 			yard["%s, %s" % [Store.STAGE_TAG[st], what]] = y.slice(0, 4); yard_ok = yard_ok and y[0] > 0.10 and y[5] and y[1] < 0.42 and y[2] < 0.06 and y[3] < 0.08
@@ -2064,5 +2064,5 @@ func _worn_check() -> void:
 	check("1.107.0: the docks' containers (%s) are faded and dull in the finished picture of 1, 1-1, 1-2 and 1-3 (the owner's: \"너무 새것같고 반짝거리고 채도가 너무 높아\"): their colour a third of the strongest at most, hardly any of it strong (0.6), hardly any of them glaring white (the share of the picture, the mean strength, the share that is strong, the share that glares)" % how, ok and seen.size() == 4, seen)
 	check("1.107.0: and old (%s): rust, dirt, scrapes and patches change what is seen on a fifth of them and more in stage 1's view" % how, wear > 0.2, wear)
 	check("1.107.0: the yellow cranes and the wooden crates beside them (%s) are as faded and dull (the owner's \"어\" to \"이것도 같은 느낌으로 낡게 만들까요?\"): their colour's strength 0.42 at most, hardly any of it strong, next to none glaring (measured as the containers are, in 1 and 1-2)" % how, yard_ok and yard.size() == 4, yard)
-	check("(다음 버전): the number painted on the ground (%s) is worn and still reads 01 in the finished picture, from where one stands before it: every part of both figures stands out from the ground beside it, on the snow of 1 and on the wet asphalt of 1-2 (the owner's \"낡게 해 … 바닥 숫자는01로\")" % how, read.size() == 2 and read.values().all(func(q: Array) -> bool: return (q[2] as Dictionary).size() == 15 and q[0] > 0.03 and q[1] > 0.10), read)
+	check("1.121.0: the number painted on the ground (%s) is worn and still reads 01 in the finished picture, from where one stands before it: every part of both figures stands out from the ground beside it, on the snow of 1 and on the wet asphalt of 1-2 (the owner's \"낡게 해 … 바닥 숫자는01로\")" % how, read.size() == 2 and read.values().all(func(q: Array) -> bool: return (q[2] as Dictionary).size() == 15 and q[0] > 0.03 and q[1] > 0.10), read)
 	main.to_menu(); await _frames(2)

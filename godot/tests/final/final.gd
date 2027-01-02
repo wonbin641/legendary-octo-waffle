@@ -1501,7 +1501,7 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	# ---- the stage and its map ----
 	var kinds := {}
 	for e in en.list: kinds[e.type] = int(kinds.get(e.type, 0)) + 1
-	final_check("stage 6-1 is the elves' Silverwood: a strip more than seven times as long as it is wide (338 m by 44; 308 until (다음 버전), when the owner had its crags made twice as long), walked from the west end, where you start on a terrace facing east, to the Archmage's tower at the east end; a ravine across it; 60 elves at their posts (32 crossbows, 13 blade dancers, 9 longbows, 6 mages) and the Archmage",
+	final_check("stage 6-1 is the elves' Silverwood: a strip more than seven times as long as it is wide (338 m by 44; 308 until 1.121.0, when the owner had its crags made twice as long), walked from the west end, where you start on a terrace facing east, to the Archmage's tower at the east end; a ravine across it; 60 elves at their posts (32 crossbows, 13 blade dancers, 9 longbows, 6 mages) and the Archmage",
 		World.stage_kind(10) == "wood" and W != null and ElfWood.X1 - ElfWood.X0 == 338.0 and ElfWood.WZ == 22.0 and ElfWood.COURT - ElfWood.PIT_X1 == 60.0 and Phys.HALF == ElfWood.HALF and absf(pl.pos.x - (ElfWood.X0 + 8.0)) < 0.01 and absf(pl.pos.y - ElfWood.START_Y) < 0.01
 		and absf(-sin(pl.yaw) - 1.0) < 1e-6 and Phys.floor_y(67.0, 10.0) == ElfWood.PIT_Y and Phys.floor_y(40.0, 10.0) == 0.0 and gm.goal == 61 and en.list.size() == 61
 		and kinds == {"elf_ranger": 32, "elf_blade": 13, "elf_sniper": 9, "elf_mage": 6, "archmage": 1} and gm.boss != null and gm.boss.type == "archmage" and absf(gm.boss.pos.y - ElfWood.T_F3) < 0.01, [kinds, pl.pos])
@@ -1570,7 +1570,7 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	pl.pos = Vector3(ElfWood.WELL.x + 9.0, 0.0, ElfWood.WELL.z); _wood_hp(gm, pl, 400.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_out := pl.hp; var hid_out := W.hides(pl, 20.0)
 	var air_out := w.air_k(); var mist_out := W.mist; var air_d0: float = float(w.fog_mat.get_shader_parameter("density"))
 	_wood_tick(gm, en, pl, g, pr, w, cam, 4.5); var mist_off := W.mist
-	final_check("the moonwell: its water mends you 30 a second (the owner's, 1.33.0: twice the 15 it was; never past full: the elf's 1000 here, (다음 버전)), nowhere else does anything; hold it five seconds and mist rises over the pavilion, in which nobody farther off than 9 m sees you until you fire (two seconds, then hidden again); out of the water the mist thins away",
+	final_check("the moonwell: its water mends you 30 a second (the owner's, 1.33.0: twice the 15 it was; never past full: the elf's 1000 here, 1.121.0), nowhere else does anything; hold it five seconds and mist rises over the pavilion, in which nobody farther off than 9 m sees you until you fire (two seconds, then hidden again); out of the water the mist thins away",
 		absf(well_hp - 460.0) < 1.0 and is_equal_approx(ElfWood.WELL_HEAL, 30.0) and mist_2s == 0.0 and not hid_2s and mist_on == 1.0 and hid_far and not hid_near and not hid_shot and hid_again and full_hp == 1000.0 and well_full == full_hp and well_out == 400.0 and not hid_out and mist_off == 0.0,
 		[well_hp, mist_2s, mist_on, hid_far, hid_near, hid_shot, hid_again, full_hp, well_full, well_out, mist_off])
 	final_check("inside the moonwell's mist the air itself thickens (the owner's, 1.33.0: so you cannot see ahead): the fog drawn to the mist's pale colour, half gone at 2.8 m and all at 5; a step out of its dome and the stage's own air again, though the mist itself still hangs there",
@@ -1645,7 +1645,7 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	la.sway = 0.05; pl.reset(lat.x, lat.z, -PI / 2.0); pl.pos.y = 0.0; g.reset(["pistol"]); g.cur = "pistol"; g.cooldown = 0.0; pl.yaw = 0.0; pl.pitch = 0.0; pl.pos = Vector3(lat.x, lat.y - Player.EYE - 0.3, lat.z + 8.0); pl.update(0.0, cam, 0.0)
 	g.fire(Vector3(0, 0, -1)); var lan_gun := float(la.sway)
 	la.sway = 0.05; pl.pos = Vector3(lat.x, lat.y - 1.2, lat.z + 1.0); pl.vel = Vector3(7.0, 0, 0); W.update(1.0 / 30.0, pl); var lan_run := float(la.sway) > 0.05
-	final_check("the lanterns on their threads (20; 18 until the crags were made twice as long, (다음 버전)): a shot that passes within a metre of one sets it swinging (a missed shot from your gun does), and so does running close by; one farther off hangs still",
+	final_check("the lanterns on their threads (20; 18 until the crags were made twice as long, 1.121.0): a shot that passes within a metre of one sets it swinging (a missed shot from your gun does), and so does running close by; one farther off hangs still",
 		W.lanterns.size() == 20 and absf(lan_shot[0] - 0.6) < 1e-6 and absf(lan_shot[1] - 0.05) < 1e-6 and absf(lan_gun - 0.6) < 1e-6 and lan_run, [lan_shot, lan_gun, lan_run])
 	# the amplifying circle
 	pl.reset(-60.0, 0.0, 0.0); _wood_alone(en); fk.clear(); pr.clear()
@@ -2105,7 +2105,7 @@ func _plain_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: W
 	final_check("6-2's map: a square of grass 144 m a side inside cliffs (you are stopped at 72 m), a landmark in each corner 50 m out both ways (the elves' north-west, the dwarves' north-east, the orcs' south-west, the demons' south-east), each landmark's boxes carrying it, groves and boulders for cover, and waypoints over the open ground with a way across",
 		corners_ok and spots_ok and walled and boxed and rm.ai.nodes.size() > 150 and way.size() >= 2 and P.trees.size() > 20 and P.rocks.size() >= 20, [corners_ok, spots_ok, walled, boxed, rm.ai.nodes.size(), way.size(), P.trees.size(), P.rocks.size()])
 	# ---- who stands on it first ----
-	# (the four peoples' rows, (다음 버전): twelve of each; you behind yours. What the landmarks do is looked at with them off the field, for one calls nobody while three of its own stand)
+	# (the four peoples' rows, 1.121.0: twelve of each; you behind yours. What the landmarks do is looked at with them off the field, for one calls nobody while three of its own stand)
 	var lone: bool = rm.all.size() == 49 and Races.ORDER.all(func(r): return md.row_of(r).size() == 12) and me.race == "orc" and md.mine == "orc" and md.halls.orc.team == "us" and ["elf", "dwarf", "demon"].all(func(r): return md.halls[r].team == "them")
 	var at_home: bool = me.pos.distance_to(-BannerPlain.front("orc") * (BannerPlain.ROW + ModePlain.BEHIND)) < 0.1
 	var prep0 := md.phase == "prep" and absf(md.phase_t - ModePlain.PREP) < 0.5 and md.altar_ok() and md.held(me)

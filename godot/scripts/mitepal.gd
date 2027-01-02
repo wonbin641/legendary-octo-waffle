@@ -19,7 +19,7 @@ extends Node3D
 ##   자율 (free): it goes its own way within LEASH of you, hunting whoever it sees (one who has not noticed you too: its
 ##     shots wake him and those near him, as yours do), keeping RANGE from whom it fights and stepping aside now and then
 ##     (where it still sees him); out of its sight he is hunted a while (HUNT); with nobody to fight it scouts ahead of you;
-##   수납 (stow; (다음 버전), the owner's: "응애 데리고 다닐때 아에 수납하고 혼자 싸울수 있게도 해줘. 자율,협동,수납 이렇게 메뉴에
+##   수납 (stow; 1.121.0, the owner's: "응애 데리고 다닐때 아에 수납하고 혼자 싸울수 있게도 해줘. 자율,협동,수납 이렇게 메뉴에
 ##     놓으면 될꺼야"): put away in your pack, and you fight alone. From the moment it is chosen nothing of 응애 is in the fight: it
 ##     shoots nobody, nobody goes for it, no round or blast reaches it, and it is gone in a puff (POP). 자율 or 협동 chosen again it
 ##     is back before you, where you see it, with the health it had (put away it mends nothing). One that has fallen stays fallen

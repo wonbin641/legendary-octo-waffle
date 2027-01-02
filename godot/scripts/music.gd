@@ -117,7 +117,7 @@ var _n := {}; var _o := {}   # layer -> its player, the march's and the overtime
 var _lobby: AudioStreamPlayer; var _leadin: AudioStreamPlayer; var _shot: Array[AudioStreamPlayer] = []; var _next_shot := 0
 var queen := QueenMusic.new()   # 4-2's queen bee: her ways' own music (queenmusic.gd, 1.102.0)
 var final := FinalMusic.new()   # 최종장's: its film's, its fight's three stems, its ends' (final/finalmusic.gd, 1.110.0)
-var final2 := FinalMusic.new(2)   # ...and 최종장2's, the night's ((다음 버전))
+var final2 := FinalMusic.new(2)   # ...and 최종장2's, the night's (1.121.0)
 var war := WarMusic.new()       # stage 8's war: the outbreak, the counter-attack, the end (warmusic.gd, 1.117.0)
 var _streams := {}
 var _db := {}                # player -> the volume last set (fewer calls into the web's audio)

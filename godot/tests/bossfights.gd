@@ -228,7 +228,7 @@ func _duelist() -> void:
 	# a yellow one on your guard; and with it brought up just before the blow lands
 	var guarded: Array = blow.call("twin", 2.6, func() -> void: g.ads_held = true); yes("a yellow blow on your guard", not guarded.is_empty() and guarded.all(func(x: float) -> bool: return absf(x - nums(at.twin[4])[0] * nums(note("막기"))[0] / 100.0) < 0.2), guarded)
 	var parried: int = D.tally.parry; var thrown: Array = blow.call("twin", 2.6, func() -> void: g.ads_held = left.call() < 0.15); yes("...and thrown back", thrown == [] and D.tally.parry > parried, [thrown, D.tally.parry])
-	# your own cuts (다음 버전): what each of the three takes as he gets his breath after a yellow one and after a red one, and into his crossed blades as he
+	# your own cuts 1.121.0: what each of the three takes as he gets his breath after a yellow one and after a red one, and into his crossed blades as he
 	# walks: nothing, and for how long nothing you press does a thing, in both modes; what is open after each of his
 	var cut := func(k: int, how: String) -> Array:
 		put.call(2.2); if how != "walks": D._to_rest(3.0, how == "red")
@@ -244,7 +244,7 @@ func _duelist() -> void:
 		var yellow: Array = cut.call(k, "yellow"); var red_: Array = cut.call(k, "red"); var held: Array = cut.call(k, "walks")
 		same("your cut %d, after a yellow blow" % (k + 1), each[k], yellow[0], 0.1); same("...after a red one", each[k] * deep, red_[0], 0.1); same("...into his crossed blades", stuck[0], held[0], 0.0); same("...and how long you do nothing", stuck[1], held[1], 0.09); same("...whatever you press", 0, held[2], 0.0)
 	Store.save.mode = "easy"; Store.save.top = "easy"; var soft: Array = cut.call(0, "walks"); Store.save.mode = "hard"; Store.save.top = "hard"; same("in 이지모드: into his blades", stuck[0], soft[0], 0.0); same("...how long you do nothing", stuck[2], soft[1], 0.09)
-	# ...and from how far off a cut brought in to him at a run is not caught (다음 버전, C-ㅁ-16)
+	# ...and from how far off a cut brought in to him at a run is not caught (1.121.0, C-ㅁ-16)
 	var from := func(gap: float) -> float:
 		put.call(gap); D.combo = 0; D.idle = 9.0; b.hp = b.max_hp * 0.4; var h0: float = b.hp; g.trigger_edge = true
 		for i in int(0.4 / DT):
@@ -480,7 +480,7 @@ func _shocks(k: Dictionary) -> void:
 		if str(k.mv) == "": b.pos = room
 		if str(k.mv) in ["lean", "roll"]: k.mv = "", func(p: Vector3) -> bool: return KsMatryoshka._shocks.any(func(s: Dictionary) -> bool: var o := flat(p, s.at) - float(s.r); return o > 1.6 and o < 3.4)))); b.pos = room; k.mv = ""; k.rest = 0.0
 ## her roll: as far as the page says it comes, and gone by beside you; and what it costs one who stands in its way, left to be pushed before her as the game does
-## it (`run` would put you back where you stood each step): the page's 40, once, and shoved well back, at 60 frames a second and at 144 (다음 버전):
+## it (`run` would put you back where you stood each step): the page's 40, once, and shoved well back, at 60 frames a second and at 144 1.121.0:
 ## until then she stopped a hand's breadth short of striking and only pushed (C-ㅂ-17). Walking aside from when she leans, as the page says: nothing
 func _rolls(k: Dictionary) -> void:
 	var room: Vector3 = b.pos; var r := row("구르기"); var you := Vector3(0, 0.25, 14.0); var begin := func(at: Vector3) -> void: b.pos = Vector3(0, 0.25, 0); k.mv = ""; k.rest = 0.0; b.yaw = 0.0; KsMatryoshka._begin_roll(b, at)

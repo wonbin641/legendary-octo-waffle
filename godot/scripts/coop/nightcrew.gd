@@ -1,6 +1,6 @@
 class_name CrewNight
 extends CrewRaid
-## 최종장2's night in 협동 ((다음 버전)): as the day's raid (CrewRaid), with what is of the night's own (NightRaid):
+## 최종장2's night in 협동 (1.121.0): as the day's raid (CrewRaid), with what is of the night's own (NightRaid):
 ##
 ##   guns   all four are the army's: the host has the one the film leaves him in, each friend one of the other three, and the
 ##          battery's own men what is left. When a friend goes, a man comes for his

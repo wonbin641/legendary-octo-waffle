@@ -2052,7 +2052,7 @@ DUEL = {
     'duel_whirl': lambda: [beam(1.15, lambda t: 90 + 78 * max(0.0, math.sin(2 * math.pi * 2.15 * t - 0.6)) ** 1.5, lambda t: 0.95 * (0.25 + 0.75 * max(0.0, math.sin(2 * math.pi * 2.15 * t - 0.6)) ** 1.5) * min(1.0, t / 0.05) * min(1.0, (1.15 - t) / 0.2))]
         + [swept(9960 + k, 1.15, 'bandpass', 0.9, lambda t, a=a: 420 + 1500 * BUMP(t, a, 0.08), lambda t, a=a: 1.2 * BUMP(t, a, 0.075)) for k, a in enumerate((0.16, 0.625, 1.0))],
     'duel_slam': lambda: thud(9966, 1.15, 96, 34, 0.36, 700.0) + [NO(9968, 0.03, 'bandpass', 2400, 1100, 0.8, 1.6), NO(9969, 0.26, 'lowpass', 1500, 200, 0.7, 1.2)] + crackle(9970, 0.5, 80.0, 0.5, 0.01, 3300.0),
-    # your blade caught on his crossed two and thrown back (튕김, 다음 버전): the clash with a knock under it, your own hum flung up and
+    # your blade caught on his crossed two and thrown back (튕김, 1.121.0): the clash with a knock under it, your own hum flung up and
     # sagging away with the shudder of the blow still in it, the air of the blade going back, and once more as it is gathered in
     **takes('duel_thrown', lambda s, h: blades(s, 0.92 * h, 1.05) + [T('sine', 128 * h, 46, 0.2, 1.15), beam(0.62, lambda t: h * (76 + 150 * math.exp(-t / 0.06) + 16 * BUMP(t, 0.42, 0.09)), lambda t: (1.05 * math.exp(-t / 0.13) + 0.3 * BUMP(t, 0.42, 0.09)) * (0.62 + 0.38 * math.cos(2 * math.pi * 26 * t)) * min(1.0, t / 0.006)),
         swept(s + 3, 0.34, 'bandpass', 0.9, lambda t: h * (620 + 1500 * BUMP(t, 0.075, 0.05)), lambda t: 1.0 * BUMP(t, 0.085, 0.045))], (9974, 1.0), (9978, 1.08), (9982, 0.93)),

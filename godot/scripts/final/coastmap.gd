@@ -1,6 +1,6 @@
 class_name CoastMap
 extends RefCounted
-## 최종장2's map on the briefing ((다음 버전)): the bluff by the sea from above, in the game's own metres, the sea at the top, the four
+## 최종장2's map on the briefing (1.121.0): the bluff by the sea from above, in the game's own metres, the sea at the top, the four
 ## Vulcans twelve metres apart, the Singung's block behind them, the road the 비호 are to come by. Round it the directions as the
 ## command post calls them, for that is how the night is fought: heard, turned to, lit up, shot at. North is not up: straight out to
 ## sea is north-east (NightRaid.ROUND_NAMES). The lines of the land: tools/coast/map.py, off the land itself.

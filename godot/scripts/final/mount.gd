@@ -10,7 +10,7 @@ var rig: VulcanArt.Rig = null; var cover: Tarp = null; var cases: MeshInstance3D
 var owned := false; var man: Gunner = null; var tell: Callable = Callable()       # (tell: "belt", "ready", "hot", "cool" of this gun)
 var belt := Flak.BELT; var reload_t := 0.0; var heat := 0.0; var hot := false
 var yaw := 0.0; var pitch := 0.0; var turn_v := 0.0        # where it points, and how fast it is turning
-var rest := 0.0; var ours := false; var bright := 1.0      # (최종장2, (다음 버전): how it stands when nobody turns it, the ring round it likewise; the army's own, nobody has to buy it: no tarpaulin; how much its flash lights up round it, more at night)
+var rest := 0.0; var ours := false; var bright := 1.0      # (최종장2, 1.121.0: how it stands when nobody turns it, the ring round it likewise; the army's own, nobody has to buy it: no tarpaulin; how much its flash lights up round it, more at night)
 var spun := 0.0; var firing := false; var fired_t := 9.0; var out := 0.0       # (out: struck, and s till it can be fired again; NightRaid)
 var _due := 0.0; var _jolt := 0.0; var _drawn := Vector4.INF
 var by := -1; var led := false; var fire := false        # (협동, CrewRaid: the friend who sits at it; it is another copy's to turn and fire; its trigger there)

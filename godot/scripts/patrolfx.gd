@@ -312,7 +312,7 @@ void fragment() {
 	} else {
 		float x = abs(side) * wide; float in_ = exp(-x * x / (core * core) * 1.1); float out_ = exp(-x / (wide * 0.30)) * (1.0 - side * side); float n = texture(noise, vec2(way * 0.55, own * 5.0)).r;
 		vec3 hot = mix(vec3(1.0, 0.93, 0.70), vec3(1.0, 0.74, 0.40), smoothstep(0.03, 0.20, g)); hot = mix(hot, vec3(0.47, 0.43, 0.375), smoothstep(0.20, 0.52, g)); vec3 warm = mix(vec3(1.0, 0.50, 0.15), vec3(0.42, 0.36, 0.29), smoothstep(0.12, 0.45, g)); c = mix(warm, hot, in_);
-		a = 1.25 * (in_ * 0.96 + out_ * 0.55 * (1.0 - in_)) * lit * pow(1.0 - g, 1.25) * mix(1.0, smoothstep(0.25, 0.75, n) * 1.3, smoothstep(0.10, 0.6, g));   // (laid on a quarter thicker since the walls behind them are softer, (다음 버전): as bright as they were)
+		a = 1.25 * (in_ * 0.96 + out_ * 0.55 * (1.0 - in_)) * lit * pow(1.0 - g, 1.25) * mix(1.0, smoothstep(0.25, 0.75, n) * 1.3, smoothstep(0.10, 0.6, g));   // (laid on a quarter thicker since the walls behind them are softer, 1.121.0: as bright as they were)
 	}
 	a = clamp(a, 0.0, 1.0); if (a < 0.004) discard;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY

@@ -322,7 +322,7 @@ func _act(what: String, more: String) -> void:
 		"wave":   # (2-N: the next one now; 최종장1, by the host's: that one from its beginning; "last" there: nothing more comes)
 			if main.world.airbase == null: (main.world.rampart.horde as Endless).call_now(); return
 			var r: AirRaid = main.world.airbase.raid
-			if r is NightRaid: r.wt = float(NightRaid.PARTS[int(more)].at) - 0.5; r._next = r.coming.filter(func(e: Array) -> bool: return e[0] < r.wt).size(); r._queue.clear(); return   # (최종장2's night, (다음 버전): the clock put on to that part)
+			if r is NightRaid: r.wt = float(NightRaid.PARTS[int(more)].at) - 0.5; r._next = r.coming.filter(func(e: Array) -> bool: return e[0] < r.wt).size(); r._queue.clear(); return   # (최종장2's night, 1.121.0: the clock put on to that part)
 			r.wave = int(more); r.wt = -0.5; r._next = 0; r._queue.clear(); r.rest = 0.0; r.co.say(["wave", r.wave])
 		"last" when main.world.airbase.raid is NightRaid: var r: NightRaid = main.world.airbase.raid; r._next = r.coming.size(); r._queue.clear(); r.wt = NightRaid.LAST - 4.0   # (...and to four seconds before the 비호 are there)
 		"flare": main.world.airbase.raid.light()

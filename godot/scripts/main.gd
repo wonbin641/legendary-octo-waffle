@@ -1158,7 +1158,7 @@ func _on_result(kind: String) -> void:
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_outro(func() -> void: _show_result("clear")); return
 	_show_result(kind)
 
-## 최종장2 won ((다음 버전)): a short look at those who came, by the light of the morning, before the result sheet (Coast.last_look); a press
+## 최종장2 won (1.121.0): a short look at those who came, by the light of the morning, before the result sheet (Coast.last_look); a press
 ## skips it, as every scene. False: the stage has none
 func _last_look() -> bool:
 	var shots := world.airbase.last_look(); if shots.is_empty(): return false
@@ -1396,7 +1396,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					if game.rm != null or game.duel != null: guns.ads_held = true; set_meta("alt_id", e.index)   # (a realm battle: held, as the right button is)
 					else: guns.ads_held = not guns.ads_held
 				"crew": world.airbase.raid.call_crew()   # (최종장1: the Singung's two, 1.110.0)
-				"flare": world.airbase.raid.light()   # (최종장2, (다음 버전))
+				"flare": world.airbase.raid.light()   # (최종장2, 1.121.0)
 				"reload":
 					if player.seat != null: player.seat.want_reload()
 					elif game.rm != null: game.rm.press["reload"] = true
@@ -1470,7 +1470,7 @@ func press_key(k: int) -> void:
 		if world.airbase != null and k in [KEY_F, KEY_T, KEY_M]:   # (최종장1 on your feet: the Singung's two, a man for the gun you stand by, the radar for a map, 1.110.0)
 			if k == KEY_F: world.airbase.raid.call_crew()
 			elif k == KEY_M: hint("지도 대신 오른쪽 위의 레이더를 보세요", 1.8)
-			elif not world.airbase.raid.light(): world.airbase.raid.seat.press_hire()      # (T; 최종장2: a flare, (다음 버전))
+			elif not world.airbase.raid.light(): world.airbase.raid.seat.press_hire()      # (T; 최종장2: a flare, 1.121.0)
 			return
 		if k == KEY_F: game.use_antidote()
 		if k == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
@@ -1487,7 +1487,7 @@ func press_key(k: int) -> void:
 			if k == skill_key(sk): use_skill(sk)
 		if k == KEY_J and enemies.whisper != null: enemies.whisper.other()   # (the next of its three ways, for the owner to lay them side by side)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
-		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 자율 or 협동, 1.85.0, or put away, (다음 버전); a pad's D-pad left too)
+		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 자율 or 협동, 1.85.0, or put away, 1.121.0; a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
 		if k >= KEY_1 and k <= KEY_9: guns.switch_slot(k - KEY_1)
 		if k == KEY_ESCAPE or k == KEY_P: pause_game()
@@ -1567,7 +1567,7 @@ func _pad_input(e: InputEvent) -> void:
 				if game.duel != null and b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]: return
 				if b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 					var to := 1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1
-					if player.seat != null and to < 0 and world.airbase.raid.light(): pass   # (최종장2: the left one a flare, (다음 버전))
+					if player.seat != null and to < 0 and world.airbase.raid.light(): pass   # (최종장2: the left one a flare, 1.121.0)
 					elif player.seat != null: world.airbase.raid.call_crew()   # (최종장1: the Singung's two, 1.110.0)
 					elif zooming(): guns.lens.turn(to)
 					else: guns.cycle(to)
@@ -1736,7 +1736,7 @@ func seat_key(k: int) -> bool:
 		KEY_E, KEY_G: if k == KEY_G or look_mode != "drag": _ride()
 		KEY_F: world.airbase.raid.call_crew()
 		KEY_M: hint("지도 대신 오른쪽 위의 레이더를 보세요", 1.8)
-		KEY_T: world.airbase.raid.light()      # (최종장2: a flare, (다음 버전))
+		KEY_T: world.airbase.raid.light()      # (최종장2: a flare, 1.121.0)
 		KEY_H, KEY_V, KEY_X, KEY_Z, KEY_SPACE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: pass
 		_: return false
 	return true
@@ -1791,7 +1791,7 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
 	var fc = final_for(st, ui.sel, game.stage, world.airbase != null, game.ended and not game.cont_on, game.result == "clear")
 	if fc != null:
-		if fc.get("what", "") in ["final", "final2"]: fc.mood = world.airbase.raid.mood() if world.airbase.raid != null else 0.0; fc.film = cut.final_at(); if fc.end == "" and world.airbase.raid != null and world.airbase.raid.relief(): fc.end = "won"      # (최종장2: from the moment the 비호 are there, (다음 버전))
+		if fc.get("what", "") in ["final", "final2"]: fc.mood = world.airbase.raid.mood() if world.airbase.raid != null else 0.0; fc.film = cut.final_at(); if fc.end == "" and world.airbase.raid != null and world.airbase.raid.relief(): fc.end = "won"      # (최종장2: from the moment the 비호 are there, 1.121.0)
 		return fc
 	if st == "brief" and (ui.sel == Store.ST_KOREA or ui.sel == Store.ST_PALACE): return {"warm": "war"}
 	if warring(): return war_ui.music(state != "war")   # (stage 8: 1.117.0)

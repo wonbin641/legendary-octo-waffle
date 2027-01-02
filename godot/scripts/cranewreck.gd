@@ -1,6 +1,6 @@
 class_name CraneWreck
 extends RefCounted
-## One of the docks' rubber-tyred gantry cranes, about to come down ((다음 버전), C-ㅁ-15, the owner's "크레인은 곳곳이 심각하게 찌그러지고 휘어서
+## One of the docks' rubber-tyred gantry cranes, about to come down (1.121.0, C-ㅁ-15, the owner's "크레인은 곳곳이 심각하게 찌그러지고 휘어서
 ## 곧 쓰러질것처럼 보이게해"). Until then they were the browser game's: a frame of plain boxes, straight as new. There are four wrecks of that one
 ## crane, each failed in its own way (tools/stage1_ultra/crane_wreck.py makes them; crane_pack.gd, crane.sh), put where the cranes stood:
 ##   a  the whole frame racked over to one side, a leg folded like a rule, the corner over it come down

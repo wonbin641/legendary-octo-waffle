@@ -45,7 +45,7 @@ func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	# what is in the air: nearest last, so that it lies on top
 	var list: Array = raid.list.filter(func(o: AirRaid.Flyer) -> bool: return o.live and raid.seen(o)); list.sort_custom(func(a: AirRaid.Flyer, b: AirRaid.Flyer) -> bool: return a.at.distance_squared_to(e) > b.at.distance_squared_to(e)); var n := list.size()
 	var full := s.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5); var wide := func(o: AirRaid.Flyer, d: float) -> float: return maxf(9.0 if not o.heavy else 16.0, full * o.r * raid.grow(o.at) * 1.25 / d)
-	# whose words there is room for, the big ones' names before the small ones' metres, the nearest first: where two would lie on one another a name goes some lines higher and its bar with it, and metres go unsaid ((다음 버전))
+	# whose words there is room for, the big ones' names before the small ones' metres, the nearest first: where two would lie on one another a name goes some lines higher and its bar with it, and metres go unsaid (1.121.0)
 	var words := {}; var taken := _clear(H, s, c, touch); var turns := range(n - 1, -1, -1); turns = turns.filter(func(i: int) -> bool: return list[i].heavy) + turns.filter(func(i: int) -> bool: return not list[i].heavy)
 	for i: int in turns:
 		var o: AirRaid.Flyer = list[i]; var d := o.at.distance_to(e); var p := _on(cam, o.at); if p == Vector2.INF or not room.has_point(p) or not (o.heavy or (o.kind != "man" and (i >= n - 7 or o.kind == "msl" or o.state in ["dive", "set"]))): continue

@@ -1,6 +1,6 @@
 class_name GorillaArt
 extends RefCounted
-## Stage 3's gorilla (3, 3-1, 3-2), sculpted ((다음 버전), the owner's: "고릴라 최고화질3d 모델로 만들어. 울음소리, 포효소리, 스킬동작 만들어.",
+## Stage 3's gorilla (3, 3-1, 3-2), sculpted (1.121.0, the owner's: "고릴라 최고화질3d 모델로 만들어. 울음소리, 포효소리, 스킬동작 만들어.",
 ## with five photographs and two films: one at a run over the savanna, one beating its chest and roaring): a grown silverback, its shape
 ## and its coat taken from the photographs (the side, the front, the back, above, underneath), its hair laid tuft by tuft the way
 ## the photographs' hair lies: short on its silver back, long on its arms, upright on its rusty crown; its face, its breast and its

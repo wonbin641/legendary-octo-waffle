@@ -1,10 +1,10 @@
 class_name DuelHud
 extends RefCounted
 ## Stage 1-3's own part of the screen (1.107.0, Duel), drawn where a gun's would be (Hud): round the middle a small mark for your blade,
-## a ring round it while a cut would get to him, a shield over it instead while he would only catch it (다음 버전), and under it how much
+## a ring round it while a cut would get to him, a shield over it instead while he would only catch it 1.121.0, and under it how much
 ## your guard has left while it is in use; under that, always in the one place, what is to be done now: 막기 or 피하기 as a blow of
 ## his is on its way, 빈틈 while he is open to yours (the deepest of your cuts), 베기 while he gets his breath after his two and can
-## catch none either (다음 버전), 튕김 while your blade is thrown back from his and you can do nothing. Each has its icon, its word and a ring that runs out with the time there is for it, so none of it is told by its colour alone; his health
+## catch none either 1.121.0, 튕김 while your blade is thrown back from his and you can do nothing. Each has its icon, its word and a ring that runs out with the time there is for it, so none of it is told by its colour alone; his health
 ## along the top; and in the corner of a computer's screen what each button does. On a touch screen the three buttons
 ## (Main._touch_buttons) say it too: the one to press now has the same ring round it, and all three are dark while none of them does a thing.
 

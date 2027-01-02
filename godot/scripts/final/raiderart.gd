@@ -1,5 +1,5 @@
 class_name RaiderArt
-## The enemy's jet over 최종장2's coast ((다음 버전)): a twin-engined fighter of the East's, two fins and wide roots to its wings.
+## The enemy's jet over 최종장2's coast (1.121.0): a twin-engined fighter of the East's, two fins and wide roots to its wings.
 ## Its outward shape by eye, nothing of any real one's inside; it is seen for a few seconds at a time, by a flare's light or as two
 ## fires going away. +z the nose, +x its left, y up. And the fires alone, for our own four that fly out at the night's end (JetNear).
 

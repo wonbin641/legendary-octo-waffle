@@ -40,7 +40,7 @@
 !art/singung/*.import
 # (1.103.0) and stage 3's lion's four
 !art/lion/*.import
-# (다음 버전) and stage 3's gorillas' three, and the half-size pair of two of them
+# 1.121.0 and stage 3's gorillas' three, and the half-size pair of two of them
 !art/gorilla/*.import
 # (1.107.0) and stage 4's ship's: its materials go in as one picture of eight layers, its light maps without mipmaps
 !art/ship/*.import
@@ -53,5 +53,5 @@
 !art/field/*.import
 # (1.110.0) and its airmen's and paratroopers': with mipmaps
 !art/troops/*.import
-# ((다음 버전)) and the night coast's: read as pictures (Images), as the base's ground
+# (1.121.0) and the night coast's: read as pictures (Images), as the base's ground
 !art/coast/*.import

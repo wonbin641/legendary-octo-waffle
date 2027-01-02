@@ -6,8 +6,8 @@ class_name RuneTower
 ##   and with a way left to walk past it (a corridor is not shut by it);
 ## - nobody walks through it (its box). Shots and sight go through the box (a grate): what a shot meets is its pillar
 ##   (TurretArt.R across, H tall), which whoever flies the shot asks about, so its own side's never stop at it.
-## And whom both of them shoot at, and how their missiles get there (Eye, way, bend; (다음 버전), C-ㄷ-15); the dwarves' in stage
-## 6 the other side's landmarks too (wall, (다음 버전), C-ㄷ-16).
+## And whom both of them shoot at, and how their missiles get there (Eye, way, bend; 1.121.0, C-ㄷ-15); the dwarves' in stage
+## 6 the other side's landmarks too (wall, 1.121.0, C-ㄷ-16).
 
 const SIZES := [1.0, 0.85, 0.7, 0.55, 0.42]       # how big, of TurretArt.H: the first there is room for
 const AHEAD := 0.7                                # from whoever sets it to its side, metres
@@ -102,7 +102,7 @@ static func _crosses(a: Vector2, b: Vector2, x0: float, z0: float, x1: float, z1
 # ---------------- whom its missiles reach, and how ----------------
 ## Who stands higher than the turret is mostly hidden from its eye by the edge of the very floor he stands on: of the elves on
 ## 6-1's decks and hills within its 26 m it saw one in twelve, and shot at none of the others (the owner's, C-ㄷ-15: "드워프
-## 포탑이 포탑보다 높은위치의 적은 안때리는데 때리게하고"). Since (다음 버전) its missiles climb to him: up over what hides him and down
+## 포탑이 포탑보다 높은위치의 적은 안때리는데 때리게하고"). Since 1.121.0 its missiles climb to him: up over what hides him and down
 ## onto him, along a curve that is looked along before one is sent. Whoever stands on its own level or lower is shot at
 ## straight, as ever, and a wall between hides him.
 const SPEED := 60.0       # how fast they fly

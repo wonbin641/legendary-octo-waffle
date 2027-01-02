@@ -6,7 +6,7 @@ extends RefCounted
 ## its own, laid on the film's cuts (FinalFilm.CUTS), which runs into the fight's first beat; and there is one for each end. Music
 ## keeps it (step, each frame, with what the stage says: Main.final_for) and it is gone in a third of a second when the stage has no
 ## more to say. Its players are made the first time it is asked for: the final chapter's files can come after the game itself.
-## 최종장2's night ((다음 버전)) has a set of its own (FinalMusic.new(2): "버티는 밤", tools/coast/music.py; D minor, 104 BPM): a pulse
+## 최종장2's night (1.121.0) has a set of its own (FinalMusic.new(2): "버티는 밤", tools/coast/music.py; D minor, 104 BPM): a pulse
 ## under the dark, the march over it, the tune with the low brass; its film's piece on NightFilm's cuts, and an end that begins with
 ## the 비호 on the road (NightRaid.relief) and goes on under the daybreak. The lost end is 최종장1's.
 

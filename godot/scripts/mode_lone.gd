@@ -4,7 +4,7 @@ extends RealmMode
 ## stage's own enemies as they always were: 6-1's elves and their Archmage in the Silverwood, 6-B's demons and their
 ## Inquisitor on the caldera. Until the law came 6-1 was the swap mode (교대 모드, the owner's, 1.30.0: the four peoples in
 ## turn, Tab from one to the next) and 6-B was fought alone with your guns; neither can be under it.
-## You have the one life (한 번 죽으면 끝, the owner's, (다음 버전), C-ㄷ-15), with twice the health a warrior of your people had till
+## You have the one life (한 번 죽으면 끝, the owner's, 1.121.0, C-ㄷ-15), with twice the health a warrior of your people had till
 ## then (HP: the elf 1000, the dwarf 1600, the orc 2000, the demon 1400; 500, 800, 1000 and 700 since the swap mode of 1.36.0).
 ## Until then you were several warriors of the one people, two to seven of them, each stepping in where the one before fell.
 ## Down is the end in the wood, which never took coins; on the caldera a coin gets you up again, as it always did

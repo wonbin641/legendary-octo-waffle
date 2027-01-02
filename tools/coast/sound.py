@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""최종장2(밤의 해안 진지)에서만 나는 소리를 만듭니다 ((다음 버전)):
+"""최종장2(밤의 해안 진지)에서만 나는 소리를 만듭니다 (1.121.0):
 python sound.py [이름 앞부분 ...]   (COAST_SOUNDS: 들어 볼 다른 폴더에)
 총소리·폭발·탄띠·무전기 들은 최종장1의 것(tools/airbase/sound.py)을, 비행기의 소리는 tools/saetbyol·tools/an2의 것을 함께 씁니다. 목소리는
 voice.py가 만듭니다. 모두 녹음이 아니라 셈으로 만든 소리입니다.

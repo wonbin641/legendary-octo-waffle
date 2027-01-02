@@ -1,6 +1,6 @@
 class_name NightRaid
 extends AirRaid
-## The night of 최종장2 ((다음 버전), the owner's: "밤이라서 기지 작전 사령부에서 전달하는 메시지를 듣고 사격한다. 물론 육안으로도
+## The night of 최종장2 (1.121.0, the owner's: "밤이라서 기지 작전 사령부에서 전달하는 메시지를 듣고 사격한다. 물론 육안으로도
 ## 보이지만, 안보이는 것들도 있다. 그런것들은 기지 작전 사령부에서 '북서쪽 전투기 2대 3km 접근중'이런식으로 브리핑해준다. 이
 ## 작전은 버티는것이 목적이다. 5분 버티면 비호(국군 30mm 이동식 대공포)여러대가 와서 지원해준다"): five minutes by the clock (LAST)
 ## in seven parts (PARTS). Of each party the command post says from where, what, how many and how far before it can be seen: a voice

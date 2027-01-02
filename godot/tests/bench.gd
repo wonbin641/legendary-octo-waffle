@@ -18,7 +18,7 @@ extends "res://tests/fight.gd"
 ## stage 5's things thrown; --bare: without what is drawn ahead (Rehearsal); --ends: the stage brought to its end;
 ## --every=30, with --draw: only every thirtieth frame's picture is drawn, where a renderer in software is too slow for them all
 ## (the most of its draw calls and triangles, and its memory, are right then; its means and its times are not; 1.110.0), and none of
-## those before --skip=<s> ((다음 버전)); --from=<s>: 최종장2's night begun at that second (its end: 262)
+## those before --skip=<s> (1.121.0); --from=<s>: 최종장2's night begun at that second (its end: 262)
 var o := {"stage": "1", "secs": "60", "level": "high", "out": "", "skip": "0"}
 func _ready() -> void:
 	OS.add_logger(watch); Store.ephemeral = true; Cloud.mute()

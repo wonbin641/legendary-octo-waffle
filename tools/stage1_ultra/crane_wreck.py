@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The yard's gantry cranes about to come down (다음 버전, C-ㅁ-15, the owner's "크레인은 곳곳이 심각하게 찌그러지고 휘어서 곧 쓰러질것처럼
+"""The yard's gantry cranes about to come down (1.121.0, C-ㅁ-15, the owner's "크레인은 곳곳이 심각하게 찌그러지고 휘어서 곧 쓰러질것처럼
 보이게해"): four wrecks of the one crane the yard had, each bent, folded, dented and torn in its own way.
 
     PY=<python with numpy, scipy, embreex, meshoptimizer> GODOT=godot ./tools/stage1_ultra/crane.sh

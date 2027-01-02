@@ -1,7 +1,7 @@
 class_name ElfWood
 extends RefCounted
 ## Stage 6-1, the elves' place: the Silverwood border and the Archmage's spiral tower. Nearly eight times as long as it is
-## wide (338 m by 44; 308 until (다음 버전)), walked from its west end (the wood's edge) to its east end (the tower), with three
+## wide (338 m by 44; 308 until 1.121.0), walked from its west end (the wood's edge) to its east end (the tower), with three
 ## ways up and down along it: the silver stream under the ground, the root paths on it, the bridges between the boughs above.
 ##   the Silverwood border   where you start; great roots as trenches; the wind path's circles (faster on your feet)
 ##   the Moonwell glade      open ground, a white marble pavilion over a pond that mends you (and hides you in mist)
@@ -10,7 +10,7 @@ extends RefCounted
 ##   the spiral tower        its court, the stair round its outside, the library, the observatory under the dome
 ## Godot has no slopes or round walls here: all of it is boxes to walk on (the round things are drawn round over them).
 
-## where the crags end and the tower's court begins. The crags are 60 m of the way ((다음 버전), C-ㄷ-15, the owner's: this part of
+## where the crags end and the tower's court begins. The crags are 60 m of the way (1.121.0, C-ㄷ-15, the owner's: this part of
 ## the map "twice as long sideways, its height as it is"): what stands on them lies twice as far from the ravine as it did in
 ## the 30 m they were (x' = PIT_X1 + 2 (x - PIT_X1)), as wide across as before; the tower and its court, as they were, lie 30 m
 ## farther east, and the team battles' places in the court and before its gate with them (ModeSiege, RealmAI)
@@ -374,7 +374,7 @@ func _ravine() -> void:
 	for q: Array in [[60.0, 2.0], [70.0, -11.0], [75.5, 14.0], [56.0, 16.5]]: block(q[0] - 0.9, PIT_Y, q[1] - 0.8, q[0] + 0.9, PIT_Y + 0.9, q[1] + 0.8, C_ROCK2)
 
 ## the crags past the ravine: rock closing in on the way from both sides, the hill of terraces on the south side with the
-## round stone on top and the plank bridge from it to the tower's library ((다음 버전): twice as long, see COURT)
+## round stone on top and the plank bridge from it to the tower's library (1.121.0: twice as long, see COURT)
 func _crag() -> void:
 	# the north rocks: you can walk their tops from the last deck round to the tower's court
 	block(98.0, 0.0, -WZ, 114.0, 7.0, -9.0, C_ROCK); block(114.0, 0.0, -WZ, 130.0, 9.0, -10.0, C_ROCK2); block(130.0, 0.0, -WZ, COURT + 0.5, 6.0, -11.0, C_ROCK)

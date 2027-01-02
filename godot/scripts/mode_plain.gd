@@ -13,7 +13,7 @@ extends RealmMode
 ## and those of them still standing come for you. You are the plain's hero: the summoned are a little less hardy than one of
 ## their people in a battle of five, and strike you a little less hard.
 ##
-## Since (다음 버전) (C-ㄷ-16) the battle is laid out before it begins, as the owner drew it on the map: "시작하기 전에 각 종족들이
+## Since 1.121.0 (C-ㄷ-16) the battle is laid out before it begins, as the owner drew it on the map: "시작하기 전에 각 종족들이
 ## 12마리씩 첨부파일처럼 자기 건물가까운곳에 일렬로 서있게 해". Each people stands ROW strong in one straight row between the middle and
 ## its own landmark (BannerPlain.row), and you behind the middle of yours. As it begins your twelve go to the middle and hold it.
 ## Of each row of theirs a squad goes out against them, as many all told as there are of yours to meet them and no more than SALLY of a

@@ -455,7 +455,7 @@ func body(dt: float) -> void:
 	h.guard = lerpf(h.guard, 0.0 if g.none else 1.0, 1.0 - exp(-dt * 8.0))
 	if m.game.duel != null and m.saber != null: h.blade = lerpf(h.blade, m.saber.turn, 1.0 - exp(-dt * 24.0)); h.guard = 0.5   # (1-3: the chest goes round with each cut, the other arm half up for balance)
 	h.jolt = Vector3(-g.kick_z * 0.35 - clampf(0.25 - pl.since_hurt, 0.0, 0.25) * 0.5, 0.0, 0.0)
-	if m.game.duel != null and m.saber != null: h.jolt.x -= m.saber.rock   # (다음 버전: thrown back from his crossed blades)
+	if m.game.duel != null and m.saber != null: h.jolt.x -= m.saber.rock   # (1.121.0: thrown back from his crossed blades)
 	if gun != null: h.jolt.x -= (gun.rig.tip as Node3D).position.z * 0.9
 	var wg: Wings = m.enemies.wings; h.wear_wings(wg != null and (wg.on or wg.open > 0.0))   # (the demon's, 1.107.0)
 	if wg != null: h.wing_open = wg.open * (1.0 - 0.4 * a); h.wing_beat = wg.beat; h.wing_calm = wg.calm; h.wing_hole = 0.0 if fallen_ else lerpf(0.17, 0.32, a)   # (aiming: drawn in, and more of the picture's middle clear of them)

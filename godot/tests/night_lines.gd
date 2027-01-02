@@ -1,5 +1,5 @@
 extends Node
-## Everything that is spoken on 최종장2's radio, as the game has it ((다음 버전)): [clip, who, words] of NightRaid.lines(), written as JSON
+## Everything that is spoken on 최종장2's radio, as the game has it (1.121.0): [clip, who, words] of NightRaid.lines(), written as JSON
 ## for tools/coast/voice.py, which makes the recordings from it:
 ##   godot --headless --path godot res://tests/night_lines.tscn -- --out=/tmp/lines.json
 func _ready() -> void:

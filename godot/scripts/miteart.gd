@@ -23,7 +23,7 @@ const BRONZE := Color("9a5d2b"); const DARK := Color("5a361a"); const RUST := Co
 const EYE := Color("ff2a14"); const FANG := Color("c8c0b0"); const CABLE := Color("161618")
 ## the saucer's white, its yellow band and its lavender collar, as dark as paint in full lamplight is: any lighter and the hall's
 ## warm lamps burnt them out, and from 높음 up the whole hull glowed (1.107.0, the owner's: "비행접시 흰 몸통도 번지지 않게 고쳐").
-## The white a little blue, so that it is white in that warm light; darker (9a9998) it looked grey. (abacaf till (다음 버전): the light on
+## The white a little blue, so that it is white in that warm light; darker (9a9998) it looked grey. (abacaf till 1.121.0: the light on
 ## whoever moves in the hall is stronger and whiter since, so its paint is that much darker, and it looks as it did)
 const HULL := Color("a3a4a7"); const BAND := Color("dda722"); const COLLAR := Color("8d72c4")
 
@@ -34,7 +34,7 @@ static var _mats := {}
 ## the robot's material: worn bronze and hammered iron in the place's light; its eyes and the spikes' points glow in group 1
 static func robot_mat() -> ShaderMaterial:
 	if not _mats.has("robot"):
-		var m := RaceArt.mat(false, {1: [EYE, 1.6]}); m.set_shader_parameter("pscale", 0.85); m.set_shader_parameter("far", 90.0); m.set_shader_parameter("env_k", 0.5); m.set_shader_parameter("lift", 4.4)   # (its lift (다음 버전): in the hall's softer light its dark legs went into the stairs behind them; from afar more of the sky on their iron lifts them off)
+		var m := RaceArt.mat(false, {1: [EYE, 1.6]}); m.set_shader_parameter("pscale", 0.85); m.set_shader_parameter("far", 90.0); m.set_shader_parameter("env_k", 0.5); m.set_shader_parameter("lift", 4.4)   # (its lift 1.121.0: in the hall's softer light its dark legs went into the stairs behind them; from afar more of the sky on their iron lifts them off)
 		_mats.robot = m
 	return _mats.robot
 ## the saucer's: glossy paint; its portholes glow (group 0), its jets' mouths in group 2

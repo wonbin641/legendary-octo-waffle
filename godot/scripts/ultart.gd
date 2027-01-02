@@ -15,7 +15,7 @@ extends RefCounted
 ## - and where the elves' would come down while yours is ready (kind "aim"): a dashed line round the place.
 ## Nothing is worked out here but how it looks: RealmLook (stage 6) and HeroTower (the dwarf's reward) say what stands where,
 ## how long it has left and whose it is.
-## And one that is nobody's (class Spring, (다음 버전), C-ㄷ-16): the ring in the middle of 6-2 that mends whoever stands in it.
+## And one that is nobody's (class Spring, 1.121.0, C-ㄷ-16): the ring in the middle of 6-2 that mends whoever stands in it.
 
 const KIND := {"star": 0, "dome": 1, "furnace": 2, "rage": 3, "aim": 5, "spring": 6}
 ## [the line, the ground within] as the screen shows them, for you and yours

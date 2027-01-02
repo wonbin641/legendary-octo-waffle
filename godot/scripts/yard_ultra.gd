@@ -108,7 +108,7 @@ static func jersey(snow: bool) -> ShaderMaterial:
 	m.set_shader_parameter("albedo", World.lin(Color("eef3fa" if snow else "dedad2"))); m.set_shader_parameter("tex", tex("concrete_color.webp"))
 	m.set_shader_parameter("bump", normal("concrete_bump.png", 0.04 * 512.0))
 	return m
-## The yellow lines and the number on the ground, worn as the owner asked, and the number a 01 ((다음 버전), C-ㅁ-15, "하지만 스테이지1이니까
+## The yellow lines and the number on the ground, worn as the owner asked, and the number a 01 (1.121.0, C-ㅁ-15, "하지만 스테이지1이니까
 ## 바닥 숫자는01로 바꾸고"). The file's lines were freshly painted and its number, a 07, had a few specks gone. Where they lie and how big they are
 ## is the file's still; the paint has years of wheels and weather on it now: faded, cracked, gone in flakes and along the wheels' tracks, dirty,
 ## and under the snow in places (line_worn.webp, stencil_01.webp: tools/stage1_ultra/worn_lines.py). It is solid, not mixed over the picture as the
@@ -301,7 +301,7 @@ const vec3 MUD = vec3(0.220, 0.192, 0.161);
 ## What the cranes' yellow has faded to. Their steel is a beam at a time (each point says which sheet it is of, where on it, how big it is:
 ## tools/stage1_ultra/crane_wreck.py): plates bolted over the joints, rust from the edges, the plates, the bolts and the foot, and in patches
 ## where crane_worn.webp has it (tools/stage1_ultra/worn_yard.py), what ran down from all of it, soot from under the top, mud on the foot.
-## ((다음 버전), C-ㅁ-15, the owner's "크레인은 곳곳이 심각하게 찌그러지고 휘어서 곧 쓰러질것처럼 보이게해") And the sheets are bent now (CraneWreck):
+## (1.121.0, C-ㅁ-15, the owner's "크레인은 곳곳이 심각하게 찌그러지고 휘어서 곧 쓰러질것처럼 보이게해") And the sheets are bent now (CraneWreck):
 ## each point says too how shut in it is, how badly the steel was wrenched there, whether it stands out or was driven in, and how freely it
 ## hangs. Where it was wrenched the paint is off in flakes and it rusts, its ridges are scraped bare, dirt lies in its hollows; what hangs
 ## swings, and the whole of it stirs a little, more the higher (by the game's clock, as the sea and the snow)

@@ -48,7 +48,7 @@ func _init(crew: Crew) -> void:
 	share["man"] = share.an2; share["msl"] = share.s9
 	for k: String in raid.crowds: var q: RaidArt.Crowd = raid.crowds[k]; q.wide(ceili(q.cap * many))
 	_spares(); raid.begin(c.game); c.game.goal = roundi(_alone() * many)
-## (what 최종장2's night has of its own: CrewNight, (다음 버전))
+## (what 최종장2's night has of its own: CrewNight, 1.121.0)
 func _was() -> Dictionary: return AirRaid.counts()
 func _alone() -> int: return AirRaid.total()
 func _full(k: float) -> Array: return grown(k)

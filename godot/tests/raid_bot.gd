@@ -13,7 +13,7 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## its sound for every frame (--since: only from then on; the picture it begins with is told). --ending=<s,s,…>: once it is over, what the game goes on to show, pictures of it too. --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
 ## --watch=<from>,<to>:<eye as it begins>,<eye as it ends>,<what it looks at, twice>,<how wide, twice>[,<0..3>];…: a film's camera set elsewhere for those seconds of the night (with the
 ## last number: what it looks at goes with that one of the four 비호). --thin=<n>: only every n-th picture of it, to look a film's cameras over in a minute
-## --stage=30: 최종장2 instead, the night by the sea ((다음 버전)): it turns to where the command post says, puts up flares there, shoots at what can be seen (--deaf: it does not listen; --dark: no flares of its own; --idle: it sits there and does nothing at all)
+## --stage=30: 최종장2 instead, the night by the sea (1.121.0): it turns to where the command post says, puts up flares there, shoots at what can be seen (--deaf: it does not listen; --dark: no flares of its own; --idle: it sits there and does nothing at all)
 var args := {}; var main; var R := RandomNumberGenerator.new()
 ## every Vulcan of the ridge drawn, or none of them (--nogun)
 func _guns(on: bool) -> void: for m: Mount in main.world.airbase.posts: m.rig.root.visible = on

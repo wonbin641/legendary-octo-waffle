@@ -2048,7 +2048,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	into.add_child(lbl("맞힌 적의 체력바 위에 남은 체력이 숫자로 잠깐 뜹니다. 보스급만 고르면 보스와 여왕벌드론, 용암 거수에게만 뜹니다 (체력바는 그대로 보입니다).", f_body, 12, STEEL, true))
 	_ease_rows(into)
 
-## what 응애 is to do (1.85.0, the owner's: "AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해"; (다음 버전), the owner's: "아에
+## what 응애 is to do (1.85.0, the owner's: "AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해"; 1.121.0, the owner's: "아에
 ## 수납하고 혼자 싸울수 있게도 해줘. 자율,협동,수납 이렇게 메뉴에 놓으면 될꺼야"): 자율, 협동 or 수납, three buttons side by side, in the
 ## pause menu of a fight 응애 is in, out or put away (Game.pal_toggle: it says so), and among the settings once it is your friend
 ## (Store.save.mite); T or a pad's D-pad left in a fight as well
@@ -3384,7 +3384,7 @@ func _brief_gear() -> void:
 		br_gear.text = "발칸포 · 탄띠 %d발 · 새 탄띠는 1분 · 오래 쏘면 과열\n" % Flak.BELT + ("사격 · 확대 · 탄띠 · 신궁 · 내리기 버튼" if is_touch else ("좌클릭 사격 · 우클릭 확대 · R 탄띠 갈기 · F 신궁 · E 내리기" if not pad else "%s 사격 · %s 확대 · %s 탄띠 갈기 · %s 신궁 · %s 내리기" % [Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_X, pad_ps), Pad.label(JOY_BUTTON_RIGHT_SHOULDER, pad_ps), Pad.label(JOY_BUTTON_DPAD_UP, pad_ps)])) \
 			+ ("\n내려오면 쓰는 총 · " + " · ".join(PackedStringArray(hand)) if not hand.is_empty() else "")
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
-	if sel == Store.ST_FINAL2:   # (최종장2, (다음 버전): the night by the sea: the same gun, and flares to put up)
+	if sel == Store.ST_FINAL2:   # (최종장2, 1.121.0: the night by the sea: the same gun, and flares to put up)
 		var hand: Array = game.layout().filter(func(id) -> bool: return id != null).map(func(id) -> String: return str(Weapons.LIST[id].short))
 		br_gear.text = "발칸포 · 탄띠 %d발 · 새 탄띠는 1분 · 조명탄 %d발(%d초마다 한 발씩 다시 참)\n" % [Flak.BELT, NightRaid.TUBES, roundi(NightRaid.TUBE_T)] + ("사격 · 확대 · 탄띠 · 조명탄 · 신궁 · 내리기 버튼" if is_touch else ("좌클릭 사격 · 우클릭 확대 · T 조명탄 · F 신궁 · R 탄띠 갈기 · E 내리기" if not pad else "%s 사격 · %s 확대 · %s 조명탄 · %s 신궁 · %s 탄띠 갈기 · %s 내리기" % [Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_LEFT_SHOULDER, pad_ps), Pad.label(JOY_BUTTON_RIGHT_SHOULDER, pad_ps), Pad.label(JOY_BUTTON_X, pad_ps), Pad.label(JOY_BUTTON_DPAD_UP, pad_ps)])) \
 			+ ("\n내려오면 쓰는 총 · " + " · ".join(PackedStringArray(hand)) if not hand.is_empty() else "")
@@ -3871,7 +3871,7 @@ const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 �
 const WALL_TIP := {"zombie": "벽 끝에 매달린 좀비는 팔이 닿는 사람을 뭅니다 · 매달린 곳에서 한 걸음 물러나 쏘고, 물리면 5초 안에 해독약을 쓰세요",
 	"poison": "벽을 넘어온 좀비가 달려들면 중독되어 8초 안에 해독약을 써야 합니다 · 벽 안의 좀비부터 쓰러뜨리세요"}   # (2-1, 1.102.0: there are no huts there)
 const BASE_TIP := "물결 사이의 조용한 때에 탄띠를 미리 갈아 두세요 · 발칸을 더 사 두면 탄띠를 가는 1분 동안 옆 발칸으로 옮겨 앉을 수 있습니다"   # (최종장1, 1.110.0: the base fallen)
-const RUNWAY_TIP := "무전이 부르는 쪽으로 먼저 몸을 돌리고 조명탄을 올리세요 · 보이지 않으면 전우들도 맞히지 못합니다 · 지나간 적은 뒤의 활주로로 갑니다"   # (최종장2, (다음 버전): the runway lost)
+const RUNWAY_TIP := "무전이 부르는 쪽으로 먼저 몸을 돌리고 조명탄을 올리세요 · 보이지 않으면 전우들도 맞히지 못합니다 · 지나간 적은 뒤의 활주로로 갑니다"   # (최종장2, 1.121.0: the runway lost)
 # 2-2 (1.102.0): by what it was that finished you (Colossus.blow; what is not here: the stage's own line)
 const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니다 · 해독약은 쓰러뜨린 좀비에게서 나오니 떨어지면 주워 두세요",
 	"poison": "달려드는 좀비에게 맞으면 8초 안에 해독약을 써야 합니다 · 해독약은 쓰러뜨린 좀비에게서 나옵니다",

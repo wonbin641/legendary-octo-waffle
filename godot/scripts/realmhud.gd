@@ -88,7 +88,7 @@ func _marks(ci, rm: Realm, f: Realm.Fighter) -> void:
 		ci.draw_polyline(PackedVector2Array([p + Vector2(0, -8), p + Vector2(7, 0), p + Vector2(0, 8), p + Vector2(-7, 0), p + Vector2(0, -8)]), col, 2.0)
 		h._t(ci, fm, words, p.x, p.y + 10, 10, col, "center")
 ## a mark that would lie over another's before it, or over its words, is shown just under or just over that one, whichever is nearer
-## ((다음 버전), C-ㄷ-16: from your own landmark the ring in the middle of 6-2 is always straight before the one across the plain).
+## (1.121.0, C-ㄷ-16: from your own landmark the ring in the middle of 6-2 is always straight before the one across the plain).
 ## took: the places taken so far; half: half its words' width
 const MARK_UP := 9.0; const MARK_DOWN := 25.0
 static func aside(p: Vector2, half: float, took: Array) -> Vector2:
@@ -386,7 +386,7 @@ func _raid(ci, s: Vector2, c: Vector2, rm: Realm, H: Dictionary, x0: float, y0: 
 ## on your own (1.101.0: ModeLone), the top: the boss's bar once he is awake (or the place's name and your people), how many
 ## of them are left under it, the clock to its right. A touch screen has its pause and map buttons there: the clock in the
 ## panel's foot (not in a narrow one, a phone held upright). (To 1.119.0 your warriors stood in a row at its left: since
-## (다음 버전) you have the one life, and its health is where it is in every stage, at the bottom)
+## 1.121.0 you have the one life, and its health is where it is in every stage, at the bottom)
 func _lone(ci, s: Vector2, c: Vector2, touch: bool, H: Dictionary, x0: float, y0: float, w: float, hh: float) -> void:
 	var fm: Font = h.m.f_mono; var fb: Font = h.m.f_bold; var ft: Font = h.m.f_title
 	var B: Dictionary = H.get("boss", {})

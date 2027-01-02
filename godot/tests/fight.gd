@@ -82,7 +82,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (24: 1-3's duel, by a bot that sees his blows, 1.107.0, and the keys that do nothing there; 9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, the demon's wings and whisper (1.107.0), and 1-3's duel with real keys (1.107.0), 응애 put away and taken out with real keys ((다음 버전)); 25: 최종장1, from the menu through its film to the Vulcan
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, the demon's wings and whisper (1.107.0), and 1-3's duel with real keys (1.107.0), 응애 put away and taken out with real keys (1.121.0); 25: 최종장1, from the menu through its film to the Vulcan
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "palkeys", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 25", "fight 27", "fight 28", "fight 29", "fight 30",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "view3 posts", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon", "roster"]
 const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
@@ -98,11 +98,11 @@ const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain d
 # the other: in the game since 1.95.0 and in the bug notes, not mended. Over seventeen seeds of 4-1 it did so on 12 in 1.103.0 and
 # on 10 with the ship's new insides (its turrets hang 1.4 m further from the walls, so it is another fight), and on 13 with its
 # fighting patrol (another again). "third 4" takes a seed without it (8; the check is as it was)
-# (다음 버전): with your back coming up against a lamp's post the camera behind you is a hair inside it for a frame or two before the picture is your
+# 1.121.0: with your back coming up against a lamp's post the camera behind you is a hair inside it for a frame or two before the picture is your
 # own eye's: in the game before and in the bug notes, not mended. Over ten seeds of stage 1 (0 to 9) it did so on five in 1.118.0 (1, 2, 5, 6, 7:
 # ten steps in all) and on five with the docks' broken cranes (0, 1, 2, 4, 5: ten in all): shots go by where a crane's leg stood, so it is another
 # fight. "third 1" takes a seed without it in either (3; the check is as it was)
-# (다음 버전): 6-1's tower and its court lie 30 m farther east and the dwarf's turret shoots twice as far, so the siege's fights go
+# 1.121.0: 6-1's tower and its court lie 30 m farther east and the dwarf's turret shoots twice as far, so the siege's fights go
 # otherwise once more: over the same twenty seeds (1000-1019) its stormers blow a ward on 9, on 5 just before, but the seed it had
 # comes short, so it takes the next that does not (1004; the check is as it was)
 const SEED_SHIFT := {"fight 9": 1000, "realm siege orc 200": 1004, "third 1": 3, "third 4": 8}
@@ -129,7 +129,7 @@ func _ready() -> void:
 		"third" when w[1] == "24": _duel_fight(true)
 		"fight":
 			if int(w[1]) == 25: await _seat_fight()      # (최종장1: from the seat at the Vulcan, 1.110.0)
-			elif int(w[1]) == Store.ST_FINAL2: await _night_fight()      # (최종장2: the whole night, (다음 버전))
+			elif int(w[1]) == Store.ST_FINAL2: await _night_fight()      # (최종장2: the whole night, 1.121.0)
 			elif int(w[1]) == Store.ST_KOREA: _war_run()
 			elif int(w[1]) == Store.ST_PALACE: _palace_run()
 			elif int(w[1]) == Store.ST_BARRACKS: _home_run()
@@ -528,7 +528,7 @@ func _roster_keys() -> void:
 	main.command("menu")
 
 ## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, 1.101.0): the people picked, with its health and
-## the one life ((다음 버전)); Tab and 1 to 4, which changed it for another in the swap mode (1.30.0), do nothing; no rune altar to
+## the one life (1.121.0); Tab and 1 to 4, which changed it for another in the swap mode (1.30.0), do nothing; no rune altar to
 ## B; Shift is its dash; struck down, and it is over: no key does anything more, and the result sheet comes
 func _lone_keys() -> void:
 	Store.settings.realmMode = "solo"; Store.settings.realmRace = "elf"
@@ -549,7 +549,7 @@ func _lone_keys() -> void:
 	for k in [KEY_SHIFT, KEY_G, KEY_X, KEY_TAB]: _tap(k); main.tick(DT)
 	for i in 240: main.tick(DT)
 	down.append_array([me.alive, me.pos.distance_to(at) < 1.0, rm.log.filter(func(q): return q[0] in ["skill", "bomb", "ult", "next"]).size(), main.ui.cur])
-	check("on your own in 6-1 through the game's own input (stage 6's law): the elf with its 1000 health; Tab and 1 to 4 make you nobody else; B opens no rune altar; Shift is its dash; struck down once and it is over ((다음 버전), the owner's: \"한번죽으면 끝\"): no other warrior steps in, no key does anything more, and the result sheet comes",
+	check("on your own in 6-1 through the game's own input (stage 6's law): the elf with its 1000 health; Tab and 1 to 4 make you nobody else; B opens no rune altar; Shift is its dash; struck down once and it is over (1.121.0, the owner's: \"한번죽으면 끝\"): no other warrior steps in, no key does anything more, and the result sheet comes",
 		start == [true, "elf", 1000.0, 1000.0] and same == [true, true, true, true, true] and no_altar and dash == 1 and down == [false, 0.0, true, true, "dead", "down", false, true, 0, "over"], [start, same, no_altar, dash, down])
 	main.command("menu")
 
@@ -1462,7 +1462,7 @@ func _duel_bot(M: Dictionary, third := false) -> void:
 	_walk(f, r); _fire(cut)
 func _duel_mind(sd: int, sharp := false) -> Dictionary: var R := RandomNumberGenerator.new(); R.seed = sd; return {"R": R, "sharp": sharp, "seen": 0.0, "stay": 0.0, "poke": 0.0, "lag": 0.26, "pick": 1, "had": false, "n": 0}
 
-## from the 메인메뉴 as a player goes there: his words, the duel, the chest, the result sheet: against all the health he has (다음 버전, C-ㅁ-14: 50,000, ten
+## from the 메인메뉴 as a player goes there: his words, the duel, the chest, the result sheet: against all the health he has (1.121.0, C-ㅁ-14: 50,000, ten
 ## times what it was), by one who is good at it; and (third) all of that from behind, by one who also cuts into his crossed blades, with a tenth of it
 func _duel_fight(third := false) -> void:
 	seed(7024 + off); Store.save.cleared = [1, 6, 5]; Store.fix_save(); Store.persist(); _third(third)
@@ -1495,7 +1495,7 @@ func _duel_fight(third := false) -> void:
 		main._process(TICK)
 		if main.state == "gameover" and ui.cur == "over": break
 	ended.append_array([ui.cur, ui.ov.next.visible, ui.ov.next.text, g.stats.get("earned", 0) if g.stats.has("earned") else int(Store.save.money)])
-	check("stage 1-3%s: a duellist who answers the signs (the mouse turns, cuts and guards, W A S D walk, Space steps aside) beats him with the light-saber alone%s; nothing is ever fired, neither leaves the ring; his chest is walked to and opened, the stage is cleared and 2 is next" % ([" in 3인칭", ", a tenth of his health in no more than 90 s, and what is cut into his crossed blades is thrown back (다음 버전)"] if third else ["", ", all 50,000 of his health (다음 버전, the owner's: \"1-3보스체력을 10배로 높여\") in one life and in under nine minutes, for who throws his cuts back and cuts only where it goes in"]),
+	check("stage 1-3%s: a duellist who answers the signs (the mouse turns, cuts and guards, W A S D walk, Space steps aside) beats him with the light-saber alone%s; nothing is ever fired, neither leaves the ring; his chest is walked to and opened, the stage is cleared and 2 is next" % ([" in 3인칭", ", a tenth of his health in no more than 90 s, and what is cut into his crossed blades is thrown back 1.121.0"] if third else ["", ", all 50,000 of his health (1.121.0, the owner's: \"1-3보스체력을 10배로 높여\") in one life and in under nine minutes, for who throws his cuts back and cuts only where it goes in"]),
 		won[0] and all_ == 50000.0 and u < (90.0 if third else 540.0) and (int(T.caught) >= 2 if third else int(T.caught) == 0 and int(T.parry) >= 15) and int(T.cuts) > 15 and int(T.guard) + int(T.parry) >= 3 and int(T.step) >= 2 and moves.size() >= 3 and out["in"] == 0 and out.guns == 0 and w8 < 10.0 and ended.slice(0, 4) == ["clear", true, "over", true] and str(ended[4]).contains("2"), [won, T, moves.keys(), out, snappedf(w8, 0.1), ended])
 	if third:
 		check("stage 1-3 in 3인칭: all the while the camera is in no wall, each foot the hero puts down stays where it stands, none of its joints goes under the floor, and its hand stays on the light-saber",
@@ -1505,7 +1505,7 @@ func _duel_fight(third := false) -> void:
 
 ## every key, button and pull of it as a player's hand gives them; what does nothing there; a coin; leaving
 func _pull(ax: JoyAxis, v: float) -> void: var e := InputEventJoypadMotion.new(); e.device = 0; e.axis = ax; e.axis_value = v; main._unhandled_input(e)
-## (다음 버전): 응애 put away and taken out as a player does it: T and a pad's D-pad left go round the three, the pause menu's button
+## 1.121.0: 응애 put away and taken out as a player does it: T and a pad's D-pad left go round the three, the pause menu's button
 ## does it while the fight stands still and it is gone as the fight goes on; the next stage begins as the last was left
 func _pal_keys() -> void:
 	Store.save.mite = "spared"; Store.fix_save(); Store.settings.palAi = "free"; Store.settings.god = true; main.command("start 1"); var en = main.enemies; var g = main.game; var feed := []; var fs: Callable = g.feed
@@ -1516,11 +1516,11 @@ func _pal_keys() -> void:
 	var marks := func() -> Array: return row.call().map(func(b): return (b as Button).text + ("*" if bool(b.get_meta("on", false)) else ""))
 	var is_ := func() -> Array: var p = en.pal; return [MitePal.mode(), p.up, p.visible]
 	_frames(6, TICK); var got := [is_.call()]; _tap(KEY_T); got.push_back(is_.call()); _tap(KEY_T); got.push_back(is_.call()); _frames(30, TICK); got.push_back(is_.call()); _pad_tap(JOY_BUTTON_DPAD_LEFT); got.push_back(is_.call()); var said := feed.filter(func(s): return str(s).begins_with("응애 AI: ")); feed.clear(); _frames(30, TICK)
-	check("응애 put away and taken out in a fight with T, or a pad's D-pad left, round the three: 자율, 협동, 수납 and 자율 again, each said on the feed; put away it is out of the fight at once and out of sight a moment later ((다음 버전))",
+	check("응애 put away and taken out in a fight with T, or a pad's D-pad left, round the three: 자율, 협동, 수납 and 자율 again, each said on the feed; put away it is out of the fight at once and out of sight a moment later (1.121.0)",
 		got == [["free", true, true], ["coop", true, true], ["stow", false, true], ["stow", false, false], ["free", true, true]] and said == ["응애 AI: 협동 · 곁에서 함께 싸웁니다", "응애 AI: 수납 · 넣어 두고 혼자 싸웁니다", "응애 AI: 자율 · 스스로 적을 찾아 싸웁니다"], [got, said])
 	_tap(KEY_ESCAPE); var held := [main.state, marks.call()]; var bs: Array = row.call(); (bs[2] as Button).pressed.emit(); held.append_array([marks.call(), is_.call()]); _frames(20, TICK); held.push_back(is_.call()); _tap(KEY_ESCAPE); _frames(30, TICK); held.append_array([main.state, is_.call()]); var fired: int = en.pal.fired; _frames(120, TICK); held.push_back(en.pal.fired - fired)
 	main.command("start 2"); feed.clear(); _frames(6, TICK); held.append_array([is_.call(), feed.filter(func(s): return str(s).begins_with("응애"))])
-	check("...and with the pause menu's row, whose lit button is the one that holds: 수납 pressed while the fight stands still, it is gone as the fight goes on and fires no more, and the next stage begins with it put away and says how to take it out ((다음 버전))",
+	check("...and with the pause menu's row, whose lit button is the one that holds: 수납 pressed while the fight stands still, it is gone as the fight goes on and fires no more, and the next stage begins with it put away and says how to take it out (1.121.0)",
 		held == ["paused", ["자율*", "협동", "수납"], ["자율", "협동", "수납*"], ["stow", false, true], ["stow", false, true], "playing", ["stow", false, false], 0, ["stow", false, false], ["응애는 수납 중입니다 · 혼자 싸웁니다 · T 키로 꺼냄"]], held)
 	main.command("menu")
 
@@ -1736,7 +1736,7 @@ func _seat_fight() -> void:
 ## how many of 최종장2's four 비호 stand there to be seen
 func _four(raid: NightRaid) -> int: return 0 if raid.rescue == null else raid.rescue.trucks.filter(func(v: Rescue.Van) -> bool: return v.d.there and v.n.is_visible_in_tree()).size()
 
-## 최종장2 ((다음 버전)), the whole night from the 메인메뉴 to the result, in 하드모드, through the game's own mouse and keys: its film ended by a
+## 최종장2 (1.121.0), the whole night from the 메인메뉴 to the result, in 하드모드, through the game's own mouse and keys: its film ended by a
 ## key; in the seat it turns to where the command post calls from, puts a flare up there (T) while there is nothing to be seen, lays the
 ## crosshair on the yellow mark and fires, calls the Singung (F); while its belt takes the minute it gets down (G), runs to the next gun (W)
 ## and takes that seat from the man in it. The five minutes held, the 비호 come and it is won

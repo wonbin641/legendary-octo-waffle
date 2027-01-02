@@ -426,7 +426,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		# the rocket takes the enemy nearest the crosshair with it; with nothing marked it flies straight
 		proj.rocket(muz, (f + up * 0.01).normalized() if not lens.on else (lens.at - muz).normalized(), W, rocket_lock(), lens.on)
 	else:
-		var heads := {}   # ((다음 버전) the zombies this one shot has struck in the head: [where, the way it went])
+		var heads := {}   # (1.121.0 the zombies this one shot has struck in the head: [where, the way it went])
 		for k in int(W.pellets):   # (shot spreads evenly over its circle; the toy flamethrower's fire is thickest in the middle of its cone)
 			var a := randf() * TAU; var rr := (randf() if W.get("flame", false) else sqrt(randf())) * spr
 			var d := (f + right * cos(a) * rr + up * sin(a) * rr).normalized()

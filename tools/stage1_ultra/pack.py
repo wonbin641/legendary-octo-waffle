@@ -15,7 +15,7 @@ The wet asphalt went in with 1.83.0 (B-70: 1-1 the file's blue dawn and 1-2 its 
 that only the snowy ground was packed, stage 1 being the file's snowy night.
 The containers' pictures are left out since 1.107.0 (C-ㅁ-11, the owner's "컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무 높아.
 고쳐"): the file paints them new. The game's are worn.py's, beside this file. The crates' too (C-ㅁ-13): theirs are
-worn_yard.py's. And the 07 on the ground ((다음 버전), C-ㅁ-15: it is stage 1, so the number is 01, and worn): worn_lines.py's.
+worn_yard.py's. And the 07 on the ground (1.121.0, C-ㅁ-15: it is stage 1, so the number is 01, and worn): worn_lines.py's.
 With SKIP empty the file's are packed again.
 """
 import os

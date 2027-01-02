@@ -36,7 +36,7 @@ var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the 
 var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
 var duel := DuelHud.new()     # stage 1-3's duel: its part of the screen (scripts/duelhud.gd, 1.107.0)
-var night := NightHud.new()   # 최종장2's, the same with the night's own: the radio, the bearings, the clock, the flares ((다음 버전))
+var night := NightHud.new()   # 최종장2's, the same with the night's own: the radio, the bearings, the clock, the flares (1.121.0)
 func at_gun() -> FinalHud: return night if m != null and m.world != null and m.world.airbase is Coast else final
 var final := FinalHud.new()   # 최종장1's, from the Vulcan's seat and on your feet beside it (scripts/final/finalhud.gd, 1.110.0)
 
@@ -303,7 +303,7 @@ func _t(ci, font: Font, text: String, x: float, y: float, fs: int, col: Color, a
 	ci.draw_string(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col); return w
 
 ## 1.107.0 stage 4's ship is gold inside, as the owner's corridor is, and so is what is said under the crosshair: aboard it a dark plate
-## lies behind that, as behind the rest of the display. And in stage 1-3 (다음 버전), whose boss stands in a white coat right behind it. Nowhere else
+## lies behind that, as behind the rest of the display. And in stage 1-3 1.121.0, whose boss stands in a white coat right behind it. Nowhere else
 func _dark(ci, g: Game, r: Rect2, a := 1.0) -> void:
 	if Store.ship(g.stage) != "" or g.duel != null: _panel(ci, r, Color(PANEL, PANEL.a * a), Color(LINE, LINE.a * a))
 func _panel(ci, r: Rect2, bg := PANEL, line := LINE) -> void:

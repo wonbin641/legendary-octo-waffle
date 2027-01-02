@@ -1,6 +1,6 @@
 class_name BihoDrive
 extends RefCounted
-## One of 최종장2's 비호 on its way ((다음 버전)): along a line by the road and up the side of the bluff (Rescue.WAYS). Where it is goes by
+## One of 최종장2's 비호 on its way (1.121.0): along a line by the road and up the side of the bluff (Rescue.WAYS). Where it is goes by
 ## the clock alone, so that every copy of 협동 has it at the same place. Its hull lies as its twelve wheels find the ground, each of
 ## them on its own arm; each track is laid as far as it has gone; and it nods as it brakes and rocks as it fires.
 

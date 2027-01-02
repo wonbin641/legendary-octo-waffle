@@ -302,7 +302,7 @@ const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "wall_siren", "alar
 	"wave_tick", "wave_horn", "wave_clear", "gate_bell",   # (2-N's: in tune with stage 2's music, 1.107.0)
 	"f1_siren", "f1_klaxon"]   # (최종장1's, 1.110.0)
 ## a family of sounds (the beginning of their names) that keep their pitch too but for a few of them, as whoever has them says:
-## somebody speaking, a bed under all ((다음 버전), 최종장2's: NightRaid)
+## somebody speaking, a bed under all (1.121.0, 최종장2's: NightRaid)
 var _held := {}
 func hold(family: String, but: Array) -> void: _held[family] = but
 var _jit := RandomNumberGenerator.new()

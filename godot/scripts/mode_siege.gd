@@ -16,7 +16,7 @@ const BOMB_BACK := 5.0             # ours: a new bomb is at the stormers' base t
 const BLAST := {"r": 6.0, "dmg": 300.0}   # ours: what the bomb does to whoever stands by it (nobody lives through it)
 const TRAP := {"r": 1.5, "wait": 2.0, "hp": 150.0}
 const TC := ElfWood.TC
-# (x from the court's west edge, C: all of the siege is fought from there east, so it went with the tower when the crags before it grew longer, (다음 버전))
+# (x from the court's west edge, C: all of the siege is fought from there east, so it went with the tower when the crags before it grew longer, 1.121.0)
 const C := ElfWood.COURT
 const SITES := {"a": Vector3(C + 15.0, 0.0, -17.0), "b": Vector3(C + 16.5, 0.0, 16.0)}   # in the court, north and south of the gate (clear of the bastion's portal)
 const ATT1 := Vector3(C - 18.0, 0.0, -2.0)

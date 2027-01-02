@@ -63,7 +63,7 @@ const EYE_C := Vector3(0.049, 1.737, 0.088)   # (and its mirror)
 ## head, as the pictures
 const HS := 1.1
 const HEAD_PIVOT := Vector3(0, 1.56, -0.005)
-## where a shot strikes it (다음 버전), C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": the head's ball is as big as the
+## where a shot strikes it 1.121.0, C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": the head's ball is as big as the
 ## head is drawn, its hair and ears with it, and goes with the head's bone: as it walks stooped, lunges, falls, lies there and gets up (until
 ## then it stayed where a man's head is who stands straight: of the head you saw 65% counted from in front and half from the side, and as it fell
 ## or got up next to nothing). BALLS: where the four balls are from their bones (the head's, the chest's; the belly's and the knees' are at
@@ -1388,7 +1388,7 @@ class Rig:
 		if popped > 0.0 and not e.alive: _reel(clampf(float(e.dead_t) / 0.5, 0.0, 1.0))
 		if mix > 0.0: _blend(dt)
 
-	## where a shot strikes it (1.102.0 the horde, (다음 버전) every zombie): its head, chest, belly and knees where its bones have them, in the frame
+	## where a shot strikes it (1.102.0 the horde, 1.121.0 every zombie): its head, chest, belly and knees where its bones have them, in the frame
 	## Enemies.part_centre turns by its yaw alone. Of one of stage 2's that has been felled only the head: the rest of it is where it comes
 	## to lie, as ever (Enemies.lying), so that the last rounds of a burst into its body do not finish it as it drops
 	func balls() -> void:
